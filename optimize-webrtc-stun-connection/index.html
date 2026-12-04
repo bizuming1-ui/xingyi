@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#020617" />
+    <title>Xingyi — screen sharing &amp; collaborative coding</title>
+    <style>
+      html,body{margin:0;background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+      #boot-msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:99999;background:#020617}
+      #boot-msg.show{display:flex}
+      #boot-msg h1{font-size:18px;margin:0 0 8px}
+      #boot-msg p{font-size:14px;line-height:1.55;color:#94a3b8;margin:6px 0;max-width:420px}
+      #boot-msg button{margin-top:14px;background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer}
+      #boot-spin{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #334155;border-top-color:#8b5cf6;border-radius:50%;animation:bs 0.8s linear infinite;z-index:1}
+      @keyframes bs{to{transform:rotate(360deg)}}
+      #root:not(:empty)~#boot-spin{display:none}
+    </style>
+    <script>
+      // Boot guard: if the app has not rendered within a few seconds (very old browser, blocked
+      // script, in-app webview quirk) show an actionable message instead of a blank page.
+      window.__bootShow = function (title, text) {
+        var el = document.getElementById("boot-msg");
+        if (!el) return;
+        el.innerHTML =
+          "<div><h1>" + title + "</h1><p>" + text + "</p>" +
+          "<p>Tip: open this link in the latest Chrome, Edge, Safari or Firefox (not inside an in-app browser such as WeChat / QQ).</p>" +
+          '<button onclick="location.reload()">Reload</button></div>';
+        el.className = "show";
+      };
+      window.addEventListener("error", function (e) {
+        if (!window.__appMounted) window.__lastBootError = e && e.message;
+      });
+      setTimeout(function () {
+        var root = document.getElementById("root");
+        if (!window.__appMounted && root && !root.firstChild)
+          window.__bootShow("The page could not start", "Your browser blocked or failed to run the app" + (window.__lastBootError ? " (" + window.__lastBootError + ")" : "") + ".");
+      }, 9000);
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="boot-spin"></div>
+    <div id="boot-msg"></div>
+    <noscript>
+      <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#020617;color:#e2e8f0;padding:24px;text-align:center">
+        JavaScript is required to use this app.
+      </div>
+    </noscript>
+    <script nomodule>
+      window.__bootShow("Browser not supported", "This browser is too old to run the app (no ES modules).");
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
