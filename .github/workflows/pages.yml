@@ -1,0 +1,75 @@
+name: Deploy to GitHub Pages
+
+# Builds the app and publishes dist/ to GitHub Pages on every push to main.
+# Works whether package.json sits at the repo root or inside a sub-folder
+# (for example "analyze-and-optimize-xingyi/").
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate the app (folder that contains package.json)
+        id: app
+        run: |
+          if [ -f package.json ]; then
+            dir="."
+          else
+            f=$(find . -maxdepth 3 -name package.json -not -path '*/node_modules/*' | head -n 1)
+            if [ -z "$f" ]; then echo "package.json not found" >&2; exit 1; fi
+            dir=$(dirname "$f")
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "App folder: $dir"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: ${{ steps.app.outputs.dir }}
+        run: npm ci || npm install
+
+      - name: Build (single self-contained dist/index.html)
+        working-directory: ${{ steps.app.outputs.dir }}
+        run: npm run build
+        env:
+          # Optional: a TURN relay for strict networks. Add them as repository
+          # secrets (Settings -> Secrets and variables -> Actions) if you have one.
+          VITE_TURN_URLS: ${{ secrets.VITE_TURN_URLS }}
+          VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
+          VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
+
+      - name: Prepare Pages artifact
+        working-directory: ${{ steps.app.outputs.dir }}
+        run: |
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ steps.app.outputs.dir }}/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
