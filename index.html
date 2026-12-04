@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#020617" />
+    <meta name="description" content="Xingyi 星驿 — 浏览器内的屏幕共享与多人协作编程,发一个房间链接即可加入。Share your screen and code together in real time." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c3aed'/%3E%3Cpath d='M9 11h14v9H9zM13 23h6' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>Xingyi 星驿 — screen sharing &amp; collaborative coding</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #020617;
+        color: #cbd5e1;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 24px;
+        font-size: 14px;
+      }
+      #boot .spin {
+        width: 28px;
+        height: 28px;
+        margin: 0 auto 14px;
+        border-radius: 50%;
+        border: 3px solid #334155;
+        border-top-color: #8b5cf6;
+        animation: bootspin 0.8s linear infinite;
+      }
+      #boot pre {
+        max-width: 560px;
+        margin: 12px auto 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 12px;
+        color: #fda4af;
+      }
+      @keyframes bootspin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot"><div><div class="spin"></div><span id="boot-msg">Loading… 加载中…</span><pre id="boot-err"></pre></div></div>
+    </div>
+    <noscript>
+      <div style="position:fixed;inset:0;display:grid;place-items:center;background:#020617;color:#e2e8f0;text-align:center;padding:24px">
+        请启用 JavaScript 后刷新页面。<br />Please enable JavaScript and reload.
+      </div>
+    </noscript>
+    <script nomodule>
+      document.getElementById("boot-msg").textContent =
+        "浏览器版本过旧,请使用最新版 Chrome / Edge / Firefox / Safari。 Your browser is too old — please use a current Chrome, Edge, Firefox or Safari.";
+    </script>
+    <!-- Boot watchdog: if the app has not mounted after a few seconds, say why instead of leaving a blank page. -->
+    <script>
+      (function () {
+        var errs = [];
+        function note(m) {
+          errs.push(String(m));
+          if (errs.length > 4) errs.shift();
+        }
+        window.addEventListener("error", function (e) {
+          note(e.message || (e.target && e.target.src) || "script error");
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          note(e.reason && e.reason.message ? e.reason.message : e.reason);
+        });
+        setTimeout(function () {
+          if (window.__appMounted) return;
+          var m = document.getElementById("boot-msg");
+          var p = document.getElementById("boot-err");
+          if (!m) return;
+          m.textContent = "页面没有正常启动。请刷新,或换用最新版 Chrome / Edge。 The app did not start — reload, or try a current Chrome / Edge.";
+          if (p) p.textContent = errs.join("\n");
+        }, 8000);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
