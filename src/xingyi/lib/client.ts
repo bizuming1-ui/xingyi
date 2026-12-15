@@ -1,7 +1,10 @@
 import { DocClient } from "./doc";
 import type { Op } from "./ot";
 import type { Pipe } from "./pipe";
+import { AGENT_CFG0 } from "./protocol";
 import type {
+  AgentCfg,
+  AgentEntry,
   ChatMsg,
   FileSnap,
   ICEServer,
@@ -72,6 +75,9 @@ export interface ClientState {
   files: { id: string; name: string }[];
   chat: ChatMsg[];
   runs: RunEntry[];
+  /** computer-use chat (shared by the whole room) */
+  agent: AgentEntry[];
+  agentCfg: AgentCfg;
   localStream?: MediaStream;
   sharingSource?: "screen" | "sim";
   remote: RemoteStream[];
@@ -121,6 +127,8 @@ export class RoomClient {
     files: [],
     chat: [],
     runs: [],
+    agent: [],
+    agentCfg: AGENT_CFG0,
     remote: [],
     sessions: [],
     fbWant: false,
@@ -311,7 +319,15 @@ export class RoomClient {
           files: (p.files as FileSnap[]).map((f) => ({ id: f.id, name: f.name })),
           chat: p.chat ?? [],
           runs: p.runs ?? [],
+          agent: p.agent ?? [],
+          agentCfg: p.agentCfg ?? AGENT_CFG0,
         });
+        return;
+      case "agent":
+        this.store.patch({ agent: p.reset ? [] : [...this.state.agent, ...(p.entries as AgentEntry[])].slice(-400) });
+        return;
+      case "agentcfg":
+        this.store.patch({ agentCfg: p as AgentCfg });
         return;
       case "op":
         this.docs.get(p.file)?.remote(p.op as Op);
@@ -774,6 +790,19 @@ export class RoomClient {
   /* ---------------- room actions ---------------- */
   setName(name: string) {
     this.send("name", { username: name });
+  }
+  /** computer-use chat: a typed / spoken command for the agent running on the host's PC */
+  agentCmd(text: string) {
+    if (text.trim()) this.send("agent", { op: "cmd", text });
+  }
+  agentStop() {
+    this.send("agent", { op: "stop" });
+  }
+  agentRemote(on: boolean) {
+    this.send("agent", { op: "remote", on });
+  }
+  agentClear() {
+    this.send("agent", { op: "clear" });
   }
   sendChat(text: string) {
     if (text.trim()) this.send("chat", { text });
