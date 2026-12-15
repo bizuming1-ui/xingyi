@@ -99,3 +99,32 @@ export interface LogEntry {
   type: string;
   info: string;
 }
+
+/* ---------------- Agent deck (computer-use chat) ---------------- */
+export interface AgentEntry {
+  id: string;
+  ts: number;
+  /** user = a command typed / spoken in the room, say = a line printed by CU, task = task state change, sys = notice */
+  k: "user" | "say" | "task" | "sys";
+  t: string;
+  /** console colour of a "say" line (PowerShell colour name) */
+  c?: string;
+  by?: string;
+  byName?: string;
+  color?: string;
+  state?: "queued" | "start" | "done" | "stopped" | "error";
+}
+
+export interface AgentCfg {
+  /** the host's page is connected to the local CU bridge */
+  linked: boolean;
+  busy: boolean;
+  /** room members other than the host may give commands (host switch, default off) */
+  remote: boolean;
+  /** the bridge allows remote commands at all (CU44_REMOTE=off in PowerShell disables it) */
+  remoteAllowed: boolean;
+  key: boolean;
+  machine: string;
+}
+
+export const AGENT_CFG0: AgentCfg = { linked: false, busy: false, remote: false, remoteAllowed: true, key: true, machine: "" };
