@@ -1,7 +1,10 @@
 import { apply, transform, type Op } from "./ot";
 import type { Pipe } from "./pipe";
 import {
+  AGENT_CFG0,
   USER_COLORS,
+  type AgentCfg,
+  type AgentEntry,
   type ChatMsg,
   type FileSnap,
   type ICEServer,
@@ -68,6 +71,11 @@ export class SimServer {
   files: SFile[] = [];
   chat: ChatMsg[] = [];
   runs: RunEntry[] = [];
+  /** computer-use chat log + switches (the agent itself lives in the host's PowerShell, see deck.ts) */
+  agent: AgentEntry[] = [];
+  agentCfg: AgentCfg = { ...AGENT_CFG0 };
+  onAgentCmd?: (text: string, from: "host" | "remote", name: string) => void;
+  onAgentStop?: () => void;
   closed = false;
   logs = new Store<LogEntry[]>([]);
   private logId = 0;
@@ -76,6 +84,54 @@ export class SimServer {
   constructor(public cfg: ServerConfig) {
     cfg.files.forEach((f) => this.files.push({ id: uid(8), name: f.name, text: f.text, history: [] }));
     this.log("room", `created "${cfg.id}" mode=${cfg.mode} write=${cfg.writeMode}${cfg.password ? " (password)" : ""}`);
+  }
+
+  /* ---------------- agent deck ---------------- */
+  agentPush(entries: AgentEntry[]) {
+    if (!entries.length) return;
+    this.agent = [...this.agent, ...entries].slice(-400);
+    this.broadcast("agent", { entries });
+  }
+
+  agentSet(p: Partial<AgentCfg>) {
+    this.agentCfg = { ...this.agentCfg, ...p };
+    this.broadcast("agentcfg", this.agentCfg);
+  }
+
+  private handleAgent(u: SUser, p: { op?: string; text?: unknown; on?: unknown }) {
+    const cfg = this.agentCfg;
+    const may = u.owner || (cfg.remote && cfg.remoteAllowed);
+    switch (p.op) {
+      case "cmd": {
+        const text = clean(p.text, 2000);
+        if (!text) return;
+        if (!may) {
+          this.agentPush([{ id: uid(6), ts: Date.now(), k: "sys", t: "The host has not allowed commands from room members.", state: "error" }]);
+          return;
+        }
+        const e: AgentEntry = { id: uid(6), ts: Date.now(), k: "user", t: text, by: u.id, byName: u.name, color: u.color };
+        if (!cfg.linked || !this.onAgentCmd) {
+          this.agentPush([e, { id: uid(6), ts: Date.now(), k: "sys", t: "No computer-use agent is linked on the host (run the CU installer in PowerShell 7).", state: "error" }]);
+          return;
+        }
+        this.agentPush([e]);
+        this.log("agent", `${u.name}: ${text.slice(0, 80)}`);
+        this.onAgentCmd(text, u.owner ? "host" : "remote", u.name);
+        return;
+      }
+      case "stop":
+        if (may) this.onAgentStop?.();
+        return;
+      case "remote":
+        if (u.owner) this.agentSet({ remote: !!p.on });
+        return;
+      case "clear":
+        if (u.owner) {
+          this.agent = [];
+          this.broadcast("agent", { entries: [], reset: true });
+        }
+        return;
+    }
   }
 
   /* ---------------- logging ---------------- */
@@ -162,7 +218,7 @@ export class SimServer {
 
   private sendSnapshot(u: SUser) {
     const files: FileSnap[] = this.files.map((f) => ({ id: f.id, name: f.name, text: f.text, rev: f.history.length }));
-    this.send(u, "snapshot", { files, chat: this.chat, runs: this.runs });
+    this.send(u, "snapshot", { files, chat: this.chat, runs: this.runs, agent: this.agent, agentCfg: this.agentCfg });
   }
 
   /* ---------------- room info ---------------- */
@@ -361,6 +417,8 @@ export class SimServer {
         this.broadcast("chat", msg);
         return;
       }
+      case "agent":
+        return this.handleAgent(u, p);
       case "op":
         return this.handleOp(u, p);
       case "fs":
