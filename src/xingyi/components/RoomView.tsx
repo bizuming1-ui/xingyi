@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  Bot,
   Check,
   ChevronDown,
   Code2,
@@ -19,9 +20,11 @@ import {
   MonitorPlay,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AgentLink, deck } from "../lib/deck";
 import { useStore } from "../lib/store";
 import type { Session } from "../lib/session";
 import { cn } from "../utils/cn";
+import { AgentPanel } from "./AgentPanel";
 import { BottomPanel } from "./BottomPanel";
 import { GuideDialog } from "./Guide";
 import { Inspector } from "./Inspector";
@@ -44,6 +47,21 @@ export function RoomView({ session, onLeave }: { session: Session; onLeave: () =
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  // right column: the computer-use chat while somebody shares, the editor otherwise (either can be picked by hand)
+  const [right, setRight] = useState<"agent" | "code">("code");
+  const bridge = useStore(deck);
+  const anySharing = (st.room?.users ?? []).some((u) => u.streaming) || !!st.localStream;
+  useEffect(() => {
+    setRight(anySharing ? "agent" : "code");
+  }, [anySharing]);
+
+  // the host's page is the only one that talks to the local agent; guests go through the room
+  useEffect(() => {
+    if (session.role !== "owner" || !session.server || !bridge) return;
+    const link = new AgentLink(session.server, bridge);
+    void link.start();
+    return () => link.stop();
+  }, [session, bridge]);
 
   useEffect(() => {
     if (!st.toast) return;
@@ -232,6 +250,25 @@ export function RoomView({ session, onLeave }: { session: Session; onLeave: () =
         )}
 
         <section className={cn("min-h-0 min-w-0 flex-1 flex flex-col", view === "screen" && "hidden")}>
+          <div className="flex items-center gap-1 px-2 h-8 shrink-0 border-b border-slate-800 bg-slate-950">
+            {(
+              [
+                ["agent", "Agent", Bot],
+                ["code", "Code", Code2],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button key={id} onClick={() => setRight(id)} className={cn("flex items-center gap-1.5 px-2.5 h-6 rounded-md text-xs font-medium", right === id ? "bg-slate-800 text-white" : "text-slate-500 hover:text-slate-300")}>
+                <Icon size={12} /> {label}
+                {id === "agent" && st.agentCfg.busy && <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />}
+              </button>
+            ))}
+          </div>
+          {right === "agent" && (
+            <div className="flex-1 min-h-0">
+              <AgentPanel session={session} active={dialog === null} />
+            </div>
+          )}
+          <div className={cn("flex-1 min-h-0 flex flex-col", right === "agent" && "hidden")}>
           <div className="flex-1 min-h-0">
             <Workspace client={client} />
           </div>
@@ -244,6 +281,7 @@ export function RoomView({ session, onLeave }: { session: Session; onLeave: () =
               <PanelBottomOpen size={14} /> Console · Chat · People
             </button>
           )}
+          </div>
         </section>
       </div>
 
