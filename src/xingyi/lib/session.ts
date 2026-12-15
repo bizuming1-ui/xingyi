@@ -1,4 +1,5 @@
 import { RoomClient } from "./client";
+import { deckPub } from "./deck";
 import { listenLocal, connectLocal } from "./local";
 import { STARTER_FILES } from "./languages";
 import { createLoopbackPair, type Pipe } from "./pipe";
@@ -100,7 +101,7 @@ export const randomRoomId = () => {
  * link is built from that. Query noise such as `?embed=true` is never copied into invites.
  */
 export function siteBase(): string {
-  const custom = getSettings().publicUrl.trim();
+  const custom = getSettings().publicUrl.trim() || deckPub();
   let u: URL | null = null;
   if (custom) {
     try {
@@ -123,6 +124,7 @@ export type Reach = "public" | "preview" | "local" | "file";
 export function reachability(): Reach {
   const { protocol, hostname } = location;
   if (protocol === "file:") return "file";
+  if (deckPub()) return "public";
   if (/(^|\.)arena\.(site|ai)$/i.test(hostname)) return "preview";
   if (hostname === "localhost" || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname) || hostname.endsWith(".local")) return "local";
   return "public";
