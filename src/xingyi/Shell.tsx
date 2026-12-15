@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Lobby, type LobbyInit } from "./components/Lobby";
 import { RoomView } from "./components/RoomView";
+import { deck } from "./lib/deck";
 import type { Session } from "./lib/session";
+import { useStore } from "./lib/store";
 
 const TITLE = "Xingyi 星驿 — screen sharing & collaborative coding";
 
@@ -31,9 +33,11 @@ export default function App() {
   const inRoom = useRef(false);
   inRoom.current = !!session;
 
+  // "[Deck] " marks the window for the PowerShell agent (it minimises exactly this window while it works)
+  const linked = !!useStore(deck);
   useEffect(() => {
-    document.title = session ? `${session.roomId} · Xingyi 星驿` : TITLE;
-  }, [session]);
+    document.title = (linked ? "[Deck] " : "") + (session ? `${session.roomId} · Xingyi 星驿` : TITLE);
+  }, [session, linked]);
 
   // a new invite link pasted into this very tab only changes the hash: pick it up without a reload
   useEffect(() => {
