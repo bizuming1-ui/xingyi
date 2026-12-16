@@ -117,21 +117,33 @@ namespace CU45
             catch { }
             return l;
         }
-        public static List<string> LocalIps()
+        static readonly string[] VirtualWords = { "vmware", "virtualbox", "vbox", "hyper-v", "vethernet", "wsl", "docker", "tap-", "tun", "vpn", "bluetooth", "loopback", "pseudo", "npcap", "tailscale", "zerotier", "host-only", "virtual" };
+        // every usable IPv4 of this PC as "ip|interface|lan" or "ip|interface|virtual"; the real LAN (default gateway, not a VM adapter) first
+        public static List<string> LocalIfs()
         {
-            var l = new List<string>();
+            var rows = new List<KeyValuePair<int, string>>();
             try
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
-                        if (ua.Address.AddressFamily == AddressFamily.InterNetwork) l.Add(ua.Address.ToString());
+                    var props = ni.GetIPProperties();
+                    bool gw = props.GatewayAddresses.Any(g => g.Address != null && g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                    string desc = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                    bool virt = VirtualWords.Any(w => desc.Contains(w));
+                    foreach (var ua in props.UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        string ip = ua.Address.ToString(); if (ip.StartsWith("169.254.")) continue;
+                        int rank = (virt ? 2 : 0) + (gw ? 0 : 1);
+                        rows.Add(new KeyValuePair<int, string>(rank, ip + "|" + ni.Name + "|" + (virt || !gw ? "virtual" : "lan")));
+                    }
                 }
             }
             catch { }
-            return l;
+            return rows.OrderBy(r => r.Key).Select(r => r.Value).ToList();
         }
+        public static List<string> LocalIps() { return LocalIfs().Select(x => x.Split('|')[0]).ToList(); }
         // returns "ip:port|name" for every master whose beacon verifies against this pair code
         public static List<string> Find(byte[] keys, int ms, int udpPort)
         {
@@ -142,12 +154,13 @@ namespace CU45
                 {
                     u.EnableBroadcast = true;
                     var probe = Encoding.UTF8.GetBytes("{\"cu45probe\":1}");
-                    foreach (var b in Broadcasts()) { try { u.Send(probe, probe.Length, new IPEndPoint(b, udpPort)); } catch { } }
+                    var bl = Broadcasts(); long nextSend = 0;
                     long end = Environment.TickCount64 + ms;
                     while (Environment.TickCount64 < end)
                     {
+                        if (Environment.TickCount64 >= nextSend) { foreach (var b in bl) { try { u.Send(probe, probe.Length, new IPEndPoint(b, udpPort)); } catch { } } nextSend = Environment.TickCount64 + 450; }
                         int left = (int)Math.Max(1, end - Environment.TickCount64);
-                        if (!u.Client.Poll(Math.Min(left, 250) * 1000, SelectMode.SelectRead)) continue;
+                        if (!u.Client.Poll(Math.Min(left, 150) * 1000, SelectMode.SelectRead)) continue;
                         var ep = new IPEndPoint(IPAddress.Any, 0);
                         byte[] d; try { d = u.Receive(ref ep); } catch { continue; }
                         try
@@ -171,7 +184,7 @@ namespace CU45
     public sealed class Responder
     {
         UdpClient u; Thread th; volatile bool stop; readonly byte[] keys; readonly string name; readonly int port; readonly int udpPort;
-        public string Error = "";
+        public string Error = ""; public volatile int Probes; public volatile string LastProbe = "";
         public Responder(byte[] keys, string name, int port, int udpPort) { this.keys = keys; this.name = name.Replace("\\", "").Replace("\"", ""); this.port = port; this.udpPort = udpPort; }
         public bool Start()
         {
@@ -195,7 +208,7 @@ namespace CU45
                     if (!u.Client.Poll(500000, SelectMode.SelectRead)) continue;
                     var ep = new IPEndPoint(IPAddress.Any, 0);
                     var d = u.Receive(ref ep);
-                    if (d.Length < 200 && Encoding.UTF8.GetString(d).Contains("cu45probe")) u.Send(reply, reply.Length, ep);
+                    if (d.Length < 200 && Encoding.UTF8.GetString(d).Contains("cu45probe")) { Probes++; LastProbe = ep.Address.ToString(); u.Send(reply, reply.Length, ep); }
                 }
                 catch { if (stop) break; Thread.Sleep(100); }
             }
@@ -229,6 +242,8 @@ namespace CU45
         readonly byte[] keys; TcpListener lsn; Thread acceptor, ticker; volatile bool stop;
         readonly ConcurrentDictionary<string, long> seen = new ConcurrentDictionary<string, long>();
         public readonly ConcurrentQueue<string> Events = new ConcurrentQueue<string>();
+        readonly ConcurrentDictionary<string, long> warned = new ConcurrentDictionary<string, long>();
+        public volatile int Refused; public volatile string LastRefused = "";
         public string MasterName = "", ShareKey = null; public int Port, DeadMs = 30000, Conns; public double LocalBias = 1.0;
         public Responder Beacon; public int UdpPort = Disco.UdpPort;
         public const string LocalId = "local";
@@ -240,6 +255,15 @@ namespace CU45
             nodes[LocalId] = n;
         }
         public byte[] KeyBytes { get { return keys; } }
+        // 45.2: a PC that reaches the master but is turned away is now VISIBLE (it used to be dropped silently): proves the network path works, shows what is wrong
+        void Warn(string peer, string why)
+        {
+            Refused++; LastRefused = peer + ": " + why;
+            long now = Wire.NowMs(); long last;
+            if (warned.TryGetValue(peer + why, out last) && now - last < 30000) return;
+            warned[peer + why] = now;
+            Ev("Yellow", "a PC at " + peer + " reached this master but was refused: " + why);
+        }
         void Ev(string color, string text) { Events.Enqueue(color + "|" + text); if (Events.Count > 500) { string x; Events.TryDequeue(out x); } }
 
         public void SetLocal(string name, string os, int cores, double mem, bool win, string[] tags)
@@ -304,9 +328,9 @@ namespace CU45
                 while (!stop)
                 {
                     var f = Wire.ReadFrame(ns, 4 << 20); if (f == null) break;
-                    var p = Wire.Open(keys, f, "c2m"); if (p == null) break;
+                    var p = Wire.Open(keys, f, "c2m"); if (p == null) { Warn(peer, "its pair code is different (or the data was altered) - on that PC: /cluster join <the code shown here>"); break; }
                     var req = JsonNode.Parse(p) as JsonObject; if (req == null) break;
-                    long ts = Wire.Lng(req, "ts"); if (Math.Abs(Wire.NowMs() - ts) > 300000) break;
+                    long ts = Wire.Lng(req, "ts"); if (Math.Abs(Wire.NowMs() - ts) > 300000) { Warn(peer, "its clock differs from this PC by " + Math.Round(Math.Abs(Wire.NowMs() - ts) / 60000.0) + " minutes (max 5) - set the date/time automatically on both PCs"); break; }
                     string rid = Wire.Str(req, "rid"); if (rid == "" || !seen.TryAdd(rid, Wire.NowMs())) break;
                     JsonObject resp;
                     try { resp = Dispatch(req, peer); }
@@ -554,6 +578,37 @@ namespace CU45
         public readonly ConcurrentQueue<string> Lines = new ConcurrentQueue<string>(), Pending = new ConcurrentQueue<string>(), Events = new ConcurrentQueue<string>();
         readonly ConcurrentQueue<JsonObject> reports = new ConcurrentQueue<JsonObject>();
         readonly List<string> targets = new List<string>(); public bool AutoDiscover = true;
+        readonly Dictionary<string, string> diag = new Dictionary<string, string>(); public volatile int Rounds; public volatile string Discovered = "";
+        // "172.20.10.9", "172.20.10.9:17346", "a.b.c.d, e.f.g.h", "PC-NAME" -> normalised "host:port" list
+        public static List<string> ParseTargets(string text, int defPort)
+        {
+            var l = new List<string>();
+            foreach (var raw in (text ?? "").Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string t = raw.Trim().Trim('<', '>', '[', ']', '"', '\''); int sl = t.IndexOf("://"); if (sl >= 0) t = t.Substring(sl + 3); t = t.TrimEnd('/');
+                if (t == "") continue;
+                int k = t.LastIndexOf(':'); int pr;
+                if (k > 0 && int.TryParse(t.Substring(k + 1), out pr) && pr > 0 && pr < 65536) { } else t = t + ":" + defPort;
+                if (!l.Contains(t)) l.Add(t);
+            }
+            return l;
+        }
+        public string Diag()
+        {
+            lock (diag) { return string.Join("\n", diag.Select(p => p.Key + "  ->  " + p.Value)); }
+        }
+        public static string Why(Exception e, string host)
+        {
+            var se = (e is AggregateException && e.InnerException != null ? e.InnerException : e) as SocketException;
+            if (se != null)
+            {
+                if (se.SocketErrorCode == SocketError.ConnectionRefused) return "refused: the PC answers but no master listens on that port (is /cluster init running there? same port?)";
+                if (se.SocketErrorCode == SocketError.HostNotFound || se.SocketErrorCode == SocketError.TryAgain) return "unknown host name " + host + " (use the IP address)";
+                if (se.SocketErrorCode == SocketError.NetworkUnreachable || se.SocketErrorCode == SocketError.HostUnreachable) return "unreachable: not on the same network (Wi-Fi / hotspot / VPN?)";
+                if (se.SocketErrorCode == SocketError.TimedOut) return "timed out: nothing answered - almost always the master's Windows Firewall (run /cluster fix there) or a different network";
+            }
+            return e.Message;
+        }
 
         public Agent(string secret, string nodeId, string infoJson, string[] targets)
         {
@@ -593,15 +648,17 @@ namespace CU45
             {
                 string hp = target.Split('|')[0]; int k = hp.LastIndexOf(':'); string host = hp.Substring(0, k); int port = int.Parse(hp.Substring(k + 1));
                 var c = new TcpClient(); c.NoDelay = true;
-                var t = c.ConnectAsync(host, port); if (!t.Wait(2000) || !c.Connected) { try { c.Close(); } catch { } return false; }
+                var t = c.ConnectAsync(host, port);
+                bool fin; try { fin = t.Wait(3000); } catch (Exception ce) { try { c.Close(); } catch { } string w = Why(ce, host); lock (diag) diag[hp] = w; Fault = hp + " " + w; return false; }
+                if (!fin || !c.Connected) { try { c.Close(); } catch { } string w = Why(new SocketException((int)SocketError.TimedOut), host); lock (diag) diag[hp] = w; Fault = hp + " " + w; return false; }
                 tc = c; ns = c.GetStream(); ns.WriteTimeout = 10000;
                 var hello = new JsonObject(); hello["op"] = "hello"; var ni = (JsonObject)JsonNode.Parse(info.ToJsonString()); ni["hasKey"] = HasKey; hello["node"] = ni;
                 var r = Call(hello, 8000);
-                MasterName = Wire.Str(r, "master"); MasterAddr = hp; Connected = true; Fault = "";
+                MasterName = Wire.Str(r, "master"); MasterAddr = hp; Connected = true; Fault = ""; lock (diag) { diag.Clear(); diag[hp] = "connected"; }
                 Ev("Green", "connected to master " + MasterName + " (" + hp + ")");
                 return true;
             }
-            catch (Exception e) { Fault = e.Message; try { tc.Close(); } catch { } return false; }
+            catch (Exception e) { Fault = e.Message; try { string hp2 = target.Split('|')[0]; lock (diag) diag[hp2] = "reached, but refused the handshake: " + e.Message; } catch { } try { tc.Close(); } catch { } return false; }
         }
         public void AddTarget(string t) { lock (targets) { if (!targets.Contains(t)) targets.Insert(0, t); } }
         void Loop()
@@ -615,9 +672,12 @@ namespace CU45
                     foreach (var t in ts) if (TryConnect(t)) { ok = true; break; }
                     if (!ok && AutoDiscover)
                     {
-                        foreach (var f in Disco.Find(keys, first ? 1800 : 1200, UdpPort)) { AddTarget(f); if (TryConnect(f)) { ok = true; break; } }
+                        var fl = Disco.Find(keys, first ? 2200 : 1400, UdpPort);
+                        Discovered = fl.Count == 0 ? "" : string.Join(", ", fl);
+                        foreach (var f in fl) { AddTarget(f); if (TryConnect(f)) { ok = true; break; } }
+                        if (fl.Count == 0) lock (diag) diag["(UDP discovery)"] = "no master answered the broadcast - give the address:  /cluster join <code> <master IP>   (routers / hotspots / firewalls often block broadcasts)";
                     }
-                    first = false;
+                    first = false; Rounds++;
                     if (!ok) { for (int i = 0; i < back / 100 && !stop; i++) Thread.Sleep(100); back = Math.Min(back * 2, 10000); continue; }
                     back = 1000;
                     while (!stop)
