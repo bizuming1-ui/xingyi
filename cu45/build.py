@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CU 45.2 build (reproducible, no network).
+"""CU 45.3 build (reproducible, no network).
 
   python3 build.py [previous cu45.ps1 = dist/cu45.ps1] [outdir = dist] [previous installer = dist/computer use]
   (default: rebuild in place from the files already in dist/ after you edited src/cu45.cs or src/cluster.ps1)
@@ -10,7 +10,7 @@ Stage 2  dist/computer use = the paste-in installer: the previous installer's ow
                               around the new gzip+base64 payload.
 Only src/cu45.cs and src/cluster.ps1 are ever edited; CU 44.0 code is never touched."""
 import sys, os, re, gzip, base64, hashlib
-VER = '45.2'
+VER = '45.3'
 # the ONE edit in the 44.0 part (a single line, applied idempotently): a slash command typed into the WEB chat by a room member is passed to
 # CU45-RemoteSlash (which explains why it is ignored and where /cluster join has to be typed) instead of a bare 'ignored'.
 HOOK_OLD = "CU-Say '  deck: slash commands are host-only; ignored.' 'Yellow'; Write-Host $prompt"
@@ -63,9 +63,9 @@ def fix(t):   # only head / tail of the installer are edited, never the payload
     t = t.replace('No admin rights.', 'No admin rights needed to run (only the optional /cluster fix on the master asks for the Windows UAC prompt, once).')
     t = re.sub(r"version = '45\.\d'", "version = '" + VER + "'", t)
     return t
-NEW = ("Write-Host 'New in " + VER + ": the slave now reports CONNECTED or the exact reason. Main PC: /cluster init (prints the ready-to-paste join line with its IP). "
-       "Other PCs, in THEIR OWN PowerShell window (not the web chat): /cluster join <code> <master IP>.  Problems: /cluster diag (both sides), /cluster fix (Windows Firewall, once, on the master).  "
-       "Also: /cluster nodes | /all | /on | /par | /solo | /test45  (CU45=off = exactly 44.0)' -ForegroundColor DarkGray\n")
+NEW = ("Write-Host 'New in " + VER + ": a slave now minimises ITS share-screen window while it works (restored afterwards; /cluster share shows / tests it), steps pinned to a PC are never failed by a wrong browser tag, stuck or undeliverable steps are detected and the exact reason is shown, "
+       "and \"主机...，从机...\" works without the word 在. Main PC: /cluster init. Other PCs, in THEIR OWN PowerShell window (not the web chat): /cluster join <code> <master IP>.  "
+       "Problems: /cluster diag (both sides), /cluster caps, /cluster share, /cluster fix (Windows Firewall, once, on the master).  Also: /cluster nodes | /all | /on | /par | /solo | /test45  (CU45=off = exactly 44.0)' -ForegroundColor DarkGray\n")
 head = re.sub(r"Write-Host 'New in 45\.\d:[^\n]*\n", lambda m: NEW, fix(head) + '\n')[:-1]
 tl = re.sub(r"Write-Host 'New in 45\.\d:[^\n]*\n", lambda m: NEW, fix(tl) + '\n')[:-1]
 whole = head + '\n' + '\n'.join(pl) + '\n' + tl
