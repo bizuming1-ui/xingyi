@@ -1,6 +1,6 @@
 
 # ====================================================================================================================
-# CU 45.2 CLUSTER (master / slave) - additive (nothing of 44.0 is removed; CU45=off = the exact 44.0 behaviour).
+# CU 45.3 CLUSTER (master / slave) - additive (nothing of 44.0 is removed; CU45=off = the exact 44.0 behaviour).
 #  1. ONE SCRIPT, THREE ROLES  the same file runs on every PC. The role is decided by evidence, in this order:
 #        CU45_ROLE (master|slave|solo|auto)  >  saved pair code + a verified master answering on the LAN (-> slave)
 #        >  saved role / nothing answering (-> master)  >  no pair code at all (-> solo = exactly 44.0, zero network).
@@ -18,14 +18,18 @@
 #      CU45_AUTOSPLIT=off (only /par and /all split) | CU45_MERGE=on (the brain writes one final answer) | CU45_SLAVE_DECK=on (a slave also opens the web deck)
 #  6. 45.2 CONNECT   /cluster join <code> [master IP] (IP = no broadcast needed), joins report CONNECTED or the exact reason, /cluster diag (what is wrong, both sides),
 #      /cluster fix (Windows Firewall rule, any network profile incl. hotspots), a refused PC is shown on the master, slash commands typed into the web chat get an explanation.
-#      New: /cluster [status|init|join|pair|role|nodes|who|key|diag|fix|off]   /all <task>   /on <pc> <task>   /par <task>   /solo <task>   /test45
+#  7. 45.3 FINISH THE JOB  (a) the slave minimises ITS share-screen window while it works (any browser window titled with the page name, not only the linked "[Deck] " one) and restores it afterwards;
+#      (b) tags are a preference, the NAME decides: a step pinned to a PC is never failed just because browser detection said no - and when nothing can run it the reason is spelled out;
+#      (c) the master supervises every leased step (must start within 60 s, must show life within 10 min) and takes it back instead of waiting for ever; the slave reports an undeliverable step at once;
+#      (d) the rule router also understands "主机...，从机..." without the word 在; (e) the slave recognises a cluster step even if its text was changed on the way in.
+#      New: /cluster [status|init|join|pair|role|nodes|who|key|diag|fix|share|caps|off]   /all <task>   /on <pc> <task>   /par <task>   /solo <task>   /test45     env: CU45_SHARE_MIN=off  CU45_SHARE_TITLE=<extra window-title text>
 # ====================================================================================================================
 $script:C45 = @{
- Ver = '45.2'; FwOk = $null; On = (($env:CU45 -ne 'off') -and ($env:CU44 -ne 'off')); Role = 'solo'; Why = ''; Secret = ''; Hub = $null; Agent = $null; Cfg = $null; Caps = $null
+ Ver = '45.3'; ShrMined = @(); ShrDepth = 0; FwOk = $null; On = (($env:CU45 -ne 'off') -and ($env:CU44 -ne 'off')); Role = 'solo'; Why = ''; Secret = ''; Hub = $null; Agent = $null; Cfg = $null; Caps = $null
  Port = 17346; Udp = 17345; Last = $null; InJob = $false; Cap = $null; Force = $null; Seq = 0; KeyShared = $false; Notes = @(); Sunk = $false; ShareKey = ($env:CU45_SHARE_KEY -eq 'on')
 }
 $script:C45O = @{}
-foreach ($n45 in 'CU-Say', 'CU44-Halt', 'CU44-State', 'CU-KeySave', 'CU-Run', 'CUV-ReadTask', 'Start-CU') { $script:C45O[$n45] = (Get-Item -LiteralPath ('function:' + $n45)).ScriptBlock }
+foreach ($n45 in 'CU-Say', 'CU44-Halt', 'CU44-State', 'CU-KeySave', 'CU-Run', 'CU-Awake', 'CUV-ReadTask', 'Start-CU') { $script:C45O[$n45] = (Get-Item -LiteralPath ('function:' + $n45)).ScriptBlock }
 
 # ---------------------------------------------------------------- config + pair code
 function CU45-CfgPath { return (Join-Path $script:DataDir 'cluster.json') }
@@ -59,15 +63,32 @@ function CU45-NewCode {
 function CU45-CodeOk([string]$s) { return ((($s -replace '[\s-]', '').Length) -ge 10) }
 
 # ---------------------------------------------------------------- what this PC can do (sent to the master, used by the scheduler)
+# 45.3: where is a browser? PATH is not enough on Windows (Chrome / Edge / Firefox register themselves in App Paths, not in PATH; Edge is part of Windows 10/11).
+# Returns a short proof ("App Paths: msedge.exe") or '' when really none. Used for the 'browser' tag - which is only a preference for the scheduler now.
+function CU45-BrowserHow {
+ foreach ($x in 'chrome', 'msedge', 'google-chrome', 'chromium', 'chromium-browser', 'firefox', 'brave', 'brave-browser', 'opera', 'vivaldi') { try { if (Get-Command $x -CommandType Application -ErrorAction SilentlyContinue) { return ('PATH: ' + $x) } } catch { } }
+ if ($script:Win) {
+  foreach ($e in 'chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', '360chrome.exe', 'QQBrowser.exe') {
+   foreach ($root in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\') {
+    try { $k = Get-ItemProperty -LiteralPath ($root + $e) -ErrorAction Stop; $pp = ([string]$k.'(default)').Trim('"', ' '); if ($pp -and (Test-Path -LiteralPath $pp)) { return ('App Paths: ' + $e) } } catch { }
+   }
+  }
+  foreach ($d in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LocalAppData)) {
+   if (-not $d) { continue }
+   foreach ($rel in 'Google\Chrome\Application\chrome.exe', 'Microsoft\Edge\Application\msedge.exe', 'Mozilla Firefox\firefox.exe', 'BraveSoftware\Brave-Browser\Application\brave.exe', 'Opera\launcher.exe', 'Vivaldi\Application\vivaldi.exe') { try { if (Test-Path -LiteralPath (Join-Path $d $rel)) { return ('file: ' + $rel) } } catch { } }
+  }
+  try { if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'SystemApps\Microsoft.MicrosoftEdge_8wekyb3d8bbwe')) { return 'Windows built-in Edge' } } catch { }
+  try { $uc = Get-ItemProperty -LiteralPath 'HKCU:\SOFTWARE\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice' -ErrorAction Stop; if ([string]$uc.ProgId) { return ('default https handler: ' + [string]$uc.ProgId) } } catch { }
+  try { if (@(Get-ChildItem -LiteralPath 'HKLM:\SOFTWARE\Clients\StartMenuInternet' -ErrorAction Stop).Count) { return 'registered internet client' } } catch { }
+ }
+ return ''
+}
 function CU45-Caps {
  $c = $script:C45; if ($c.Caps) { return $c.Caps }
  $tags = [System.Collections.Generic.List[string]]::new()
  if ($script:Win) { $tags.Add('win'); $tags.Add('gui') } elseif ($IsMacOS) { $tags.Add('mac') } else { $tags.Add('linux') }
  foreach ($x in 'python', 'node', 'git', 'ffmpeg', 'ssh', 'docker') { try { if (Get-Command $x -CommandType Application -ErrorAction SilentlyContinue) { $tags.Add($x) } } catch { } }
- $br = $false
- foreach ($x in 'chrome', 'msedge', 'google-chrome', 'chromium', 'firefox') { try { if (Get-Command $x -CommandType Application -ErrorAction SilentlyContinue) { $br = $true } } catch { } }
- if (-not $br -and $script:Win) { foreach ($d in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LocalAppData)) { if ($d -and ((Test-Path -LiteralPath (Join-Path $d 'Google\Chrome\Application\chrome.exe')) -or (Test-Path -LiteralPath (Join-Path $d 'Microsoft\Edge\Application\msedge.exe')))) { $br = $true } } }
- if ($br) { $tags.Add('browser') }
+ if (CU45-BrowserHow) { $tags.Add('browser') }
  $mem = 0.0; try { $mem = [Math]::Round([GC]::GetGCMemoryInfo().TotalAvailableMemoryBytes / 1GB, 1) } catch { }
  $os = if ($script:Win) { 'Windows' } elseif ($IsMacOS) { 'macOS' } else { 'Linux' }
  $c.Caps = @{ name = [Environment]::MachineName; os = $os; cores = [Environment]::ProcessorCount; mem = $mem; win = [bool]$script:Win; tags = @($tags) }
@@ -114,7 +135,7 @@ function CU45-StartMaster {
 }
 function CU45-StartSlave {
  $c = $script:C45; $cap = CU45-Caps
- $info = [ordered]@{ name = $cap.name; os = $cap.os; cores = $cap.cores; mem = $cap.mem; win = $cap.win; tags = @($cap.tags); hasKey = (CU45-HasKey) } | ConvertTo-Json -Compress
+ $info = [ordered]@{ name = $cap.name; os = $cap.os; cores = $cap.cores; mem = $cap.mem; win = $cap.win; tags = @($cap.tags); hasKey = (CU45-HasKey); ver = [string]$c.Ver } | ConvertTo-Json -Compress
  $a = [CU45.Agent]::new($c.Secret, [string]$c.Cfg.nodeId, $info, [string[]](CU45-Targets))
  $a.UdpPort = $c.Udp
  if ($c.Sunk -and $script:C44.Br) { $a.Sink = $script:C44.Br.Inbox }
@@ -176,7 +197,7 @@ function CU45-FwState {
 function CU45-Banner {
  $c = $script:C45; $say = $script:C45O['CU-Say']
  $roleTxt = switch ($c.Role) { 'master' { 'MASTER 主机' } 'slave' { 'SLAVE 从机' } default { 'SOLO 单机 (= 44.0)' } }
- & $say ('  CU 45.2 cluster: ' + $roleTxt + '  - ' + $c.Why) 'Cyan'
+ & $say ('  CU 45.3 cluster: ' + $roleTxt + '  - ' + $c.Why) 'Cyan'
  if ($c.Role -eq 'master') {
   $rows = @(CU45-IpRows); $lan = @($rows | Where-Object { $_.Lan }); $vir = @($rows | Where-Object { -not $_.Lan })
   & $say ('  master listens on port ' + $c.Hub.Port + '   address(es) for the slaves: ' + $(if ($lan.Count) { (($lan | ForEach-Object { $_.Ip + ' (' + $_.If + ')' }) -join '   ') } else { $(if ($rows.Count) { (($rows | ForEach-Object { $_.Ip }) -join '  ') } else { 'NONE FOUND - connect this PC to Wi-Fi / LAN first' }) }) + $(if ($vir.Count -and $lan.Count) { '      [virtual adapters, not for slaves: ' + (($vir | ForEach-Object { $_.Ip }) -join ' ') + ']' } else { '' })) 'DarkGray'
@@ -188,6 +209,7 @@ function CU45-Banner {
   }
  }
  if ($c.Role -eq 'slave') { & $say ('  this PC works alone until the master is reachable; your own tasks still run normally here.   /cluster diag explains a failed connection.') 'DarkGray' }
+ if ($c.Role -eq 'slave' -and $script:Win) { & $say ('  while this PC works on a step, its share-screen browser window is minimised and restored afterwards (' + $(if ($env:CU45_SHARE_MIN -eq 'off') { 'OFF: CU45_SHARE_MIN=off' } else { 'on; /cluster share shows which windows count, /cluster share add <title text> adds one' }) + ').') 'DarkGray' }
  foreach ($n in $c.Notes) { & $say ('  note: ' + $n) 'DarkGray' }
  $c.Notes = @()
 }
@@ -257,10 +279,16 @@ function CU45-SlaveRun([string]$task, $resume) {
  $c = $script:C45; $a = $c.Agent
  $orig = $script:C45O['CU-Run']
  if (-not $a) { & $orig $task $resume; return }
+ # 45.3: a cluster step is recognised by where it CAME FROM (the input loop tags it 'cluster'), not only by its text: the text can be changed on the way in
+ # (mission contract, voice clean-up) and a step that was not recognised was never reported, so the master waited for ever.
  $cur = [string]$a.CurTask
- $isJob = ($a.CurId -and $cur.Trim() -and $task.StartsWith($cur.Trim()))
+ $fromCluster = ([string]$script:C44.LastFrom -eq 'cluster')
+ $isJob = [bool]($a.CurId -and ($fromCluster -or ($cur.Trim() -and $task.StartsWith($cur.Trim()))))
+ if (-not $isJob -and $fromCluster) { CU-Say '  [cluster] a step the master had already taken back arrived late - skipped (it must not run twice).' 'Yellow'; return }
  if (-not $isJob) { $a.LocalBusy = $true; try { & $orig $task $resume } finally { $a.LocalBusy = $false }; return }
  $c.Cap = CU45-NewCap; $sw = [Diagnostics.Stopwatch]::StartNew(); $err = ''
+ try { $a.MarkStarted() } catch { }
+ CU-Say ('  [cluster] working on a step from the master: ' + (CU-Cut (($cur -split "`n")[0]) 90)) 'Cyan'
  try { & $orig $task $resume } catch { $err = $_.Exception.Message }
  $cap = $c.Cap; $c.Cap = $null
  $r = CU45-Classify $cap $err
@@ -291,7 +319,8 @@ function CU45-RunLocal([string]$msg) {
 # 45.1: a request that says "在主机...，在从机..." is routed by RULE (exact, free, instant); only genuinely dependent / vague requests go to the LLM planner.
 $script:C45RoleRe = '(?i)主机|主电脑|从机|副机|从电脑|\bmaster(?![a-z])|\bslaves?(?![a-z])|另一台|另外一台|其他电脑|其它电脑|别的电脑|两台电脑|各台电脑'
 $script:C45HintRe = '主机|从机|副机|从电脑|主电脑'
-$script:C45MarkRe = '(?i)(?:在|让|由|用|\bon\s+(?:the\s+)?)\s*(?<who>主机|主电脑|从机|从电脑|副机|\bmaster(?![a-z])|\bslave(?![a-z]))\s*(?<n>\d+|[一二三四五六七八九])?\s*(?:号)?\s*(?:这台)?\s*(?:电脑|机器|\bpc\b)?\s*(?:上面|上|里面|里|中)?'
+# 45.3: the role word may also START a clause ("主机打开浏览...，从机打开浏览器...") - that is how people really write it; the word 在 is optional there
+$script:C45MarkRe = '(?i)(?:(?:在|让|由|用|\bon\s+(?:the\s+)?)\s*(?<who>主机|主电脑|从机|从电脑|副机|\bmaster(?![a-z])|\bslave(?![a-z]))|(?<=(?:^|[，,;；。！!？?\n、])\s*)(?<who>主机|主电脑|从机|从电脑|副机)(?![名址配]))\s*(?<n>\d+|[一二三四五六七八九])?\s*(?:号)?\s*(?:这台)?\s*(?:电脑|机器|\bpc\b)?\s*(?:上面|上|里面|里|中)?'
 $script:C45SeqRe = '(?i)然后|之后|随后|最后|接着|再把|完成后|做完|做好后|汇总|合并|整合|结果|拿到|\bthen\b|\bafter\b|\bfinally\b|\bafterwards\b|\bresults?\b'
 $script:C45Trim = " `t`r`n,，;；。.:：、"
 function CU45-HasRoleWords([string]$t) { return [bool]($t -match $script:C45RoleRe) }
@@ -419,7 +448,7 @@ You are the scheduler of a small cluster of computers. Every computer runs a com
 Decide whether splitting it across computers makes the whole job clearly faster or is needed because the user named different machines. If one computer can just do it, answer {"split":false}.
 Computers now:
 {NODES}
-Rules: steps must be independent unless one truly needs another's output (then list its id in "needs"; its result text is handed over automatically). 2 to {MAX} steps. Each "task" must be fully self-contained (the agent sees only that text), imperative, in the user's language, with every detail the step needs (names, paths, numbers). Put "node" only when the user named a machine (use the exact name above), otherwise "auto". Use "tags" only for a hard need (browser, python, node, git, ffmpeg, gui). "weight" 1-5 = rough effort. Never invent work the user did not ask for.
+Rules: steps must be independent unless one truly needs another's output (then list its id in "needs"; its result text is handed over automatically). 2 to {MAX} steps. Each "task" must be fully self-contained (the agent sees only that text), imperative, in the user's language, with every detail the step needs (names, paths, numbers). Put "node" only when the user named a machine (use the exact name above), otherwise "auto". Leave "tags" empty unless a step really runs one of python, node, git, ffmpeg. Every Windows PC has a browser and a screen: NEVER put browser or gui in "tags" (a wrong tag used to make a step fail). "weight" 1-5 = rough effort. Never invent work the user did not ask for.
 The user may name computers by ROLE: 主机 / master = the computer marked MASTER, 从机 / slave = the computers marked SLAVE (从机1 = SLAVE 1, 从机2 = SLAVE 2). When the user gives different work to different roles, make exactly one step per role and put that computer's exact name in "node". NEVER write the machine or role into a "task" (no "on the slave", no "在从机"): the agent that receives a step only sees its own screen and must believe it is doing the whole job alone.
 Answer JSON only: {"split":true,"reason":"one short sentence","tasks":[{"id":"t1","title":"short","task":"full instruction","needs":[],"node":"auto","tags":[],"weight":2}]}
 '@
@@ -512,7 +541,45 @@ function CU45-Orchestrate($plan, [string]$request) {
  if ($b) { try { $b.Push('task', $shown, '', $state); CU44-State $false } catch { } }
 }
 
+# ---------------------------------------------------------------- 45.3: the share-screen window of THIS PC is minimised while a cluster PC works, restored afterwards
+function CU45-ShareMarkers {
+ $m = [System.Collections.Generic.List[string]]::new()
+ foreach ($x in @('[Deck] ', 'Xingyi 星驿', '星驿')) { $m.Add($x) }
+ foreach ($x in (([string]$env:CU45_SHARE_TITLE) -split ',')) { if ($x.Trim() -and -not $m.Contains($x.Trim())) { $m.Add($x.Trim()) } }
+ try { foreach ($x in @($script:C45.Cfg.shareTitles)) { if ($x -and -not $m.Contains([string]$x)) { $m.Add([string]$x) } } } catch { }
+ return [string[]]$m.ToArray()
+}
+function CU45-ShareFind { if (-not $script:Win) { return @() }; try { return @([CU45.Shr]::Find([string[]](CU45-ShareMarkers))) } catch { return @() } }
+function CU45-ShareMin {
+ $c = $script:C45
+ if ($env:CU45_SHARE_MIN -eq 'off' -or -not $script:Win) { return 0 }
+ $n = 0
+ foreach ($row in @(CU45-ShareFind)) {
+  try { $h = [long](([string]$row).Split('|')[0]); if ([CU45.Shr]::Iconic($h)) { continue }; if ([CU45.Shr]::Min($h)) { $c.ShrMined = @($c.ShrMined) + $h; $n++ } } catch { }
+ }
+ if ($n) { Start-Sleep -Milliseconds 450; CU-Say ('  deck: share-screen window minimised while this PC works (' + $n + ')') 'DarkGray' }
+ return $n
+}
+function CU45-ShareRestore {
+ $c = $script:C45; $m = @($c.ShrMined); $c.ShrMined = @()
+ if (-not $m.Count -or -not $script:Win) { return }
+ if (-not $script:C44.Restore) { return }
+ foreach ($h in $m) { try { if ([CU45.Shr]::Iconic([long]$h)) { [void][CU45.Shr]::Restore([long]$h) } } catch { } }
+}
+# CU-Awake $true is called by the engine right after it noted which window is "the terminal", i.e. exactly when the share window may be put away (same moment 44.0 uses)
+function CU-Awake([bool]$on) {
+ $c = $script:C45
+ if ($on -and $c.On -and $c.Role -eq 'slave') { try { [void](CU45-ShareMin) } catch { } }   # the master keeps exactly the 44.0 behaviour (its linked [Deck] window is handled there)
+ & $script:C45O['CU-Awake'] $on
+}
+
 function CU-Run([string]$task, $resume = $null) {
+ # outermost call restores whatever was minimised for this task (also when the task throws, is stopped or fails)
+ $c = $script:C45; $d = [int]$c.ShrDepth; $c.ShrDepth = $d + 1
+ try { CU45-RunBody $task $resume }
+ finally { $c.ShrDepth = $d; if ($d -eq 0) { try { CU45-ShareRestore } catch { } } }
+}
+function CU45-RunBody([string]$task, $resume = $null) {
  $c = $script:C45; $orig = $script:C45O['CU-Run']
  if (-not $c.On -or $c.InJob -or $c.Role -eq 'solo') {
   if ($c.On -and -not $c.InJob -and -not $resume -and -not $task.TrimStart().StartsWith('/')) { try { $h = $task; $k = $h.IndexOf("`n`n[MISSION CONTRACT v37"); if ($k -gt 0) { $h = $h.Substring(0, $k) }; if (CU45-RoleStrong $h) { CU45-RoleHint $h } } catch { } }
@@ -634,7 +701,9 @@ function CU45-TcpProbe([string]$target) {
 }
 function CU45-Diag([string]$arg) {
  $c = $script:C45
- CU-Say ('  CU 45.2 cluster diagnosis   role: ' + $c.Role.ToUpper() + '   time(UTC): ' + [DateTime]::UtcNow.ToString('HH:mm:ss') + '  (both PCs must show nearly the same time here)') 'Cyan'
+ CU-Say ('  CU 45.3 cluster diagnosis   role: ' + $c.Role.ToUpper() + '   time(UTC): ' + [DateTime]::UtcNow.ToString('HH:mm:ss') + '  (both PCs must show nearly the same time here)') 'Cyan'
+ CU45-CapsShow
+ if ($script:Win) { $sh = @(CU45-ShareFind); CU-Say ('  share-screen windows found right now: ' + $sh.Count + $(if (-not $sh.Count) { '   (if your share page is open, /cluster share add <part of its title>)' } else { '' })) 'Gray' }
  $rows = @(CU45-IpRows)
  CU-Say ('  this PC: ' + (($rows | ForEach-Object { $_.Ip + ' (' + $_.If + $(if (-not $_.Lan) { ', virtual/no gateway' } else { '' }) + ')' }) -join '   ')) 'Gray'
  if ($script:Win) {
@@ -694,7 +763,7 @@ function CU45-Apply([string]$role, [string]$secret, [string]$saveRole) {
 function CU45-Status {
  $c = $script:C45
  try { if ($c.Hub) { CU45-Drain $c.Hub.Events }; if ($c.Agent) { CU45-Drain $c.Agent.Events } } catch { }
- CU-Say ('  CU 45.2 cluster   role: ' + $c.Role.ToUpper() + '   (' + $c.Why + ')') 'Cyan'
+ CU-Say ('  CU 45.3 cluster   role: ' + $c.Role.ToUpper() + '   (' + $c.Why + ')') 'Cyan'
  if ($c.Hub) {
   $n = @(($c.Hub.Nodes() | ConvertFrom-Json))
   foreach ($x in $n) { CU-Say ('   ' + $(if ($x.local) { '*' } else { '-' }) + ' ' + ([string]$x.name).PadRight(18) + ' ' + $(if (-not $x.alive) { 'OFFLINE' } elseif ($x.busy) { 'busy   ' } else { 'idle   ' }) + ' ' + $x.os + ' ' + $x.cores + 'c ' + $x.mem + 'G  speed x' + $x.speed + '  done ' + $x.done + ' failed ' + $x.failed + $(if (-not $x.local) { '  ' + $x.addr + '  seen ' + $x.seen + 's ago' } else { '  (this PC)' }) + $(if (-not $x.hasKey) { '  [no API key]' } else { '' }) + '  [' + $x.tags + ']') $(if ($x.alive) { 'Gray' } else { 'DarkYellow' }) }
@@ -704,7 +773,31 @@ function CU45-Status {
  }
  if ($c.Agent) { $a = $c.Agent; CU-Say ('   master: ' + $(if ($a.Connected) { $a.MasterName + ' @ ' + $a.MasterAddr + '  CONNECTED' } else { 'not connected yet' + $(if ($a.Fault) { ' - ' + $a.Fault } else { '' }) + '   (/cluster diag shows why)' })) $(if ($a.Connected) { 'Green' } else { 'Yellow' }) }
  if ($c.Role -eq 'solo') { CU-Say '   commands:  /cluster init (this PC = master)   /cluster join <code> [master IP]   /cluster pair   /cluster role master|slave|solo|auto' 'DarkGray' }
- else { CU-Say '   commands:  /all <task>  /on <pc> <task>  /par <task>  /solo <task>  /cluster nodes|who|pair|key|role|diag|fix  /test45' 'DarkGray' }
+ else { CU-Say '   commands:  /all <task>  /on <pc> <task>  /par <task>  /solo <task>  /cluster nodes|who|pair|key|role|diag|fix|share|caps  /test45' 'DarkGray' }
+}
+function CU45-CapsShow {
+ $cap = CU45-Caps; $how = CU45-BrowserHow
+ CU-Say ('  this PC: ' + $cap.name + '  ' + $cap.os + '  ' + $cap.cores + ' cores  ' + $cap.mem + ' GB') 'Gray'
+ CU-Say ('  tags (what the master knows about this PC): ' + (@($cap.tags) -join ',')) 'Gray'
+ CU-Say ('  browser: ' + $(if ($how) { 'found - ' + $how } else { 'NOT found. A step that needs a browser is still tried here when you name this PC; install Edge / Chrome so it can succeed.' })) $(if ($how) { 'Gray' } else { 'Yellow' })
+ CU-Say ('  API key on this PC: ' + $(if (CU45-HasKey) { 'yes' } else { 'NO - the master gives this PC no step until a key is entered here (or /cluster key share on at the master)' })) $(if (CU45-HasKey) { 'Gray' } else { 'Yellow' })
+}
+function CU45-ShareCmd([string]$arg) {
+ $c = $script:C45
+ if (-not $script:Win) { CU-Say '  share-screen handling is Windows only.' 'Yellow'; return }
+ if ($arg -match '^(?i)add\s+(.+)$') {
+  $t = $Matches[1].Trim().Trim([char]34, [char]39); if (-not $c.Cfg) { $c.Cfg = CU45-CfgLoad }
+  $l = @(@($c.Cfg.shareTitles) | Where-Object { $_ }); if ($l -notcontains $t) { $l += $t }; $c.Cfg.shareTitles = @($l); CU45-CfgSave
+  CU-Say ('  added: a BROWSER window whose title contains "' + $t + '" counts as the share-screen window (saved).') 'Green'; return
+ }
+ if ($arg -match '^(?i)clear$') { if ($c.Cfg) { $c.Cfg.shareTitles = @(); CU45-CfgSave }; CU-Say '  extra titles cleared.' 'Gray'; return }
+ $rows = @(CU45-ShareFind)
+ CU-Say ('  titles that count (browser windows): ' + ((CU45-ShareMarkers) -join '  |  ') + '     minimising: ' + $(if ($env:CU45_SHARE_MIN -eq 'off') { 'OFF (CU45_SHARE_MIN=off)' } else { 'on' }) + '     restore afterwards: ' + $script:C44.Restore) 'Gray'
+ if (-not $rows.Count) { CU-Say '  no share-screen window found right now. Open the share page, then run this again. If your window has another title: /cluster share add <part of its title>' 'Yellow'; return }
+ foreach ($r in $rows) { $q = ([string]$r).Split('|', 3); CU-Say ('   found: [' + $q[1] + '] ' + (CU-Cut $q[2] 90)) 'Green' }
+ if ($arg -match '^(?i)test$') {
+  $n = CU45-ShareMin; CU-Say ('  test: minimised ' + $n + ' window(s) - restoring in 3 s ...') 'Cyan'; Start-Sleep -Seconds 3; CU45-ShareRestore; CU-Say '  test done.' 'Green'
+ } else { CU-Say '  /cluster share test  minimises them for 3 s and restores (checks that it works on this PC).' 'DarkGray' }
 }
 function CU45-Cmd([string]$line) {
  $p = $line.Trim() -split '\s+'; $c = $script:C45; $cmd = $p[0].ToLowerInvariant()
@@ -737,6 +830,8 @@ function CU45-Cmd([string]$line) {
   }
   'diag' { CU45-Diag $(if ($p.Count -gt 2) { $p[2] } else { '' }) }
   'fix' { CU45-Fix }
+  'share' { CU45-ShareCmd ([string]$line.Trim() -replace '^\S+\s+\S+\s*', '') }
+  'caps' { CU45-CapsShow }
   'pair' { $code = CU45-Unprotect ([string]$(if ($c.Cfg) { $c.Cfg.secret } else { (CU45-CfgLoad).secret })); if (-not $code) { CU-Say '  no pair code yet: /cluster init' 'Yellow' } else { Write-Host '  PAIR CODE: ' -NoNewline -ForegroundColor Cyan; Write-Host $code -ForegroundColor Yellow; Write-Host '  (shown in this window only, never in the web chat)' -ForegroundColor DarkGray } }
   'role' {
    $r = if ($p.Count -gt 2) { $p[2].ToLowerInvariant() } else { '' }
@@ -765,7 +860,7 @@ function CU45-Cmd([string]$line) {
 # ---------------------------------------------------------------- self test (/test45): real loopback cluster, no window is touched
 function CU45-Check([string]$name, [bool]$ok, [string]$detail = '') { return (CU37-Check $name $ok $detail) }
 function CU45-SelfTest {
- CU-Say '  CU 45.2 self test (a throw-away master + 2 slaves on loopback, ports chosen by the OS; touches no window)' 'Cyan'
+ CU-Say '  CU 45.3 self test (a throw-away master + 2 slaves on loopback, ports chosen by the OS; touches no window)' 'Cyan'
  $all = $true; $hub = $null; $a1 = $null; $a2 = $null; $bad = $null
  try {
   $all = (CU45-Check 'core: the C# cluster core compiles' (CU43-Compile $script:C45Cs 'CU45.Hub')) -and $all
@@ -839,7 +934,7 @@ function CU45-SelfTest {
   $all = (CU45-Check 'roles 45.1: one clause: "在从机..." goes to the slave, "在主机..." simply runs here' ($r5.plan -and $r5.plan.tasks.Count -eq 1 -and $r5.plan.tasks[0].node -eq 'PC-SLAVE' -and $null -eq $r6.plan -and $r6.local)) -and $all
   $all = (CU45-Check 'roles 45.1: planner aliases (master / 主机 / slave / 从机2) resolve to real computer names' ((CU45-NodeAlias 'master' $N1) -eq 'PC-MASTER' -and (CU45-NodeAlias '从机' $N1) -eq 'PC-SLAVE' -and (CU45-NodeAlias 'slave 2' $N2) -eq 'PC-SLAVE-B' -and (CU45-NodeAlias '从机2' $N1) -eq '' -and (CU45-NodeAlias '' $N1) -eq '')) -and $all
   $all = (CU45-Check 'roles 45.1: a passing word costs nothing, a real role request is recognised' ((CU45-RoleStrong '在从机新建记事本') -and (CU45-RoleStrong 'copy it from the master to the slave') -and -not (CU45-RoleStrong 'what is the master branch') -and -not (CU45-RoleStrong 'open notepad') -and (CU45-CleanTask '在从机上新建记事本') -eq '新建记事本')) -and $all
-  $all = (CU45-Check 'layering: every 44.0 original is kept' (@('CU-Say', 'CU44-Halt', 'CU44-State', 'CU-KeySave', 'CU-Run', 'CUV-ReadTask', 'Start-CU' | Where-Object { -not $script:C45O[$_] }).Count -eq 0)) -and $all
+  $all = (CU45-Check 'layering: every 44.0 original is kept' (@('CU-Say', 'CU44-Halt', 'CU44-State', 'CU-KeySave', 'CU-Run', 'CU-Awake', 'CUV-ReadTask', 'Start-CU' | Where-Object { -not $script:C45O[$_] }).Count -eq 0)) -and $all
   # solo = 44.0: with role solo the CU-Run wrapper must hand straight to the original engine
   $keepRun = $script:C45O['CU-Run']; $keepRole = $script:C45.Role; $keepHub = $script:C45.Hub; $hit = @{ n = 0 }
   try {
@@ -891,8 +986,72 @@ function CU45-SelfTest {
   $all = (CU45-Check '45.2 web chat: /cluster join typed in the chat is explained (slave PC''s own window), a leaked pair code is flagged, other slash commands stay ignored' ($rs1 -match '从机' -and $rs1 -match 'pair code was just written' -and $rs2 -match 'SLAVE PC' -and $rs2 -notmatch 'just written' -and $rs3 -match 'host-only')) -and $all
   $all = (CU45-Check '45.2 web chat hook: the 44.0 input loop hands remote slash commands to CU45-RemoteSlash' ($script:C45O['CUV-ReadTask'].ToString() -match 'CU45-RemoteSlash')) -and $all
   $all = (CU45-Check '45.2 addresses: this PC reports a usable address for the slaves' ((CU45-BestIp) -match '^\d+\.\d+\.\d+\.\d+$|^<master IP>$')) -and $all
+  # ---- 45.3 finish the job (every case below is a real failure of the last run, or a hole next to it)
+  $UK = '主机打开浏览，进入百度，搜索江门职业技术学院，从机打开浏览器，进入百度，搜索江门'
+  $rk = CU45-RoleSplit $UK $N1
+  $all = (CU45-Check '45.3 roles: the sentence of the failed run (主机...，从机...  WITHOUT the word 在) is split by RULE: master step + slave step, no tags, no LLM' ($rk.plan -and $rk.plan.tasks.Count -eq 2 -and $rk.plan.tasks[0].node -eq 'PC-MASTER' -and $rk.plan.tasks[1].node -eq 'PC-SLAVE' -and $rk.plan.tasks[0].task -match '江门职业技术学院' -and $rk.plan.tasks[1].task -match '浏览器' -and $rk.plan.tasks[1].task -notmatch '职业' -and $rk.plan.tasks[0].tags.Count -eq 0 -and $rk.plan.tasks[1].tags.Count -eq 0 -and (($rk.plan.tasks | ForEach-Object { $_.task }) -join '|') -notmatch '主机|从机') ($rk.plan | ConvertTo-Json -Compress -Depth 4)) -and $all
+  $all = (CU45-Check '45.3 roles: no false alarms (主机名 / master branch are not role requests; 在主机...在从机... still works)' (-not (CU45-RoleStrong '主机名是什么') -and -not (CU45-RoleStrong 'master branch merge notes') -and (CU45-RoleStrong '从机打开记事本') -and (CU45-RoleSplit $US $N1).plan.tasks.Count -eq 2)) -and $all
+  $h2 = $null; $s1 = $null; $s3 = $null; $s4 = $null; $s5 = $null
+  try {
+   $h2 = [CU45.Hub]::new('WXYZ-WXYZ-2222', 'H2-MASTER'); $h2.SetLocal('H2-MASTER', 'Test', 4, 8, $false, [string[]]@('local')); $h2.UdpPort = 17392; $h2.GraceMs = 1500; $h2.StartMs = 1500
+   $p2 = $h2.Start(0)
+   $mk = { param($nm, $key, $tags, $sink) $inf = '{"name":"' + $nm + '","os":"Test","cores":2,"mem":4,"win":false,"hasKey":' + $key + ',"ver":"45.3","tags":' + $tags + '}'; $ag = [CU45.Agent]::new('WXYZ-WXYZ-2222', ('n-' + $nm), $inf, [string[]]@("127.0.0.1:$p2")); $ag.AutoDiscover = $false; if ($sink) { $ag.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new() }; $ag.Start(); return $ag }
+   $s1 = & $mk 'H2-NOBROWSER' 'true' '["gui"]' $true
+   $s3 = & $mk 'H2-SILENT' 'true' '["gui"]' $false
+   $s4 = & $mk 'H2-NOSINK' 'true' '["gui"]' $false; $s4.NoSinkMs = 1500
+   $s5 = & $mk 'H2-RUNNER' 'true' '["gui"]' $true
+   $s6 = & $mk 'H2-NOKEY' 'false' '["gui","browser"]' $true
+   $dl = [DateTime]::Now.AddSeconds(12); while (-not ($s1.Connected -and $s3.Connected -and $s4.Connected -and $s5.Connected -and $s6.Connected) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+   $all = (CU45-Check '45.3 setup: 5 test slaves joined a throw-away master' ($s1.Connected -and $s3.Connected -and $s4.Connected -and $s5.Connected -and $s6.Connected)) -and $all
+   # A: the failed run - a step pinned to a PC that does NOT report a browser must still be delivered (tags are a preference, the name decides)
+   $h2.AddJob('t53', 't53.a', 'NoBrowserStep', 'search baidu', [string[]]@(), 'H2-NOBROWSER', [string[]]@('browser'), 2); $h2.Schedule()
+   $item = ''; $got = $s1.Sink.TryTake([ref]$item, 6000)
+   if ($got) { $s1.MarkStarted(); $s1.Finish('done', 'searched', 120) }
+   $dl = [DateTime]::Now.AddSeconds(6); while (-not $h2.GroupDone('t53') -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+   $ja = @(($h2.Jobs('t53') | ConvertFrom-Json))
+   $all = (CU45-Check '45.3 scheduler: a step pinned to a PC without a "browser" tag is DELIVERED and finishes (it used to fail in 0 s: "no available computer ... needs browser")' ($got -and $ja[0].state -eq 'done' -and $ja[0].node -eq 'H2-NOBROWSER') ($ja | ConvertTo-Json -Compress)) -and $all
+   # B: when really nothing can run it, say exactly why
+   $h2.AddJob('t53b', 't53b.a', 'Ghost', 'x', [string[]]@(), 'GHOST-PC', [string[]]@(), 1); $h2.AddJob('t53b', 't53b.b', 'Keyless', 'x', [string[]]@(), 'H2-NOKEY', [string[]]@(), 1)
+   $dl = [DateTime]::Now.AddSeconds(9); while (-not $h2.GroupDone('t53b') -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+   $jb = @(($h2.Jobs('t53b') | ConvertFrom-Json)); $g1 = @($jb | Where-Object { $_.title -eq 'Ghost' })[0]; $g2 = @($jb | Where-Object { $_.title -eq 'Keyless' })[0]
+   $all = (CU45-Check '45.3 reasons: an unknown PC and a PC without a DeepSeek key fail with the exact reason (and the keyless one gets a grace period first)' ($g1.state -eq 'failed' -and $g1.error -match "no connected PC is called 'GHOST-PC'" -and $g2.state -eq 'failed' -and $g2.error -match 'no DeepSeek API key') (($jb | ForEach-Object { $_.error }) -join ' || ')) -and $all
+   # C: a slave that never starts the step (stuck at a prompt) is detected, the step is taken back, and it can no longer start later
+   $h2.AddJob('t53c', 't53c.a', 'Silent', 'x', [string[]]@(), 'H2-SILENT', [string[]]@(), 1); $h2.Schedule()
+   $dl = [DateTime]::Now.AddSeconds(9); while (-not $h2.GroupDone('t53c') -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+   Start-Sleep -Milliseconds 1500
+   $jc = @(($h2.Jobs('t53c') | ConvertFrom-Json))
+   $all = (CU45-Check '45.3 supervision: a step the slave never starts is taken back after the timeout (reason shown), and the slave drops it so it cannot run later' ($jc[0].state -eq 'failed' -and $jc[0].error -match 'did not start' -and $s3.Pending.IsEmpty -and [string]$s3.CurId -eq '') ($jc | ConvertTo-Json -Compress)) -and $all
+   # D: a slave that cannot even receive steps (no web-deck bridge) says so at once instead of leaving the master waiting
+   $h2.StartMs = 60000
+   $h2.AddJob('t53d', 't53d.a', 'NoSink', 'x', [string[]]@(), 'H2-NOSINK', [string[]]@(), 1); $h2.Schedule()
+   $dl = [DateTime]::Now.AddSeconds(10); while (-not $h2.GroupDone('t53d') -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+   $jd = @(($h2.Jobs('t53d') | ConvertFrom-Json))
+   $all = (CU45-Check '45.3 slave watchdog: a PC without the web-deck bridge reports "cannot receive steps" within seconds (no endless wait)' ($jd[0].state -eq 'failed' -and $jd[0].error -match 'web-deck bridge') ($jd | ConvertTo-Json -Compress)) -and $all
+   # E: the real CU45-SlaveRun - a step whose text was CHANGED on its way into the engine is still recognised and reported
+   $h2.AddJob('t53e', 't53e.a', 'Runner', 'ORIGINAL TEXT', [string[]]@(), 'H2-RUNNER', [string[]]@(), 1); $h2.Schedule()
+   $item = ''; $got5 = $s5.Sink.TryTake([ref]$item, 6000)
+   $keepAg = $script:C45.Agent; $keepLF = $script:C44.LastFrom; $keepRun2 = $script:C45O['CU-Run']; $started = $false
+   try {
+    $script:C45.Agent = $s5; $script:C44.LastFrom = 'cluster'
+    $script:C45O['CU-Run'] = { param($t, $r) CU-Say ("`nDONE: engine finished <" + $t + ">") 'Green' }
+    CU45-SlaveRun ('SOMETHING ELSE ENTIRELY ' + [Guid]::NewGuid().ToString('N')) $null
+    $started = [bool]$s5.Started
+   } finally { $script:C45.Agent = $keepAg; $script:C44.LastFrom = $keepLF; $script:C45O['CU-Run'] = $keepRun2 }
+   $dl = [DateTime]::Now.AddSeconds(6); while (-not $h2.GroupDone('t53e') -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+   $je = @(($h2.Jobs('t53e') | ConvertFrom-Json))
+   $all = (CU45-Check '45.3 slave: CU45-SlaveRun recognises a cluster step by its origin even when the text differs, marks it started and reports DONE to the master' ($got5 -and $started -and $je[0].state -eq 'done' -and $je[0].result -match 'engine finished') ($je | ConvertTo-Json -Compress)) -and $all
+  } catch { CU-Say ('  45.3 hub test error: ' + $_.Exception.Message) 'Red'; $all = $false }
+  finally { foreach ($x in @($s1, $s3, $s4, $s5, $s6)) { try { if ($x) { $x.Stop() } } catch { } }; try { if ($h2) { $h2.Stop() } } catch { } }
+  # F: the share-screen window rule (pure) + the wrapper never leaves a window minimised
+  $mkr = [string[]]@('[Deck] ', 'Xingyi 星驿', '星驿')
+  $all = (CU45-Check '45.3 share window: the page''s own name in a BROWSER window counts (also unlinked, i.e. on a slave); an editor with the repo open, or a plain browser tab, does not' ([CU45.Shr]::Match('ABC123 · Xingyi 星驿 - Google Chrome', 'chrome', $mkr) -and [CU45.Shr]::Match('[Deck] room - Microsoft Edge', 'msedge', $mkr) -and [CU45.Shr]::Match('x [Deck] y', 'whatever', $mkr) -and [CU45.Shr]::Match('房间 星驿', 'firefox', $mkr) -and -not [CU45.Shr]::Match('xingyi - Visual Studio Code', 'Code', [string[]]@('xingyi')) -and -not [CU45.Shr]::Match('Xingyi 星驿 notes', 'notepad', $mkr) -and -not [CU45.Shr]::Match('Baidu - Google Chrome', 'chrome', $mkr) -and -not [CU45.Shr]::Match('', 'chrome', $mkr))) -and $all
+  $keepRun3 = $script:C45O['CU-Run']; $keepRole3 = $script:C45.Role; $thrown = $false
+  try { $script:C45O['CU-Run'] = { param($t, $r) throw 'boom' }; $script:C45.Role = 'solo'; try { CU-Run 'x' $null } catch { $thrown = $true } } finally { $script:C45O['CU-Run'] = $keepRun3; $script:C45.Role = $keepRole3 }
+  $all = (CU45-Check '45.3 share window: the CU-Run wrapper always unwinds (also when the engine throws) so a window is never left minimised' ($thrown -and $script:C45.ShrDepth -eq 0 -and @($script:C45.ShrMined).Count -eq 0)) -and $all
+  $cp = $null; try { $cp = CU45-Caps } catch { }
+  $all = (CU45-Check '45.3 caps: capability detection runs without error and reports tags; /cluster share, /cluster caps and the minimise hook exist' ($cp -and @($cp.tags).Count -ge 1 -and (Get-Command CU45-ShareCmd -ErrorAction SilentlyContinue) -and (Get-Command CU45-CapsShow -ErrorAction SilentlyContinue) -and (CU45-ShareMin) -eq 0 -and ${function:CU-Awake}.ToString() -match 'CU45-ShareMin')) -and $all
  } catch { CU-Say ('  45.2 self test error: ' + $_.Exception.Message) 'Red'; $all = $false }
  finally { foreach ($x in @($a1, $a2, $bad)) { try { if ($x) { $x.Stop() } } catch { } }; try { if ($hub) { $hub.Stop() } } catch { } }
- CU-Say $(if ($all) { '  CU 45.2 self test: ALL PASS' } else { '  CU 45.2 self test: FAILURES above' }) $(if ($all) { 'Green' } else { 'Red' })
+ CU-Say $(if ($all) { '  CU 45.3 self test: ALL PASS' } else { '  CU 45.3 self test: FAILURES above' }) $(if ($all) { 'Green' } else { 'Red' })
  return $all
 }
