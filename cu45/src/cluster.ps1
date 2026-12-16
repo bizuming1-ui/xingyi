@@ -1,6 +1,6 @@
 
 # ====================================================================================================================
-# CU 45.1 CLUSTER (master / slave) - additive (nothing of 44.0 is removed; CU45=off = the exact 44.0 behaviour).
+# CU 45.2 CLUSTER (master / slave) - additive (nothing of 44.0 is removed; CU45=off = the exact 44.0 behaviour).
 #  1. ONE SCRIPT, THREE ROLES  the same file runs on every PC. The role is decided by evidence, in this order:
 #        CU45_ROLE (master|slave|solo|auto)  >  saved pair code + a verified master answering on the LAN (-> slave)
 #        >  saved role / nothing answering (-> master)  >  no pair code at all (-> solo = exactly 44.0, zero network).
@@ -16,10 +16,12 @@
 #  5. FAULT TOLERANT  heartbeat (30 s), lost / left node -> its step is re-queued to another PC (max 2 tries), Stop cancels every PC.
 # Env: CU45=off | CU45_ROLE=master|slave|solo|auto | CU45_PAIR=<code> | CU45_MASTER=<ip[:port]> | CU45_PORT=17346 | CU45_UDP=17345 | CU45_SHARE_KEY=on
 #      CU45_AUTOSPLIT=off (only /par and /all split) | CU45_MERGE=on (the brain writes one final answer) | CU45_SLAVE_DECK=on (a slave also opens the web deck)
-#      New: /cluster [status|init|join|pair|role|nodes|who|key|off]   /all <task>   /on <pc> <task>   /par <task>   /solo <task>   /test45
+#  6. 45.2 CONNECT   /cluster join <code> [master IP] (IP = no broadcast needed), joins report CONNECTED or the exact reason, /cluster diag (what is wrong, both sides),
+#      /cluster fix (Windows Firewall rule, any network profile incl. hotspots), a refused PC is shown on the master, slash commands typed into the web chat get an explanation.
+#      New: /cluster [status|init|join|pair|role|nodes|who|key|diag|fix|off]   /all <task>   /on <pc> <task>   /par <task>   /solo <task>   /test45
 # ====================================================================================================================
 $script:C45 = @{
- Ver = '45.1'; On = (($env:CU45 -ne 'off') -and ($env:CU44 -ne 'off')); Role = 'solo'; Why = ''; Secret = ''; Hub = $null; Agent = $null; Cfg = $null; Caps = $null
+ Ver = '45.2'; FwOk = $null; On = (($env:CU45 -ne 'off') -and ($env:CU44 -ne 'off')); Role = 'solo'; Why = ''; Secret = ''; Hub = $null; Agent = $null; Cfg = $null; Caps = $null
  Port = 17346; Udp = 17345; Last = $null; InJob = $false; Cap = $null; Force = $null; Seq = 0; KeyShared = $false; Notes = @(); Sunk = $false; ShareKey = ($env:CU45_SHARE_KEY -eq 'on')
 }
 $script:C45O = @{}
@@ -95,7 +97,8 @@ function CU45-RoleDecide([string]$req, [bool]$hasSecret, [bool]$found, [bool]$ex
 # ---------------------------------------------------------------- start / stop
 function CU45-Targets {
  $t = [System.Collections.Generic.List[string]]::new()
- foreach ($x in @($env:CU45_MASTER, [string]$script:C45.Cfg.master)) { if ($x) { $x = $x.Trim(); if ($x -notmatch ':\d+$') { $x = $x + ':' + $script:C45.Port }; if (-not $t.Contains($x)) { $t.Add($x) } } }
+ $txt = (([string]$env:CU45_MASTER) + ' ' + ([string]$script:C45.Cfg.master)).Trim()
+ if ($txt) { try { foreach ($x in [CU45.Agent]::ParseTargets($txt, [int]$script:C45.Port)) { if (-not $t.Contains($x)) { $t.Add($x) } } } catch { } }
  return , @($t)
 }
 function CU45-StartMaster {
@@ -149,15 +152,42 @@ function CU45-Boot {
  CU45-CfgSave
  CU45-Banner
 }
+function CU45-IpRows { try { return @([CU45.Disco]::LocalIfs() | ForEach-Object { $q = ([string]$_).Split('|'); [pscustomobject]@{ Ip = $q[0]; If = $q[1]; Lan = ($q[2] -eq 'lan') } }) } catch { return @() } }
+function CU45-BestIp {
+ $r = @(CU45-IpRows); $l = @($r | Where-Object { $_.Lan }); $ip = '<master IP>'
+ if ($l.Count) { $ip = [string]$l[0].Ip } elseif ($r.Count) { $ip = [string]$r[0].Ip }
+ try { if ($script:C45.Hub -and [int]$script:C45.Hub.Port -ne [int]$script:C45.Port -and $ip -ne '<master IP>') { $ip = $ip + ':' + $script:C45.Hub.Port } } catch { }
+ return $ip
+}
+function CU45-FwState {
+ $c = $script:C45
+ if (-not $script:Win) { return 'n/a' }
+ if ($null -ne $c.FwOk) { return $c.FwOk }
+ $st = 'unknown'
+ try {
+  if (Get-Command Get-NetFirewallRule -ErrorAction SilentlyContinue) {
+   $r = @(Get-NetFirewallRule -DisplayName 'CU45 cluster TCP' -ErrorAction SilentlyContinue)
+   $st = if ($r.Count -and $r[0].Enabled -eq 'True') { 'ok' } else { 'missing' }
+  }
+ } catch { $st = 'unknown' }
+ $c.FwOk = $st
+ return $st
+}
 function CU45-Banner {
  $c = $script:C45; $say = $script:C45O['CU-Say']
  $roleTxt = switch ($c.Role) { 'master' { 'MASTER 主机' } 'slave' { 'SLAVE 从机' } default { 'SOLO 单机 (= 44.0)' } }
- & $say ('  CU 45.1 cluster: ' + $roleTxt + '  - ' + $c.Why) 'Cyan'
+ & $say ('  CU 45.2 cluster: ' + $roleTxt + '  - ' + $c.Why) 'Cyan'
  if ($c.Role -eq 'master') {
-  $ips = @([CU45.Disco]::LocalIps()); & $say ('  master listens on ' + (($ips | ForEach-Object { $_ + ':' + $c.Hub.Port }) -join '  ') + '   (slaves: paste the same script, /cluster join <pair code>)') 'DarkGray'
-  if ($script:Win) { & $say '  first start only: if Windows Firewall asks, allow PRIVATE networks.' 'DarkGray' }
+  $rows = @(CU45-IpRows); $lan = @($rows | Where-Object { $_.Lan }); $vir = @($rows | Where-Object { -not $_.Lan })
+  & $say ('  master listens on port ' + $c.Hub.Port + '   address(es) for the slaves: ' + $(if ($lan.Count) { (($lan | ForEach-Object { $_.Ip + ' (' + $_.If + ')' }) -join '   ') } else { $(if ($rows.Count) { (($rows | ForEach-Object { $_.Ip }) -join '  ') } else { 'NONE FOUND - connect this PC to Wi-Fi / LAN first' }) }) + $(if ($vir.Count -and $lan.Count) { '      [virtual adapters, not for slaves: ' + (($vir | ForEach-Object { $_.Ip }) -join ' ') + ']' } else { '' })) 'DarkGray'
+  & $say ('  >>> ON EACH SLAVE PC: open THAT PC''s own PowerShell 7 window, paste the same script, and type THERE (not in this web chat):   /cluster join <pair code> ' + (CU45-BestIp)) 'Yellow'
+  if ($script:Win) {
+   $fw = CU45-FwState
+   if ($fw -eq 'missing') { & $say '  >>> Windows Firewall has no rule for the cluster yet: type  /cluster fix  once on THIS PC (admin prompt). Without it a slave on a hotspot / public Wi-Fi cannot reach the master.' 'Yellow' }
+   elseif ($fw -eq 'unknown') { & $say '  first start only: if Windows Firewall asks, tick PRIVATE and PUBLIC networks (or type /cluster fix).' 'DarkGray' }
+  }
  }
- if ($c.Role -eq 'slave') { & $say ('  this PC works alone until the master is reachable; your own tasks still run normally here.') 'DarkGray' }
+ if ($c.Role -eq 'slave') { & $say ('  this PC works alone until the master is reachable; your own tasks still run normally here.   /cluster diag explains a failed connection.') 'DarkGray' }
  foreach ($n in $c.Notes) { & $say ('  note: ' + $n) 'DarkGray' }
  $c.Notes = @()
 }
@@ -526,6 +556,128 @@ function Start-CU {
 }
 
 # ---------------------------------------------------------------- /cluster ...
+# ---------------------------------------------------------------- 45.2 connection helpers
+# "/cluster join K7QM-4XD2-9PTA 172.20.10.9"   "K7QM 4XD2 9PTA"   "K7QM-4XD2-9PTA@172.20.10.9:17346"   "<K7QM-4XD2-9PTA>"  -> @{ Code; Master }
+function CU45-ParseJoin([string]$rest) {
+ $t = ([string]$rest) -replace '[<>\[\]"''`]', ' '
+ $ipRx = '\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{2,5})?\b'
+ $hosts = [System.Collections.Generic.List[string]]::new()
+ foreach ($m in [regex]::Matches($t, $ipRx)) { if (-not $hosts.Contains($m.Value)) { $hosts.Add($m.Value) } }
+ $t = [regex]::Replace($t, $ipRx, ' ')
+ foreach ($m in [regex]::Matches($t, '@([A-Za-z][A-Za-z0-9._-]*(?::\d{2,5})?)')) { if (-not $hosts.Contains($m.Groups[1].Value)) { $hosts.Add($m.Groups[1].Value) } }
+ $t = [regex]::Replace($t, '@([A-Za-z][A-Za-z0-9._-]*(?::\d{2,5})?)', ' ')
+ $code = ''
+ $m = [regex]::Match($t, '(?<![A-Za-z0-9])([A-Za-z0-9]{4})[\s-]+([A-Za-z0-9]{4})[\s-]+([A-Za-z0-9]{4})(?![A-Za-z0-9])')
+ if ($m.Success) { $code = ($m.Groups[1].Value + '-' + $m.Groups[2].Value + '-' + $m.Groups[3].Value).ToUpperInvariant() }
+ else { $m = [regex]::Match($t, '(?<![A-Za-z0-9])[A-Za-z0-9]{12}(?![A-Za-z0-9])'); if ($m.Success) { $v = $m.Value.ToUpperInvariant(); $code = $v.Substring(0, 4) + '-' + $v.Substring(4, 4) + '-' + $v.Substring(8, 4) } }
+ return @{ Code = $code; Master = ($hosts -join ',') }
+}
+function CU45-AskKey {
+ $c = $script:C45; $a = $c.Agent
+ if (-not $a -or (CU45-HasKey)) { return }
+ if ([Console]::IsInputRedirected -or [string]$script:C44.LastFrom -ne 'console') { CU-Say '  this slave has no DeepSeek API key yet: type any task once in THIS PC''s window and enter the key, or on the master: /cluster key share on' 'Yellow'; return }
+ CU-Say '  this slave needs its own DeepSeek API key to think for itself (it stays on this PC).  Enter = skip (then on the master: /cluster key share on).' 'Yellow'
+ try { $k = (ConvertFrom-SecureString -SecureString (Read-Host '  DeepSeek API key (sk-...)' -AsSecureString) -AsPlainText).Trim() } catch { $k = '' }
+ if ($k) { $script:Key = $k; CU-KeySave; $a.HasKey = $true; CU-Say '  key saved on this PC. The master can now give this PC steps.' 'Green' }
+}
+function CU45-WaitConnect([int]$sec = 10) {
+ $c = $script:C45; $a = $c.Agent
+ if (-not $a) { return $false }
+ CU-Say ('  connecting to the master ... (up to ' + $sec + ' s)') 'DarkGray'
+ $dl = [DateTime]::Now.AddSeconds($sec)
+ while (-not $a.Connected -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 200 }
+ CU45-Drain $a.Events
+ if ($a.Connected) {
+  CU-Say ('  CONNECTED  master ' + $a.MasterName + ' @ ' + $a.MasterAddr + '.  The master will now send this PC its part of every task.') 'Green'
+  CU45-Tick
+  CU45-AskKey
+  return $true
+ }
+ CU-Say '  NOT connected yet (still retrying in the background). What was tried:' 'Yellow'
+ foreach ($l in @(([string]$a.Diag()) -split "`n" | Where-Object { $_.Trim() })) { CU-Say ('    ' + $l) 'Yellow' }
+ CU-Say '  Do this, in order:' 'Yellow'
+ CU-Say '   1. master PC: type  /cluster fix  (Windows Firewall, once).     2. both PCs on the SAME Wi-Fi / hotspot, clocks correct.' 'Yellow'
+ CU-Say ('   3. here: /cluster join <code> <master IP>   (the IP is printed by the master after /cluster init)      4. /cluster diag on both PCs.') 'Yellow'
+ return $false
+}
+function CU45-Admin { try { return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { return $false } }
+function CU45-Fix {
+ $c = $script:C45
+ if (-not $script:Win) { CU-Say ('  Windows only. On this OS allow inbound TCP ' + $c.Port + ' and UDP ' + $c.Udp + ' in your firewall.') 'Yellow'; return }
+ $tcp = @([int]$c.Port); if ($c.Hub -and $c.Hub.Port -and [int]$c.Hub.Port -ne [int]$c.Port) { $tcp += [int]$c.Hub.Port }
+ $exe = ''; try { $exe = (Get-Process -Id $PID).Path } catch { }
+ $q = $exe.Replace("'", "''")
+ $cmd = @(
+  "Get-NetFirewallRule -DisplayName 'CU45 cluster*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue",
+  "New-NetFirewallRule -DisplayName 'CU45 cluster TCP' -Direction Inbound -Protocol TCP -LocalPort $($tcp -join ',') -Action Allow -Profile Any | Out-Null",
+  "New-NetFirewallRule -DisplayName 'CU45 cluster UDP' -Direction Inbound -Protocol UDP -LocalPort $([int]$c.Udp) -Action Allow -Profile Any | Out-Null",
+  "if ('$q') { Get-NetFirewallApplicationFilter -Program '$q' -ErrorAction SilentlyContinue | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { `$_.Direction -eq 'Inbound' -and `$_.Action -eq 'Block' } | Remove-NetFirewallRule -ErrorAction SilentlyContinue }"
+ ) -join '; '
+ $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+ CU-Say ('  /cluster fix: allowing inbound TCP ' + ($tcp -join ',') + ' + UDP ' + $c.Udp + ' on ALL network profiles (also hotspot / public Wi-Fi) and removing the "Block" rules Windows creates when the firewall pop-up is closed.') 'Cyan'
+ try {
+  if (CU45-Admin) { & $exe -NoProfile -EncodedCommand $enc | Out-Null }
+  else { CU-Say '  a Windows admin (UAC) prompt will appear - choose Yes.' 'Yellow'; Start-Process -FilePath $exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList @('-NoProfile', '-EncodedCommand', $enc) }
+ } catch { CU-Say ('  could not get admin rights (' + (CU-Cut $_.Exception.Message 120) + '). Open "PowerShell 7 as administrator" once and type /cluster fix there.') 'Red'; return }
+ $c.FwOk = $null
+ if ((CU45-FwState) -eq 'ok') { CU-Say '  firewall rule is in place (CU45 cluster TCP / UDP). Slaves can now reach this master.' 'Green' } else { CU-Say '  the rule was not created - run PowerShell 7 as administrator and type /cluster fix again.' 'Red' }
+}
+function CU45-TcpProbe([string]$target) {
+ try {
+  $ts = [CU45.Agent]::ParseTargets($target, [int]$script:C45.Port); if (-not $ts.Count) { return 'no address' }
+  $hp = [string]$ts[0]; $k = $hp.LastIndexOf(':'); $h = $hp.Substring(0, $k); $pt = [int]$hp.Substring($k + 1)
+  $tc = [Net.Sockets.TcpClient]::new()
+  try { $t = $tc.ConnectAsync($h, $pt); if ($t.Wait(3000) -and $tc.Connected) { return $hp + '  ->  TCP connection works (the port is open; a wrong pair code would show on the master)' } else { return $hp + '  ->  ' + [CU45.Agent]::Why([Net.Sockets.SocketException]::new(10060), $h) } }
+  catch { return $hp + '  ->  ' + [CU45.Agent]::Why($_.Exception.GetBaseException(), $h) }
+  finally { $tc.Dispose() }
+ } catch { return [string]$_.Exception.Message }
+}
+function CU45-Diag([string]$arg) {
+ $c = $script:C45
+ CU-Say ('  CU 45.2 cluster diagnosis   role: ' + $c.Role.ToUpper() + '   time(UTC): ' + [DateTime]::UtcNow.ToString('HH:mm:ss') + '  (both PCs must show nearly the same time here)') 'Cyan'
+ $rows = @(CU45-IpRows)
+ CU-Say ('  this PC: ' + (($rows | ForEach-Object { $_.Ip + ' (' + $_.If + $(if (-not $_.Lan) { ', virtual/no gateway' } else { '' }) + ')' }) -join '   ')) 'Gray'
+ if ($script:Win) {
+  try { $np = @(Get-NetConnectionProfile -ErrorAction Stop); if ($np.Count) { CU-Say ('  network profile: ' + (($np | ForEach-Object { [string]$_.Name + ' = ' + [string]$_.NetworkCategory }) -join '; ') + '   (Public is blocked by default: /cluster fix opens the cluster ports anyway)') 'Gray' } } catch { }
+  $c.FwOk = $null; $fw = CU45-FwState
+  CU-Say ('  firewall rule "CU45 cluster": ' + $fw + $(if ($fw -eq 'missing') { '   -> type /cluster fix' } else { '' })) $(if ($fw -eq 'missing') { 'Yellow' } else { 'Gray' })
+ }
+ if ($c.Role -eq 'master' -and $c.Hub) {
+  $h = $c.Hub; $bc = $h.Beacon
+  CU-Say ('  master: listening on TCP ' + $h.Port + '   discovery beacon (UDP ' + $c.Udp + '): ' + $(if ($bc) { 'on, probes received ' + $bc.Probes + $(if ($bc.LastProbe) { ' (last from ' + $bc.LastProbe + ')' } else { '' }) } else { 'OFF - slaves must use the IP' })) 'Gray'
+  $n = @(($h.Nodes() | ConvertFrom-Json) | Where-Object { -not $_.local -and $_.alive })
+  CU-Say ('  slaves connected: ' + $n.Count + '   refused attempts: ' + $h.Refused + $(if ($h.LastRefused) { '   last: ' + $h.LastRefused } else { '' })) $(if ($n.Count) { 'Green' } else { 'Yellow' })
+  if (-not $n.Count) {
+   if ($h.Refused -gt 0) { CU-Say '  -> a PC DID reach this master but was refused (see the line above): the network is fine, fix what it says.' 'Yellow' }
+   elseif ($bc -and $bc.Probes -gt 0) { CU-Say '  -> a slave found this master by UDP but no TCP connection arrived: the TCP port is blocked -> /cluster fix' 'Yellow' }
+   else { CU-Say '  -> nothing from any slave has arrived yet: (1) did the slave PC run  /cluster join <code> <IP>  in ITS OWN PowerShell window?  (2) same Wi-Fi / hotspot?  (3) /cluster fix here.' 'Yellow' }
+  }
+ }
+ if ($c.Role -eq 'slave' -and $c.Agent) {
+  $a = $c.Agent
+  CU-Say ('  slave: ' + $(if ($a.Connected) { 'CONNECTED to ' + $a.MasterName + ' @ ' + $a.MasterAddr } else { 'NOT connected   rounds tried: ' + $a.Rounds })) $(if ($a.Connected) { 'Green' } else { 'Yellow' })
+  foreach ($l in @(([string]$a.Diag()) -split "`n" | Where-Object { $_.Trim() })) { CU-Say ('    ' + $l) 'Gray' }
+  CU-Say ('  API key on this PC: ' + $(if (CU45-HasKey) { 'yes' } else { 'NO - the master cannot give this PC steps until you enter one (type a task once, or master: /cluster key share on)' })) $(if (CU45-HasKey) { 'Gray' } else { 'Yellow' })
+ }
+ if ($c.Role -eq 'solo') { CU-Say '  this PC is SOLO: master PC -> /cluster init     slave PC -> /cluster join <code> <master IP>' 'Yellow' }
+ if ($arg) { CU-Say ('  test: ' + (CU45-TcpProbe $arg)) 'Gray' }
+ elseif ($c.Role -eq 'slave') { CU-Say '  tip: /cluster diag <master IP>  tests the TCP connection by itself.' 'DarkGray' }
+}
+# a slash command typed into the WEB chat by a room member (not the host): explain, never run it
+function CU45-RemoteSlash([string]$line) {
+ $c = $script:C45; $l = ([string]$line).Trim()
+ if (-not $c -or -not $c.On) { CU-Say '  deck: slash commands are host-only; ignored.' 'Yellow'; return }
+ if ($l -match '^/cluster\s+(join|pair|init)') {
+  CU-Say '  这是【主机】电脑的网页聊天框,里面输入的 /cluster join 不会生效。' 'Yellow'
+  CU-Say '  从机要加入:请在【从机那台电脑自己的 PowerShell 7 窗口】里(先整块粘贴同一份脚本),在 Task > 后输入:/cluster join <配对码> <主机IP>' 'Yellow'
+  CU-Say '  This web chat belongs to the MASTER. /cluster join must be typed in the SLAVE PC''s own PowerShell 7 window (paste the same script there first), not in a browser.' 'Yellow'
+  $code = ''; try { $code = (CU45-Unprotect ([string]$(if ($c.Cfg) { $c.Cfg.secret } else { '' }))) -replace '[\s-]', '' } catch { }
+  if ($code.Length -ge 10 -and (($l -replace '[\s-]', '') -match [regex]::Escape($code))) { CU-Say '  ! the pair code was just written into the shared chat (everyone in the room can read it). When the slaves are connected, type  /cluster init new  on the master to change it.' 'Red' }
+  return
+ }
+ CU-Say '  deck: slash commands are host-only (only the person at the master PC can use them); ignored.' 'Yellow'
+}
+
 function CU45-Apply([string]$role, [string]$secret, [string]$saveRole) {
  $c = $script:C45
  CU45-Stop
@@ -541,15 +693,18 @@ function CU45-Apply([string]$role, [string]$secret, [string]$saveRole) {
 }
 function CU45-Status {
  $c = $script:C45
- CU-Say ('  CU 45.1 cluster   role: ' + $c.Role.ToUpper() + '   (' + $c.Why + ')') 'Cyan'
+ try { if ($c.Hub) { CU45-Drain $c.Hub.Events }; if ($c.Agent) { CU45-Drain $c.Agent.Events } } catch { }
+ CU-Say ('  CU 45.2 cluster   role: ' + $c.Role.ToUpper() + '   (' + $c.Why + ')') 'Cyan'
  if ($c.Hub) {
   $n = @(($c.Hub.Nodes() | ConvertFrom-Json))
   foreach ($x in $n) { CU-Say ('   ' + $(if ($x.local) { '*' } else { '-' }) + ' ' + ([string]$x.name).PadRight(18) + ' ' + $(if (-not $x.alive) { 'OFFLINE' } elseif ($x.busy) { 'busy   ' } else { 'idle   ' }) + ' ' + $x.os + ' ' + $x.cores + 'c ' + $x.mem + 'G  speed x' + $x.speed + '  done ' + $x.done + ' failed ' + $x.failed + $(if (-not $x.local) { '  ' + $x.addr + '  seen ' + $x.seen + 's ago' } else { '  (this PC)' }) + $(if (-not $x.hasKey) { '  [no API key]' } else { '' }) + '  [' + $x.tags + ']') $(if ($x.alive) { 'Gray' } else { 'DarkYellow' }) }
+  if (@($n | Where-Object { -not $_.local -and $_.alive -and -not $_.hasKey }).Count) { CU-Say '   a slave marked [no API key] gets no steps: on THAT PC type a task once and enter the key (or it is asked right after /cluster join), or here: /cluster key share on' 'Yellow' }
+  if (@($n | Where-Object { -not $_.local }).Count -eq 0) { CU-Say '   no slave connected yet.  On the slave PC (its own PowerShell window):  /cluster join <pair code> <master IP>      problems: /cluster diag, /cluster fix' 'Yellow' }
   CU-Say ('   share API key with slaves: ' + $c.ShareKey + '   (/cluster key share on|off)') 'DarkGray'
  }
- if ($c.Agent) { $a = $c.Agent; CU-Say ('   master: ' + $(if ($a.Connected) { $a.MasterName + ' @ ' + $a.MasterAddr + '  CONNECTED' } else { 'not connected yet' + $(if ($a.Fault) { ' - ' + $a.Fault } else { '' }) })) $(if ($a.Connected) { 'Green' } else { 'Yellow' }) }
- if ($c.Role -eq 'solo') { CU-Say '   commands:  /cluster init (this PC = master)   /cluster join [code]   /cluster pair   /cluster role master|slave|solo|auto' 'DarkGray' }
- else { CU-Say '   commands:  /all <task>  /on <pc> <task>  /par <task>  /solo <task>  /cluster nodes|who|pair|key|role  /test45' 'DarkGray' }
+ if ($c.Agent) { $a = $c.Agent; CU-Say ('   master: ' + $(if ($a.Connected) { $a.MasterName + ' @ ' + $a.MasterAddr + '  CONNECTED' } else { 'not connected yet' + $(if ($a.Fault) { ' - ' + $a.Fault } else { '' }) + '   (/cluster diag shows why)' })) $(if ($a.Connected) { 'Green' } else { 'Yellow' }) }
+ if ($c.Role -eq 'solo') { CU-Say '   commands:  /cluster init (this PC = master)   /cluster join <code> [master IP]   /cluster pair   /cluster role master|slave|solo|auto' 'DarkGray' }
+ else { CU-Say '   commands:  /all <task>  /on <pc> <task>  /par <task>  /solo <task>  /cluster nodes|who|pair|key|role|diag|fix  /test45' 'DarkGray' }
 }
 function CU45-Cmd([string]$line) {
  $p = $line.Trim() -split '\s+'; $c = $script:C45; $cmd = $p[0].ToLowerInvariant()
@@ -561,17 +716,27 @@ function CU45-Cmd([string]$line) {
    $cfg = if ($c.Cfg) { $c.Cfg } else { $c.Cfg = CU45-CfgLoad; $c.Cfg }
    $code = CU45-Unprotect ([string]$cfg.secret); if (-not (CU45-CodeOk $code) -or ($p.Count -gt 2 -and $p[2] -eq 'new')) { $code = CU45-NewCode }
    CU45-Apply 'master' $code 'master'
-   Write-Host ''; Write-Host '  PAIR CODE (type it once on every other PC):  ' -NoNewline -ForegroundColor Cyan; Write-Host $code -ForegroundColor Yellow
-   Write-Host '  On the other PC: paste the same CU script, then type   /cluster join ' -NoNewline -ForegroundColor Gray; Write-Host $code -ForegroundColor Yellow
+   $ip = CU45-BestIp
+   Write-Host ''; Write-Host '  PAIR CODE:  ' -NoNewline -ForegroundColor Cyan; Write-Host $code -ForegroundColor Yellow
+   Write-Host '  On EACH slave PC: open ITS OWN PowerShell 7 window, paste the same CU script, and at  Task >  type exactly:' -ForegroundColor Gray
+   Write-Host ('      /cluster join ' + $code + ' ' + $ip) -ForegroundColor Yellow
+   Write-Host '  (type it in that PC''s PowerShell window - NOT in the web chat: the chat ignores slash commands from other people.)' -ForegroundColor DarkGray
+   Write-Host '  Then here:  /cluster nodes   (the slave must show idle)     Trouble?  /cluster diag   /cluster fix' -ForegroundColor DarkGray
   }
   'join' {
-   $code = if ($p.Count -gt 2) { $p[2] } else { '' }
-   if ($code -and -not (CU45-CodeOk $code)) { CU-Say '  that is not a pair code (12 letters/digits, e.g. K7QM-4XD2-9PTA).' 'Red'; return }
+   $rest = ([string]$line.Trim() -replace '^\S+\s+\S+\s*', '')
+   $pj = CU45-ParseJoin $rest; $code = [string]$pj.Code
+   if (-not $code -and $rest.Trim()) { CU-Say '  that is not a pair code (12 letters/digits, e.g. K7QM-4XD2-9PTA). Usage:  /cluster join K7QM-4XD2-9PTA 172.20.10.9' 'Red'; return }
    if (-not $code) { try { $code = (ConvertFrom-SecureString -SecureString (Read-Host '  Pair code shown on the master PC' -AsSecureString) -AsPlainText).Trim() } catch { $code = '' } }
    if (-not (CU45-CodeOk $code)) { CU-Say '  that is not a pair code (12 letters/digits, e.g. K7QM-4XD2-9PTA).' 'Red'; return }
-   if ($p.Count -gt 3) { if (-not $c.Cfg) { $c.Cfg = CU45-CfgLoad }; $c.Cfg.master = $p[3] }
+   if (-not $c.Cfg) { $c.Cfg = CU45-CfgLoad }
+   $oldCode = CU45-Unprotect ([string]$c.Cfg.secret)
+   if ($pj.Master) { $c.Cfg.master = [string]$pj.Master } elseif (([string]$oldCode -replace '[\s-]', '') -ne ($code -replace '[\s-]', '')) { $c.Cfg.master = '' }
    CU45-Apply 'slave' $code 'slave'
+   [void](CU45-WaitConnect 10)
   }
+  'diag' { CU45-Diag $(if ($p.Count -gt 2) { $p[2] } else { '' }) }
+  'fix' { CU45-Fix }
   'pair' { $code = CU45-Unprotect ([string]$(if ($c.Cfg) { $c.Cfg.secret } else { (CU45-CfgLoad).secret })); if (-not $code) { CU-Say '  no pair code yet: /cluster init' 'Yellow' } else { Write-Host '  PAIR CODE: ' -NoNewline -ForegroundColor Cyan; Write-Host $code -ForegroundColor Yellow; Write-Host '  (shown in this window only, never in the web chat)' -ForegroundColor DarkGray } }
   'role' {
    $r = if ($p.Count -gt 2) { $p[2].ToLowerInvariant() } else { '' }
@@ -600,7 +765,7 @@ function CU45-Cmd([string]$line) {
 # ---------------------------------------------------------------- self test (/test45): real loopback cluster, no window is touched
 function CU45-Check([string]$name, [bool]$ok, [string]$detail = '') { return (CU37-Check $name $ok $detail) }
 function CU45-SelfTest {
- CU-Say '  CU 45.1 self test (a throw-away master + 2 slaves on loopback, ports chosen by the OS; touches no window)' 'Cyan'
+ CU-Say '  CU 45.2 self test (a throw-away master + 2 slaves on loopback, ports chosen by the OS; touches no window)' 'Cyan'
  $all = $true; $hub = $null; $a1 = $null; $a2 = $null; $bad = $null
  try {
   $all = (CU45-Check 'core: the C# cluster core compiles' (CU43-Compile $script:C45Cs 'CU45.Hub')) -and $all
@@ -710,8 +875,24 @@ function CU45-SelfTest {
    try { $dup.Stop() } catch { }
   } catch { CU-Say ('  e2e error: ' + $_.Exception.Message) 'Red'; $all = $false }
   finally { $script:C45O['CU-Run'] = $keepRun; $script:C45.Role = $keepRole; $script:C45.Hub = $keepHub }
- } catch { CU-Say ('  45.1 self test error: ' + $_.Exception.Message) 'Red'; $all = $false }
+  # ---- 45.2 connection layer
+  $pj1 = CU45-ParseJoin '<h92r-4cqk-bdfg> 172.20.10.9'; $pj2 = CU45-ParseJoin 'H92R 4CQK BDFG'; $pj3 = CU45-ParseJoin 'H92R4CQKBDFG@192.168.1.5:17346'; $pj4 = CU45-ParseJoin '172.20.10.9 H92R-4CQK-BDFG,192.168.1.2'; $pj5 = CU45-ParseJoin 'hello'
+  $all = (CU45-Check '45.2 join: the code is found in every way people type it (brackets, spaces, no dashes, code@ip, ip first, 2 ips); a non-code gives none' ($pj1.Code -eq 'H92R-4CQK-BDFG' -and $pj1.Master -eq '172.20.10.9' -and $pj2.Code -eq 'H92R-4CQK-BDFG' -and $pj2.Master -eq '' -and $pj3.Code -eq 'H92R-4CQK-BDFG' -and $pj3.Master -eq '192.168.1.5:17346' -and $pj4.Code -eq 'H92R-4CQK-BDFG' -and $pj4.Master -eq '172.20.10.9,192.168.1.2' -and $pj5.Code -eq '') ((@($pj1, $pj2, $pj3, $pj4, $pj5) | ForEach-Object { $_.Code + '/' + $_.Master }) -join ' ; ')) -and $all
+  $pt = [CU45.Agent]::ParseTargets('172.20.10.9, 10.0.0.2:5000;http://10.0.0.3/', 17346)
+  $all = (CU45-Check '45.2 targets: several master addresses, with / without port, are normalised' (($pt -join ' ') -eq '172.20.10.9:17346 10.0.0.2:5000 10.0.0.3:17346') ($pt -join ' ')) -and $all
+  $ref = [CU45.Agent]::new('abcd-efgh-jkmn', 'tref', $info2, [string[]]@('127.0.0.1:1')); $ref.AutoDiscover = $false; $ref.Start()
+  $dl = [DateTime]::Now.AddSeconds(6); while (-not ([string]$ref.Diag()) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+  $all = (CU45-Check '45.2 diagnosis: an unreachable master address is explained (refused / timed out), not just "not connected"' (([string]$ref.Diag()) -match '127\.0\.0\.1:1.*(refused|timed out|unreachable)') ([string]$ref.Diag())) -and $all
+  try { $ref.Stop() } catch { }
+  $all = (CU45-Check '45.2 master visibility: the PC with the wrong pair code is now REPORTED on the master (it used to be dropped silently)' ($hub.Refused -ge 1 -and $hub.LastRefused -match 'pair code') ([string]$hub.LastRefused)) -and $all
+  $cc = $script:C45; $keepCap = $cc.Cap; $keepCfg = $cc.Cfg; $cc.Cap = CU45-NewCap; $cc.Cfg = @{ secret = (CU45-Protect 'ABCDEFGHJKMN') }
+  CU45-RemoteSlash '/cluster join ABCD-EFGH-JKMN 1.2.3.4'; $rs1 = ($cc.Cap.Lines -join ' | '); $cc.Cap = CU45-NewCap; CU45-RemoteSlash '/cluster join WXYZ-WXYZ-WXYZ'; $rs2 = ($cc.Cap.Lines -join ' | '); $cc.Cap = CU45-NewCap; CU45-RemoteSlash '/all do it'; $rs3 = ($cc.Cap.Lines -join ' | ')
+  $cc.Cap = $keepCap; $cc.Cfg = $keepCfg
+  $all = (CU45-Check '45.2 web chat: /cluster join typed in the chat is explained (slave PC''s own window), a leaked pair code is flagged, other slash commands stay ignored' ($rs1 -match '从机' -and $rs1 -match 'pair code was just written' -and $rs2 -match 'SLAVE PC' -and $rs2 -notmatch 'just written' -and $rs3 -match 'host-only')) -and $all
+  $all = (CU45-Check '45.2 web chat hook: the 44.0 input loop hands remote slash commands to CU45-RemoteSlash' ($script:C45O['CUV-ReadTask'].ToString() -match 'CU45-RemoteSlash')) -and $all
+  $all = (CU45-Check '45.2 addresses: this PC reports a usable address for the slaves' ((CU45-BestIp) -match '^\d+\.\d+\.\d+\.\d+$|^<master IP>$')) -and $all
+ } catch { CU-Say ('  45.2 self test error: ' + $_.Exception.Message) 'Red'; $all = $false }
  finally { foreach ($x in @($a1, $a2, $bad)) { try { if ($x) { $x.Stop() } } catch { } }; try { if ($hub) { $hub.Stop() } } catch { } }
- CU-Say $(if ($all) { '  CU 45.1 self test: ALL PASS' } else { '  CU 45.1 self test: FAILURES above' }) $(if ($all) { 'Green' } else { 'Red' })
+ CU-Say $(if ($all) { '  CU 45.2 self test: ALL PASS' } else { '  CU 45.2 self test: FAILURES above' }) $(if ($all) { 'Green' } else { 'Red' })
  return $all
 }
