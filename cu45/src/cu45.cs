@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -216,12 +218,66 @@ namespace CU45
         public void Stop() { stop = true; try { u.Close(); } catch { } }
     }
 
+    // ------------------------------------------------------------------ 45.3: the share-screen window of THIS PC (any browser window whose title carries the page name)
+    // 44.0 only finds a window titled "[Deck] ", and the page only writes that when it is linked to a CU on the same PC. A slave shares its screen
+    // from a page that is NOT linked to its CU, so its window was never found and never minimised. Match() accepts the page's own name too.
+    public static class Shr
+    {
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder sb, int n);
+        [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        public static readonly string[] Browsers = { "msedge", "chrome", "firefox", "brave", "opera", "vivaldi", "arc", "chromium", "iexplore", "waterfox", "librewolf", "yandex", "360se", "360chrome", "qqbrowser", "sogouexplorer", "ucbrowser" };
+        // pure: does this window belong to the share-screen page? A marker in the title AND (the page's own "[Deck] " tag OR the window is a browser) - so an editor that merely has the repo open is never touched
+        public static bool Match(string title, string proc, string[] markers)
+        {
+            if (string.IsNullOrEmpty(title) || markers == null) return false;
+            bool hit = false;
+            foreach (var m in markers) if (!string.IsNullOrWhiteSpace(m) && title.IndexOf(m, StringComparison.OrdinalIgnoreCase) >= 0) { hit = true; break; }
+            if (!hit) return false;
+            if (title.IndexOf("[Deck]", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return Array.IndexOf(Browsers, (proc ?? "").ToLowerInvariant()) >= 0;
+        }
+        // "handle|process|title" per window (visible or minimised)
+        public static string[] Find(string[] markers)
+        {
+            var r = new List<string>();
+            try
+            {
+                EnumWindows((h, l) =>
+                {
+                    try
+                    {
+                        if (!IsWindowVisible(h) && !IsIconic(h)) return true;
+                        int n = GetWindowTextLength(h); if (n <= 0) return true;
+                        var sb = new StringBuilder(n + 2); GetWindowText(h, sb, sb.Capacity); string t = sb.ToString();
+                        bool any = false; foreach (var m in markers) if (!string.IsNullOrWhiteSpace(m) && t.IndexOf(m, StringComparison.OrdinalIgnoreCase) >= 0) { any = true; break; }
+                        if (!any) return true;
+                        string pn = ""; try { uint pid; GetWindowThreadProcessId(h, out pid); pn = Process.GetProcessById((int)pid).ProcessName; } catch { }
+                        if (Match(t, pn, markers)) r.Add(h.ToInt64() + "|" + pn + "|" + t);
+                    }
+                    catch { }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+            return r.ToArray();
+        }
+        public static bool Iconic(long h) { try { return IsIconic(new IntPtr(h)); } catch { return false; } }
+        public static bool Min(long h) { try { return ShowWindowAsync(new IntPtr(h), 6); } catch { return false; } }
+        public static bool Restore(long h) { try { return ShowWindowAsync(new IntPtr(h), 9); } catch { return false; } }
+    }
+
     // ------------------------------------------------------------------ scheduler state
     public sealed class Node
     {
         public string Id = "", Name = "", Os = "", Addr = ""; public int Cores = 1; public double MemGb; public bool HasKey = true, Win, Local;
         public HashSet<string> Tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        public bool Leased, RemoteBusy, Alive = true; public string LeaseJob = ""; public long LastSeen, LeasedAt; public double AvgMs; public int Done, Failed, Load;
+        public bool Leased, RemoteBusy, Alive = true, Started; public string LeaseJob = "", Ver = ""; public long LastSeen, LeasedAt, LastProgress; public double AvgMs; public int Done, Failed, Load;
         public readonly ConcurrentQueue<string> Outbox = new ConcurrentQueue<string>();
         public readonly ConcurrentQueue<string> Cancels = new ConcurrentQueue<string>();
         public readonly SemaphoreSlim Signal = new SemaphoreSlim(0, 100000);
@@ -230,7 +286,7 @@ namespace CU45
     {
         public string Id = "", Group = "", Title = "", Task = "", NodeWant = "", State = "waiting", Assigned = "", Result = "", Error = "";
         public List<string> Needs = new List<string>(), Tags = new List<string>(); public HashSet<string> Bad = new HashSet<string>();
-        public int Weight = 1, Attempts; public long T0, T1, Created;
+        public int Weight = 1, Attempts; public long T0, T1, Created, ReadyAt; public string LastWhy = ""; public bool Noted, Waited;
     }
 
     public sealed class Hub
@@ -246,6 +302,8 @@ namespace CU45
         public volatile int Refused; public volatile string LastRefused = "";
         public string MasterName = "", ShareKey = null; public int Port, DeadMs = 30000, Conns; public double LocalBias = 1.0;
         public Responder Beacon; public int UdpPort = Disco.UdpPort;
+        // 45.3: a leased step must prove it started (a slave that is stuck at a prompt must not hold the whole job for ever), and must show sign of life
+        public int StartMs = 60000, StallMs = 600000, GraceMs = 90000;
         public const string LocalId = "local";
 
         public Hub(string secret, string masterName)
@@ -357,12 +415,12 @@ namespace CU45
                     { string bn = Wire.Str(inf, "name"); if (bn == "") bn = "PC"; string nm = bn; int k = 2; var self = n; while (nodes.Values.Any(x => x != self && string.Equals(x.Name, nm, StringComparison.OrdinalIgnoreCase))) nm = bn + "-" + (k++); n.Name = nm; }
                     n.Os = Wire.Str(inf, "os"); n.Cores = (int)Math.Max(1, Wire.Lng(inf, "cores")); n.Addr = peer;
                     try { n.MemGb = inf["mem"].GetValue<double>(); } catch { }
-                    n.Win = Wire.Bool(inf, "win"); n.HasKey = Wire.Bool(inf, "hasKey"); n.Alive = true; n.LastSeen = Environment.TickCount64; n.RemoteBusy = false;
+                    n.Win = Wire.Bool(inf, "win"); n.Ver = Wire.Str(inf, "ver"); n.HasKey = Wire.Bool(inf, "hasKey"); n.Alive = true; n.LastSeen = Environment.TickCount64; n.RemoteBusy = false;
                     n.Tags.Clear(); try { foreach (var t in (JsonArray)inf["tags"]) n.Tags.Add(t.ToString()); } catch { }
                     if (n.Leased) { var j = jobs.ContainsKey(n.LeaseJob) ? jobs[n.LeaseJob] : null; n.Leased = false; if (j != null && j.State == "leased") Requeue(j, n, "node reconnected"); }
                     Ev("Cyan", (isNew ? "node joined: " : "node back: ") + n.Name + " (" + peer + ", " + n.Cores + " cores, " + Math.Round(n.MemGb) + " GB" + (n.HasKey ? "" : ", no API key yet") + ")");
                 }
-                r["master"] = MasterName; r["hb"] = 8000; r["ver"] = "45.1";
+                r["master"] = MasterName; r["hb"] = 8000; r["ver"] = "45.3";
                 Schedule();
                 return r;
             }
@@ -375,9 +433,10 @@ namespace CU45
                 {
                     node.RemoteBusy = Wire.Bool(req, "busy"); node.Load = (int)Wire.Lng(req, "load"); bool hk = Wire.Bool(req, "hasKey");
                     if (hk != node.HasKey) node.HasKey = hk;
+                    if (node.Leased && Wire.Bool(req, "started") && !node.Started) { node.Started = true; node.LastProgress = Environment.TickCount64; }
                     if (node.Leased && cur != node.LeaseJob && node.Outbox.IsEmpty && Environment.TickCount64 - node.LeasedAt > 8000 && jobs.ContainsKey(node.LeaseJob))
                     { var j = jobs[node.LeaseJob]; node.Leased = false; if (j.State == "leased") Requeue(j, node, "the node never started it"); }
-                    try { var ls = req["lines"] as JsonArray; if (ls != null) foreach (var l in ls.Take(60)) Ev("DarkGray", "[" + node.Name + "] " + Wire.Cut(l.ToString(), 400)); } catch { }
+                    try { var ls = req["lines"] as JsonArray; if (ls != null && ls.Count > 0) { node.LastProgress = Environment.TickCount64; foreach (var l in ls.Take(60)) Ev("DarkGray", "[" + node.Name + "] " + Wire.Cut(l.ToString(), 400)); } } catch { }
                 }
                 var jl = new JsonArray(); var cl = new JsonArray();
                 string m; while (node.Outbox.TryDequeue(out m)) jl.Add(JsonNode.Parse(m));
@@ -408,7 +467,9 @@ namespace CU45
                 jobs[id] = j; order.Add(j);
             }
         }
-        bool Match(Node n, Job j)
+        // 45.3: the NAME decides who may run a step (the user named that PC); the TAGS only say who is best. Tags come from detection that can be wrong
+        // (a browser installed in an odd place, a store app) and used to turn a runnable step into an instant, permanent failure.
+        bool NameOk(Node n, Job j)
         {
             if (j.NodeWant != "" && n.Id != j.NodeWant)
             {
@@ -416,8 +477,23 @@ namespace CU45
                 bool exact = nodes.Values.Any(x => string.Equals(x.Name, j.NodeWant, StringComparison.OrdinalIgnoreCase));
                 if (exact ? !string.Equals(n.Name, j.NodeWant, StringComparison.OrdinalIgnoreCase) : n.Name.IndexOf(j.NodeWant, StringComparison.OrdinalIgnoreCase) < 0) return false;
             }
-            foreach (var t in j.Tags) if (!n.Tags.Contains(t)) return false;
             return true;
+        }
+        bool TagsOk(Node n, Job j) { foreach (var t in j.Tags) if (!n.Tags.Contains(t)) return false; return true; }
+        bool Match(Node n, Job j) { return NameOk(n, j) && TagsOk(n, j); }
+        // why can nobody take this step? one honest sentence per PC that was a candidate by name
+        string WhyNone(Job j)
+        {
+            var parts = new List<string>();
+            foreach (var n in nodes.Values)
+            {
+                if (!NameOk(n, j)) continue;
+                if (j.Bad.Contains(n.Id)) parts.Add(n.Name + ": already tried" + (j.LastWhy != "" ? " (" + j.LastWhy + ")" : ""));
+                else if (!n.Alive) parts.Add(n.Name + ": offline (no heartbeat)");
+                else if (!n.HasKey) parts.Add(n.Name + ": connected but has no DeepSeek API key (type any task once in THAT PC's window, or here: /cluster key share on)");
+            }
+            if (parts.Count == 0) parts.Add("no connected PC is called '" + j.NodeWant + "' (known: " + string.Join(", ", nodes.Values.Select(x => x.Name)) + ")");
+            return string.Join("; ", parts);
         }
         double Speed(Node n)
         {
@@ -440,7 +516,7 @@ namespace CU45
         }
         void Requeue(Job j, Node n, string why)
         {
-            j.Bad.Add(n.Id);
+            j.Bad.Add(n.Id); j.LastWhy = Wire.Cut(n.Name + ": " + why, 160);
             if (j.Attempts >= 2) { j.State = "failed"; j.Error = why + " (gave up after " + j.Attempts + " attempts)"; j.T1 = Environment.TickCount64; Ev("Red", "step failed: " + j.Title + " - " + j.Error); }
             else { j.State = "ready"; j.Assigned = ""; Ev("Yellow", "step re-queued: " + j.Title + " (" + why + ", was on " + n.Name + ")"); }
         }
@@ -468,19 +544,54 @@ namespace CU45
                         else if (ok) { j.State = "ready"; ch = true; }
                     }
                 }
+                // 45.3: supervise what is leased - a step that never starts, or goes silent, is taken back instead of holding the job for ever
+                foreach (var ln in nodes.Values)
+                {
+                    if (ln.Local || !ln.Alive || !ln.Leased || !jobs.ContainsKey(ln.LeaseJob)) continue;
+                    var lj = jobs[ln.LeaseJob]; if (lj.State != "leased") continue;
+                    if (!ln.Started && ln.Ver != "" && now - ln.LeasedAt > StartMs)
+                    {
+                        ln.Leased = false; ln.Cancels.Enqueue(lj.Id); try { ln.Signal.Release(); } catch { }
+                        Requeue(lj, ln, "it did not start the step within " + (StartMs / 1000) + " s (its window is waiting at a prompt, or its web-deck bridge is off)");
+                    }
+                    else if (ln.Started && now - ln.LastProgress > StallMs)
+                    {
+                        ln.Leased = false; ln.Cancels.Enqueue(lj.Id); try { ln.Signal.Release(); } catch { }
+                        lj.State = "failed"; lj.Error = ln.Name + " showed no sign of life for " + (StallMs / 60000) + " min - the step was stopped"; lj.T1 = now; ln.Failed++; Ev("Red", "step failed: " + lj.Title + " - " + lj.Error);
+                    }
+                }
                 foreach (var j in order.Where(x => x.State == "ready").OrderByDescending(x => x.Weight).ThenBy(x => x.Created).ToList())
                 {
-                    if (!nodes.Values.Any(n => n.Alive && n.HasKey && !j.Bad.Contains(n.Id) && Match(n, j)))
-                    { j.State = "failed"; j.Error = "no available computer can run it (wanted: " + (j.NodeWant == "" ? "any" : j.NodeWant) + (j.Tags.Count > 0 ? ", needs " + string.Join("+", j.Tags) : "") + ")"; j.T1 = now; Ev("Red", "step failed: " + j.Title + " - " + j.Error); continue; }
-                    Node best = null; double bs = -1;
-                    foreach (var n in nodes.Values)
+                    if (j.ReadyAt == 0) j.ReadyAt = now;
+                    var pool = nodes.Values.Where(n => n.Alive && n.HasKey && !j.Bad.Contains(n.Id) && NameOk(n, j)).ToList();
+                    var strict = pool.Where(n => TagsOk(n, j)).ToList();
+                    if (pool.Count == 0)
                     {
-                        if (!n.Alive || n.Leased || n.RemoteBusy || !n.HasKey || j.Bad.Contains(n.Id) || !Match(n, j)) continue;
+                        // a PC that is only briefly away (reconnecting) or still waiting for its key gets a grace period instead of an instant failure
+                        bool maybe = nodes.Values.Any(n => !n.Local && NameOk(n, j) && !j.Bad.Contains(n.Id));
+                        if (maybe && now - j.ReadyAt < GraceMs)
+                        {
+                            if (!j.Waited) { j.Waited = true; Ev("Yellow", "step waiting: " + j.Title + " - " + WhyNone(j) + "  (waits up to " + (GraceMs / 1000) + " s)"); }
+                            continue;
+                        }
+                        bool allTried = j.LastWhy != "" && !nodes.Values.Any(n => NameOk(n, j) && !j.Bad.Contains(n.Id));
+                        j.State = "failed"; j.T1 = now;
+                        j.Error = allTried ? "the step could not be completed - " + j.LastWhy + (j.Attempts > 1 ? " (tried " + j.Attempts + " times)" : "")
+                                           : "no available computer can run it (wanted: " + (j.NodeWant == "" ? "any" : j.NodeWant) + ") - " + WhyNone(j);
+                        Ev("Red", "step failed: " + j.Title + " - " + j.Error); continue;
+                    }
+                    // tags are a PREFERENCE: never turn a runnable step into a failure; the PC itself will say honestly if it really cannot do it
+                    var cand = strict.Count > 0 ? strict : pool;
+                    if (strict.Count == 0 && j.Tags.Count > 0 && !j.Noted) { j.Noted = true; Ev("Yellow", "no PC reports " + string.Join("+", j.Tags) + " - trying " + string.Join(", ", pool.Select(x => x.Name)) + " anyway (detection can be wrong; that PC says so if it cannot)"); }
+                    Node best = null; double bs = -1;
+                    foreach (var n in cand)
+                    {
+                        if (n.Leased || n.RemoteBusy) continue;
                         double s = Score(n); if (s > bs) { bs = s; best = n; }
                     }
                     if (best == null) continue;
                     j.State = "leased"; j.Assigned = best.Id; j.T0 = now; j.Attempts++;
-                    best.Leased = true; best.LeaseJob = j.Id; best.LeasedAt = now;
+                    best.Leased = true; best.LeaseJob = j.Id; best.LeasedAt = now; best.Started = false; best.LastProgress = now;
                     best.Outbox.Enqueue(JobMsg(j)); try { best.Signal.Release(); } catch { }
                     Ev("Cyan", "  -> " + j.Title + "  =>  " + best.Name);
                 }
@@ -573,7 +684,7 @@ namespace CU45
     public sealed class Agent
     {
         readonly byte[] keys; readonly string nodeId; readonly JsonObject info; Thread th; volatile bool stop; TcpClient tc; NetworkStream ns;
-        public volatile bool Connected, CancelFlag, LocalBusy, HasKey; public volatile string MasterName = "", MasterAddr = "", Fault = "", CurId = "", CurTask = "", GotKey = null;
+        public volatile bool Connected, CancelFlag, LocalBusy, HasKey, Started; public long PendingAt; public int NoSinkMs = 20000; public volatile string MasterName = "", MasterAddr = "", Fault = "", CurId = "", CurTask = "", GotKey = null;
         public BlockingCollection<string> Sink; public volatile int Load; public int UdpPort = Disco.UdpPort;
         public readonly ConcurrentQueue<string> Lines = new ConcurrentQueue<string>(), Pending = new ConcurrentQueue<string>(), Events = new ConcurrentQueue<string>();
         readonly ConcurrentQueue<JsonObject> reports = new ConcurrentQueue<JsonObject>();
@@ -623,6 +734,14 @@ namespace CU45
             stop = true;
             try { if (Connected) { var o = new JsonObject(); o["op"] = "bye"; o["id"] = nodeId; Call(o, 2000); } } catch { }
             try { tc.Close(); } catch { }
+        }
+        // 45.3: the PowerShell side calls this the moment it really begins the step (the master supervises it)
+        public void MarkStarted() { if (CurId != "") Started = true; }
+        void DropPending(string id)
+        {
+            var keep = new List<string>(); string x;
+            while (Pending.TryDequeue(out x)) { try { if (Wire.Str(JsonNode.Parse(x), "id") != id) keep.Add(x); } catch { } }
+            foreach (var k in keep) Pending.Enqueue(k);
         }
         public void Finish(string state, string result, long ms)
         {
@@ -683,9 +802,12 @@ namespace CU45
                     while (!stop)
                     {
                         JsonObject rp;
-                        while (reports.TryDequeue(out rp)) { try { Call(rp, 10000); } catch { reports.Enqueue(rp); throw; } if (Wire.Str(rp, "job") == CurId) { CurId = ""; CurTask = ""; CancelFlag = false; } }
+                        while (reports.TryDequeue(out rp)) { try { Call(rp, 10000); } catch { reports.Enqueue(rp); throw; } if (Wire.Str(rp, "job") == CurId) { CurId = ""; CurTask = ""; CancelFlag = false; Started = false; } }
+                        // 45.3: a step that cannot be delivered (no web-deck bridge on this PC) is reported at once instead of leaving the master waiting
+                        if (CurId != "" && !Started && Sink == null && !Pending.IsEmpty && Environment.TickCount64 - PendingAt > NoSinkMs)
+                        { string dx; while (Pending.TryDequeue(out dx)) { } Finish("error", "this PC cannot receive steps: its web-deck bridge is not running (is CU44=off set? start CU again without it)", 0); }
                         string pj; while (Sink != null && Pending.TryPeek(out pj)) { if (!Sink.TryAdd(pj)) break; Pending.TryDequeue(out pj); }
-                        var po = new JsonObject(); po["op"] = "poll"; po["id"] = nodeId; po["cur"] = CurId; po["busy"] = LocalBusy || CurId != ""; po["load"] = Load; po["hasKey"] = HasKey;
+                        var po = new JsonObject(); po["op"] = "poll"; po["id"] = nodeId; po["cur"] = CurId; po["busy"] = LocalBusy || CurId != ""; po["load"] = Load; po["hasKey"] = HasKey; po["started"] = Started && CurId != "";
                         po["wait"] = (CurId != "" || !Pending.IsEmpty || !reports.IsEmpty) ? 600 : 6000;
                         var la = new JsonArray(); string ln; int cnt = 0; while (cnt++ < 60 && Lines.TryDequeue(out ln)) la.Add(ln); po["lines"] = la;
                         var r = Call(po, 25000);
@@ -693,12 +815,17 @@ namespace CU45
                         if (jobsA != null) foreach (var jn in jobsA)
                         {
                             string id = Wire.Str(jn, "id"), task = Wire.Str(jn, "task");
-                            var item = new JsonObject(); item["text"] = task; item["from"] = "cluster"; item["name"] = Wire.Str(jn, "title");
-                            CancelFlag = false; CurId = id; CurTask = task; Pending.Enqueue(item.ToJsonString());
+                            var item = new JsonObject(); item["text"] = task; item["from"] = "cluster"; item["name"] = Wire.Str(jn, "title"); item["id"] = id;
+                            CancelFlag = false; Started = false; PendingAt = Environment.TickCount64; CurId = id; CurTask = task; Pending.Enqueue(item.ToJsonString());
                             Ev("Cyan", "job received: " + Wire.Str(jn, "title"));
                         }
                         var ca = r["cancel"] as JsonArray;
-                        if (ca != null) foreach (var cj in ca) if (cj.ToString() == CurId && CurId != "") { CancelFlag = true; Ev("Yellow", "the master cancelled the current job"); }
+                        if (ca != null) foreach (var cj in ca) if (cj.ToString() == CurId && CurId != "")
+                        {
+                            Ev("Yellow", "the master cancelled the current job");
+                            if (!Started) { DropPending(CurId); CurId = ""; CurTask = ""; CancelFlag = false; }   // never started: it must not start later, after the master gave it to someone else
+                            else CancelFlag = true;
+                        }
                         string k2 = Wire.Str(r, "key"); if (k2 != "" && !HasKey) GotKey = k2;
                     }
                 }
