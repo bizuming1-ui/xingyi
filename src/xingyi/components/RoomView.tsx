@@ -22,7 +22,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { AgentLink, deck } from "../lib/deck";
 import { useStore } from "../lib/store";
-import type { Session } from "../lib/session";
+import { pairLink, type Session } from "../lib/session";
 import { cn } from "../utils/cn";
 import { AgentPanel } from "./AgentPanel";
 import { BottomPanel } from "./BottomPanel";
@@ -35,6 +35,37 @@ import { Badge, Button, copyText } from "./ui";
 import { Workspace } from "./Workspace";
 
 type View = "split" | "screen" | "code";
+
+/** Slave (从机) pairing password: copy it into the host's wall. */
+function PairBanner({ code, hosts, sharing, onShare }: { code: string; hosts: number; sharing: boolean; onShare: () => void }) {
+  const [done, setDone] = useState<"" | "code" | "link">("");
+  const copy = (what: "code" | "link") => {
+    void copyText(what === "code" ? code : pairLink(code));
+    setDone(what);
+    setTimeout(() => setDone(""), 1600);
+  };
+  return (
+    <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 border-b border-emerald-500/30 bg-emerald-500/10">
+      <Badge className="bg-emerald-500/20 text-emerald-200 border-transparent">从机已就绪</Badge>
+      <span className="text-xs text-slate-300">配对密码</span>
+      <code className="font-mono text-base sm:text-lg font-semibold tracking-wide text-emerald-200 select-all">{code}</code>
+      <Button variant="success" size="sm" onClick={() => copy("code")}>
+        {done === "code" ? <Check size={13} /> : <Copy size={13} />} 复制密码
+      </Button>
+      <Button size="sm" onClick={() => copy("link")} title="主机打开此链接即自动连接这台从机">
+        {done === "link" ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />} 复制主机链接
+      </Button>
+      {!sharing && (
+        <Button variant="primary" size="sm" onClick={onShare}>
+          <MonitorUp size={13} /> 开始共享屏幕
+        </Button>
+      )}
+      <span className="text-xs text-slate-400">
+        {hosts > 0 ? `主机已连接 ×${hosts}` : "等待主机粘贴密码…"} · 请保持本页打开,不要刷新
+      </span>
+    </div>
+  );
+}
 
 export function RoomView({ session, onLeave }: { session: Session; onLeave: () => void }) {
   const { client } = session;
@@ -223,6 +254,15 @@ export function RoomView({ session, onLeave }: { session: Session; onLeave: () =
           <LogOut size={16} className="text-rose-400" />
         </Button>
       </header>
+
+      {session.pair && (
+        <PairBanner
+          code={session.pair.code}
+          hosts={users.filter((u) => !u.owner).length}
+          sharing={sharing}
+          onShare={() => share(session.pair?.sim ? "sim" : "screen")}
+        />
+      )}
 
       {/* mobile view switch */}
       <div className="sm:hidden flex border-b border-slate-800 shrink-0">
