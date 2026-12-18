@@ -17,6 +17,8 @@ export interface Session {
   /** number of reachable public rendezvous brokers (owner only) */
   brokers: Store<number>;
   transports: { local: boolean; relay: boolean };
+  /** set on a slave (从机) session: the pairing password the host pastes into its wall */
+  pair?: { code: string; sim: boolean };
   stop(): void;
 }
 
@@ -27,6 +29,8 @@ export interface CreateOpts {
   password?: string;
   local: boolean;
   relay: boolean;
+  /** overrides the display name of the owner (used by slaves, so a wall of slaves shows distinct names) */
+  ownerName?: string;
 }
 
 export function createRoom(o: CreateOpts): Session {
@@ -35,7 +39,7 @@ export function createRoom(o: CreateOpts): Session {
     mode: o.mode,
     writeMode: o.writeMode,
     password: o.password || undefined,
-    ownerName: getSettings().name,
+    ownerName: o.ownerName || getSettings().name,
     files: STARTER_FILES,
     ice: (m) => iceForMode(m),
   });
@@ -132,4 +136,81 @@ export function reachability(): Reach {
 
 export function inviteLink(id: string, transport: "relay" | "local" = "relay", locked = false) {
   return `${siteBase()}#/r/${encodeURIComponent(id)}?t=${transport}${locked ? "&pw=1" : ""}`;
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Slave (从机) pairing.  A slave runs `/pair` on the web page: it opens a private room whose code
+ * IS the pairing password (80 random bits, so it cannot be guessed; brokers only ever see its
+ * hash and the data lane is encrypted with a key derived from it), starts sharing at once, and
+ * shows the password. The host pastes any number of such passwords into its wall and joins every
+ * slave room as an ordinary guest - the same, unchanged transport the normal rooms use.
+ * --------------------------------------------------------------------------------------------- */
+const PAIR_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"; // 31 symbols, no 0/1/i/l/o look-alikes
+
+export function newPairCode(): string {
+  const out: string[] = [];
+  const buf = new Uint8Array(64);
+  while (out.length < 16) {
+    crypto.getRandomValues(buf);
+    for (const b of buf) {
+      if (b < 248 && out.length < 16) out.push(PAIR_ALPHABET[b % 31]); // 248 = 31 * 8: no modulo bias
+    }
+  }
+  const t = out.join("");
+  return `px-${t.slice(0, 4)}-${t.slice(4, 8)}-${t.slice(8, 12)}-${t.slice(12, 16)}`;
+}
+
+const PAIR_RE = /px-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}/g;
+
+/**
+ * Pulls every pairing password out of whatever the user pasted: bare passwords (any case, with or
+ * without spaces / missing dashes), several of them separated by space, comma or line break, or
+ * a whole host link such as `https://…/#/p/px-….`
+ */
+export function parsePairCodes(raw: string): string[] {
+  const found: string[] = [];
+  const add = (c: string) => {
+    if (!found.includes(c)) found.push(c);
+  };
+  const text = raw.toLowerCase();
+  for (const m of text.match(PAIR_RE) ?? []) add(m);
+  if (found.length) return found;
+  // loose form: px followed by 16 symbols, whatever separates them (e.g. "PX K7M2 Q9XP 4TAB C3DE")
+  const flat = text.replace(/[^a-z0-9]+/g, "");
+  for (const m of flat.matchAll(/px([a-z0-9]{16})/g)) add(`px-${m[1].slice(0, 4)}-${m[1].slice(4, 8)}-${m[1].slice(8, 12)}-${m[1].slice(12, 16)}`);
+  return found;
+}
+
+/** One-click address for the host: opens the wall with this slave already connecting. */
+export function pairLink(code: string) {
+  return `${siteBase()}#/p/${code}`;
+}
+
+export interface SlaveOpts {
+  /** "screen" asks the browser for the real desktop, "sim" streams the built-in simulated browser */
+  source: "screen" | "sim";
+  name?: string;
+  /** simulator: only reachable from this very browser (BroadcastChannel), needs no internet */
+  localOnly?: boolean;
+}
+
+/**
+ * Starts a slave: creates the pairing room and begins sharing. Call it straight from a click /
+ * key handler so the browser still honours the screen-capture permission prompt.
+ */
+export function createSlave(o: SlaveOpts): Session {
+  const code = newPairCode();
+  const s = createRoom({
+    id: code,
+    mode: "stun",
+    writeMode: "everyone",
+    local: true,
+    relay: !o.localOnly,
+    ownerName: o.name?.trim() || undefined,
+  });
+  s.pair = { code, sim: o.source === "sim" };
+  s.client.startShare(o.source, "browser").catch((e: Error) => {
+    s.client.notify(e.name === "NotAllowedError" ? "屏幕共享被取消 / Screen sharing was cancelled — press “开始共享” to retry" : `Could not start sharing: ${e.message}`);
+  });
+  return s;
 }
