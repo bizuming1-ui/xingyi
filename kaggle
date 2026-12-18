@@ -3409,17 +3409,22 @@ if _rc == 0 and _cuv_url:
     except Exception:
         pass
     print("\n" + "=" * 70)
-    print("CUV-PAIR  (PowerShell 语音联动)")
+    print("CUV-PAIR  (Computer Use <-> Kaggle 克隆语音)")
     print("CUV_URL=" + _cuv_url)
+    print("-" * 70)
+    _u = _cuv_url.replace("'", "").strip()
+    _ps = ("$f = Join-Path $env:LOCALAPPDATA 'cu45\\cu.ps1'; if (Test-Path $f) { $env:CUK_URL = '" + _u
+           + "'; pwsh -NoProfile -ExecutionPolicy Bypass -File $f } else { Write-Host 'CU 还没安装: 先把 GitHub 仓库根目录的 computer use 整块粘贴进 pwsh 回车' }")
+    print("【在你电脑的 PowerShell 7 (pwsh) 窗口里,整行复制下面这一行,回车】(只有这一行是 pwsh 命令;其余文字不要粘贴)")
+    print(_ps)
+    print("-" * 70)
+    print("说明: CU 启动后会自动连上本单元的克隆语音。若 CU 已经在运行(看到 Task > 提示符),则在 Task > 后面输入(这是 CU 内部命令,不能粘贴进普通 pwsh):")
+    print("      /kaggle url " + _u + "      然后  /kaggle doctor  →  /kaggle test")
     if _pair_code():
-        print("  0) CU 41.0 自动连接(AUTOPAIR): 无需复制地址。在 CU 里运行  /kaggle pair now  立即查看, 然后  /kaggle test")
-        print("     (没连上? /kaggle doctor ; 手动方式仍可用: /kaggle url " + _cuv_url + ")")
+        print("已内置配对码(AUTOPAIR): 通常无需任何操作,CU 里输入  /kaggle pair now  即可查看是否已自动连上。")
     else:
-        print("  0) CU 41.0:  /kaggle pair  (一次性: 得到配对码 → 填入本单元 PAIR_CODE), 以后无需再复制地址。")
-        print("     现在仍可手动:  /kaggle url " + _cuv_url + "   然后  /kaggle doctor  →  /kaggle test")
-    print("  1) 打开上面的 URL → Voice Lab: 上传参考音频 → 激活你的克隆音色(只需一次)")
-    print("  2) PowerShell 7:   $env:CUV_URL = '" + _cuv_url + "'; pwsh -NoProfile -File $env:LOCALAPPDATA\\cu\\cuv.ps1")
-    print("     (固定域名 voice.bizuming.ccwu.cc 时无需设置;cuv.ps1 会记住地址)")
+        print("可选: CU 里运行  /kaggle pair  得到配对码 → 填入本单元 PAIR_CODE,以后无需再复制地址。")
+    print("1) 首次使用: 打开上面的 URL → Voice Lab: 上传参考音频 → 激活你的克隆音色(只需一次)")
     print("=" * 70)
 print("\n" + ("✓ 启动完成: 打开上面的 URL(Open this URL)。自检: !python %s/tools/selftest.py" % ROOT if _rc == 0
               else f"✗ 启动失败(exit {_rc}) —— 把上面最后 40 行输出发给我"))
