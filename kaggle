@@ -1,4 +1,13 @@
 # =============================================================================
+# QTTS V33.2 「LINE THAT RUNS · 粘贴的那一行必须能跑」 · 在 V33.1 之上只改了本单元的启动器(打印部分),58 个内嵌文件一个字节都没动(SHA-256 逐个校验,启动前照常自检)。
+#   · 以前印出的「2) PowerShell 7:」那一行  $env:CUV_URL = '…'; pwsh -NoProfile -File $env:LOCALAPPDATA\cu\cuv.ps1  在 PowerShell 里根本跑不了:
+#     CU 读的是 CUK_URL 不是 CUV_URL,而且 CU 装在 %LOCALAPPDATA%\cu45\cu.ps1,从来没有 cu\cuv.ps1 这个文件。现在印两行都能直接粘贴运行的命令:
+#       ① Computer Use 已经开着(窗口里有 Task > 提示符):  /kaggle url https://….
+#       ② 只有普通 PowerShell 7 窗口:  $env:CUK_URL='https://…'; …\cu45\cu.ps1 (会启动 CU 并连上;CU 没装时会提示先装)。
+#   · 配套: 仓库根目录的 computer use(CU 56.2)——粘贴时多出的换行/空格、三行一起粘贴、旧的 CUV_URL 那一行,CU 都能处理;旧版 CU 也能用 ① ②。
+#   · 用法与 V33.1 完全相同: 整段粘贴到第 1 个 Cell(GPU T4 x2 · Internet On)→ Run。
+# =============================================================================
+# =============================================================================
 # QTTS V33.1 「ONE LINE · 粘贴即连」 · 在 V33 之上只改了本单元的启动器(打印部分),58 个内嵌文件一个字节都没动(SHA-256 逐个校验,启动前照常自检)。
 #   · 运行完本单元后,输出框里会出现一行独立的  /kaggle url https://….  —— 整行复制(它前面没有任何空格、括号、序号),粘贴到 Computer Use 的 PowerShell 回车即可。
 #     CU 56.1 会连上这里 → 等两张 GPU 预热完 → 用克隆声说「克隆语音已就绪」。这一行在「克隆语音已就绪 ✅」框的下面会再打印一次(那是你最后看到的地方)。
@@ -3260,12 +3269,16 @@ def _owner_env():
 
 
 def _print_cu_command(url):
-    """V33.1: the ONE line to paste into Computer Use. Printed alone on its own line (no indent, no brackets, no bullet) so a copy never drags anything else along."""
+    """V33.2: the lines to paste into Computer Use. Each command is printed alone on its own line (no indent, no brackets, no bullet) so a copy never drags anything else along.
+    (1) goes into the Computer Use window (the one that shows "Task >"); (2) goes into a plain PowerShell 7 window: it starts CU and connects (CU reads CUK_URL; CU lives in %LOCALAPPDATA%\\cu45\\cu.ps1)."""
     try:
         if not url or not str(url).startswith("http") or str(url).startswith("http://127.") or str(url).startswith("http://localhost"):
             return
-        print("\n📋 复制下面这一行(只复制这一行,前后没有别的字),粘贴到 Computer Use 的 PowerShell 窗口,回车:", flush=True)
-        print("/kaggle url " + str(url).strip().rstrip("/"), flush=True)
+        u = str(url).strip().rstrip("/")
+        print("\n📋 ① Computer Use 已经开着(窗口里有 Task > 提示符): 只复制下面这一行(前后没有别的字),粘贴,回车:", flush=True)
+        print("/kaggle url " + u, flush=True)
+        print("📋 ② 只有普通 PowerShell 7 窗口(没有 Task >): 只复制下面这一行,粘贴,回车(会启动 CU 并连上这里; CU 没装时它会告诉你先装):", flush=True)
+        print("$env:CUK_URL='" + u + "'; $f=\"$env:LOCALAPPDATA\\cu45\\cu.ps1\"; if (Test-Path -LiteralPath $f) { pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File $f } else { 'CU 还没安装: 先把仓库里的 computer use 整块粘贴到 PowerShell 7' }", flush=True)
         print("   粘贴后 CU 会连上这里、等两张 GPU 预热完,然后用克隆声说「克隆语音已就绪」。(CU 已经自动连上的话,不用粘贴。)", flush=True)
     except Exception:  # noqa: BLE001
         pass
@@ -3438,8 +3451,7 @@ if _rc == 0 and _cuv_url:
         print("  0) CU 41.0:  /kaggle pair  (一次性: 得到配对码 → 填入本单元 PAIR_CODE), 以后无需再复制地址。")
         print("     现在也可手动连接: 看本块下面的「复制这一行」。")
     print("  1) 打开上面的 URL → Voice Lab: 上传参考音频 → 激活你的克隆音色(只需一次)")
-    print("  2) PowerShell 7:   $env:CUV_URL = '" + _cuv_url + "'; pwsh -NoProfile -File $env:LOCALAPPDATA\\cu\\cuv.ps1")
-    print("     (固定域名 voice.bizuming.ccwu.cc 时无需设置;cuv.ps1 会记住地址)")
+    print("  2) 连接 Computer Use: 看本块下面的 ① ② 两行(各自可以直接粘贴运行,按你的窗口选一行)")
     print("=" * 70)
     _print_cu_command(_cuv_url)
 print("\n" + ("✓ 启动完成: 打开上面的 URL(Open this URL)。自检: !python %s/tools/selftest.py" % ROOT if _rc == 0
