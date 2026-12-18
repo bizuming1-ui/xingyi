@@ -16,6 +16,8 @@ import {
   Radio,
   Server,
   Settings as SettingsIcon,
+  Terminal,
+  Wand2,
   Sparkles,
   Users,
   Wifi,
@@ -25,7 +27,7 @@ import { useEffect, useRef, useState } from "react";
 import { ReachNotice } from "./Reach";
 import { createGuestHandshake, decodeCode, encodeCode } from "../lib/rtc";
 import type { RoomMode, WriteMode } from "../lib/protocol";
-import { createRoom, joinRoom, joinWithPipe, randomRoomId, type Session } from "../lib/session";
+import { createRoom, createSlave, joinRoom, joinWithPipe, parsePairCodes, randomRoomId, type Session } from "../lib/session";
 import { useSettings } from "../lib/settings";
 import { cn } from "../utils/cn";
 import { SettingsDialog } from "./SettingsDialog";
@@ -35,6 +37,8 @@ import { Badge, Button, copyText, Field, inputCls, Toggle } from "./ui";
 export interface LobbyInit {
   join?: { id: string; t: "relay" | "local"; pw: boolean };
   offer?: string;
+  /** slave passwords from a #/p/ host link */
+  pair?: string[];
 }
 
 const MODES: { id: RoomMode; title: string; desc: string; icon: typeof Wifi }[] = [
@@ -43,7 +47,16 @@ const MODES: { id: RoomMode; title: string; desc: string; icon: typeof Wifi }[] 
   { id: "turn", title: "TURN", desc: "Relay through your TURN server (Settings)", icon: Network },
 ];
 
-export function Lobby({ init, onSession }: { init: LobbyInit; onSession: (s: Session) => void }) {
+export function Lobby({
+  init,
+  onSession,
+  onWall,
+}: {
+  init: LobbyInit;
+  onSession: (s: Session) => void;
+  /** open the host wall (主机), optionally with passwords already pasted / a simulated slave */
+  onWall: (codes: string[], sim: boolean) => void;
+}) {
   const [settings, setSettings] = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   // first visit (and not arriving through an invite link): open the step-by-step guide once
@@ -78,6 +91,54 @@ export function Lobby({ init, onSession }: { init: LobbyInit; onSession: (s: Ses
   const [manualPw, setManualPw] = useState("");
   const [copied, setCopied] = useState(false);
   const manualCancel = useRef<(() => void) | null>(null);
+
+  // slave (从机): the command box. `/pair` opens a private room, starts sharing and prints the password.
+  const [cmd, setCmd] = useState("/pair");
+  const [cmdLog, setCmdLog] = useState<{ k: "in" | "out" | "err"; t: string }[]>([]);
+  const logCmd = (k: "in" | "out" | "err", t: string) => setCmdLog((l) => [...l.slice(-5), { k, t }]);
+  const runCmd = () => {
+    const line = cmd.trim();
+    if (!line) return;
+    logCmd("in", line);
+    const [head, ...rest] = line.split(/\s+/);
+    const h = head.toLowerCase();
+    if (h === "/help" || h === "help" || h === "?") {
+      logCmd("out", "/pair            共享真实屏幕并生成配对密码");
+      logCmd("out", "/pair sim        共享内置的模拟浏览器(没有屏幕权限时测试用)");
+      logCmd("out", "/pair <名称>     同上,并指定这台从机在主机上显示的名称");
+      return;
+    }
+    if (h !== "/pair" && h !== "pair" && h !== "/slave") {
+      logCmd("err", `未知指令 “${head}”。输入 /help 查看可用指令。`);
+      return;
+    }
+    const useSim = rest[0]?.toLowerCase() === "sim";
+    const name = (useSim ? rest.slice(1) : rest).join(" ").trim();
+    if (!useSim && !caps.display) {
+      logCmd("err", "此浏览器 / 地址不支持屏幕共享(需要 https:// 或 localhost)。可先运行 /pair sim 测试。");
+      return;
+    }
+    if (name) setSettings({ name });
+    logCmd("out", "正在生成密码并请求屏幕共享…");
+    try {
+      // must run synchronously inside this click / key handler: the browser only shows the capture prompt then
+      onSession(createSlave({ source: useSim ? "sim" : "screen", name: name || settings.name }));
+    } catch (e) {
+      logCmd("err", (e as Error).message || "失败");
+    }
+  };
+
+  // host (主机): paste slave passwords
+  const [hostText, setHostText] = useState("");
+  const [hostErr, setHostErr] = useState("");
+  const openWall = () => {
+    const codes = parsePairCodes(hostText);
+    if (!codes.length) {
+      setHostErr("没有识别到有效的从机密码(格式 px-xxxx-xxxx-xxxx-xxxx)。请回到从机网页重新复制。");
+      return;
+    }
+    onWall(codes, false);
+  };
 
   const doJoin = async () => {
     const id = code.trim();
@@ -182,6 +243,81 @@ export function Lobby({ init, onSession }: { init: LobbyInit; onSession: (s: Ses
             </div>
           </div>
         )}
+
+        <div className="grid gap-5 md:grid-cols-2 mb-5">
+          {/* SLAVE */}
+          <div className="rounded-2xl border border-emerald-500/30 bg-slate-900/70 backdrop-blur p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2">
+              <Terminal size={18} className="text-emerald-400" />
+              <h2 className="font-semibold text-lg">从机 · 运行指令得到密码</h2>
+              <Badge className="ml-auto">Slave</Badge>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              在<b className="text-slate-200">被查看的那台电脑</b>上运行 <code className="text-emerald-300">/pair</code>:选择要共享的屏幕后,页面顶部立刻出现一个配对密码,复制到主机即可。无需 PowerShell、无需安装任何东西。
+            </p>
+            <div className="rounded-lg bg-slate-950 border border-slate-700 p-2.5 font-mono text-xs space-y-1 min-h-[52px]">
+              {cmdLog.length === 0 && <div className="text-slate-600">输入 /help 查看指令 · 默认 /pair</div>}
+              {cmdLog.map((l, i) => (
+                <div key={i} className={l.k === "in" ? "text-slate-300" : l.k === "err" ? "text-rose-300" : "text-emerald-300"}>
+                  {l.k === "in" ? "› " : "  "}
+                  {l.t}
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                className={cn(inputCls, "font-mono")}
+                value={cmd}
+                onChange={(e) => setCmd(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && runCmd()}
+                spellCheck={false}
+                autoCapitalize="off"
+                placeholder="/pair"
+              />
+              <Button variant="success" onClick={runCmd}>
+                运行
+              </Button>
+            </div>
+          </div>
+
+          {/* HOST */}
+          <div className="rounded-2xl border border-violet-500/30 bg-slate-900/70 backdrop-blur p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2">
+              <MonitorUp size={18} className="text-violet-400" />
+              <h2 className="font-semibold text-lg">主机 · 粘贴密码看屏幕</h2>
+              <Badge className="ml-auto">Host</Badge>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              把从机给出的密码粘贴到这里,从机的屏幕就会出现在主机的屏幕墙里。<b className="text-slate-200">可一次粘贴多个密码</b>(空格、逗号或换行分隔),也可以进入后继续添加。
+            </p>
+            <textarea
+              rows={2}
+              value={hostText}
+              onChange={(e) => {
+                setHostText(e.target.value);
+                setHostErr("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  openWall();
+                }
+              }}
+              placeholder="px-xxxx-xxxx-xxxx-xxxx"
+              spellCheck={false}
+              className="w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm font-mono outline-none focus:border-violet-500"
+            />
+            {hostErr && <p className="text-xs text-rose-300">{hostErr}</p>}
+            <div className="flex gap-2">
+              <Button variant="primary" className="flex-1 justify-center" onClick={openWall}>
+                连接从机,显示屏幕
+              </Button>
+              <Button onClick={() => onWall([], true)} title="在本页创建一台模拟从机(模拟浏览器),单机即可测试完整流程">
+                <Wand2 size={15} /> 浏览器模拟器
+              </Button>
+            </div>
+          </div>
+        </div>
 
         <div className="grid gap-5 lg:grid-cols-5">
           {/* CREATE */}
