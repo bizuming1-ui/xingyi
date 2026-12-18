@@ -3,11 +3,12 @@ import { deckPub } from "./deck";
 import { listenLocal, connectLocal } from "./local";
 import { STARTER_FILES } from "./languages";
 import { createLoopbackPair, type Pipe } from "./pipe";
-import type { RoomMode, WriteMode } from "./protocol";
+import type { AgentEntry, RoomMode, WriteMode } from "./protocol";
 import { connectRelay, listenRelay } from "./relay";
 import { SimServer } from "./server";
 import { getSettings, iceForMode } from "./settings";
-import { Store } from "./store";
+import { simBrowserCtl } from "./simdesktop";
+import { Store, uid } from "./store";
 
 export interface Session {
   client: RoomClient;
@@ -209,8 +210,45 @@ export function createSlave(o: SlaveOpts): Session {
     ownerName: o.name?.trim() || undefined,
   });
   s.pair = { code, sim: o.source === "sim" };
+  // pairing = the host may command this slave from its wall (the slave can switch it off in the agent panel;
+  // it only has an effect while this page is linked to the slave's own computer-use agent)
+  s.server?.agentSet({ remote: true });
   s.client.startShare(o.source, "browser").catch((e: Error) => {
     s.client.notify(e.name === "NotAllowedError" ? "屏幕共享被取消 / Screen sharing was cancelled — press “开始共享” to retry" : `Could not start sharing: ${e.message}`);
   });
+  if (o.source === "sim") attachSimAgent(s);
   return s;
+}
+
+/**
+ * A simulated slave behaves like a slave whose computer-use agent is linked: it accepts tasks from the
+ * host wall and performs them in its fake browser, reporting progress exactly like the real agent does
+ * (say lines, task start / done / stopped), so the wall's dispatch + progress tracking is the same code path.
+ */
+function attachSimAgent(s: Session) {
+  const server = s.server;
+  // the simulated stream is created synchronously inside startShare()
+  const ctl = simBrowserCtl(s.client.store.get().localStream);
+  if (!server || !ctl) return;
+  const push = (e: Omit<AgentEntry, "id" | "ts">) => server.agentPush([{ id: uid(6), ts: Date.now(), ...e }]);
+  server.agentSet({ linked: true, key: true, remote: true, remoteAllowed: true, machine: server.cfg.ownerName || "simulator" });
+  server.onAgentCmd = (text) => {
+    server.agentSet({ busy: true });
+    push({ k: "task", t: text, state: "start" });
+    void ctl
+      .run(text, (line, c) => push({ k: "say", t: line, c }))
+      .then((r) => {
+        push({ k: "task", t: text, state: r === "done" ? "done" : "stopped" });
+        if (ctl.pending() === 0) server.agentSet({ busy: false });
+      });
+  };
+  server.onAgentStop = () => {
+    ctl.stop();
+    push({ k: "sys", t: "已停止当前任务和队列。" });
+  };
+  const stop = s.stop;
+  s.stop = () => {
+    ctl.stop();
+    stop();
+  };
 }
