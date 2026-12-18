@@ -15,7 +15,7 @@ import type {
   RunEntry,
   TransportKind,
 } from "./protocol";
-import { createSimDesktop } from "./simdesktop";
+import { createSimDesktop, type SimStyle } from "./simdesktop";
 import { readStats, type SessionStats, type StatsCursor } from "./stats";
 import { Store, uid } from "./store";
 import { getSettings, type Settings } from "./settings";
@@ -733,12 +733,12 @@ export class RoomClient {
   }
 
   /* ---------------- sharing ---------------- */
-  async startShare(source: "screen" | "sim") {
+  async startShare(source: "screen" | "sim", style: SimStyle = "terminal") {
     if (this.state.localStream) return;
     const cfg = this.getCfg();
     let stream: MediaStream;
     if (source === "sim") {
-      const sim = createSimDesktop(cfg.framerate || 30);
+      const sim = createSimDesktop(cfg.framerate || 30, style);
       stream = sim.stream;
       this.stopSim = sim.stop;
     } else {
