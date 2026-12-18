@@ -76,10 +76,138 @@ export function captureBridgeFromHash() {
     if (!/[#&]cu=/.test(h)) return;
     const info = parseBridge(h.replace(/^#/, ""));
     if (info) setBridge({ ...info, pub: info.pub ?? deck.get()?.pub });
-    const rest = h.replace(/^#/, "").replace(/(^|&)(cu|pub)=[^&]*/g, "").replace(/^&/, "");
+    if (/[#&]go=roles(&|$)/.test(h)) setRoles(true);
+    const rest = h.replace(/^#/, "").replace(/(^|&)(cu|pub|go)=[^&]*/g, "").replace(/^&/, "");
     history.replaceState(null, "", location.pathname + location.search + (rest ? "#" + rest : ""));
   } catch {
     /* a malformed address must never stop the app */
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Auto link (CU 55): the PowerShell script opens this page as  http://127.0.0.1:<port>/#cu=<port>.<token>&go=roles
+ * "go=roles" = skip the lobby and show the role choice (主机 / 从机) - or the share-screen console when this PC already
+ * has a role. The page learns what the cluster is doing from ONE server-sent event kind ("cluster", a JSON snapshot that
+ * never contains the pair code) and drives it with a few  /web ...  commands sent to the loopback bridge (this PC only).
+ * --------------------------------------------------------------------------------------------- */
+const GO_KEY = "xy.go";
+
+function loadGo(): boolean {
+  try {
+    return sessionStorage.getItem(GO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** true = this tab was opened by the CU script and should show the role flow instead of the lobby */
+export const goRoles = new Store<boolean>(loadGo());
+
+export function setRoles(on: boolean) {
+  try {
+    sessionStorage.setItem(GO_KEY, on ? "1" : "0");
+  } catch {
+    /* storage unavailable */
+  }
+  goRoles.set(on);
+}
+
+export interface ClusterState {
+  v: number;
+  ver: string;
+  role: "solo" | "master" | "slave";
+  phase: string;
+  name: string;
+  ip: string;
+  key: boolean;
+  shareKey: boolean;
+  fw: string;
+  win: boolean;
+  err: string;
+  busy: string;
+  wall: boolean;
+  saved: string;
+  sas: string;
+  door: { on: boolean; open: boolean; until: number; port: number; count: number; last: string };
+  slaves: { name: string; alive: boolean; busy: boolean; addr: string; key: boolean }[];
+  master: { name: string; addr: string; connected: boolean; fault: string };
+  seek: { on: boolean; state: string; err: string; cands: { k: string; name: string; open: boolean }[]; sas: string; rounds: number };
+}
+
+export type CuLink = "off" | "connecting" | "ok" | "lost";
+
+/** newest cluster snapshot of the linked CU (null = none seen yet, e.g. an older CU without auto link) */
+export const cluster = new Store<ClusterState | null>(null);
+export const cuLink = new Store<CuLink>("off");
+
+/** listens to the cluster events of the linked CU; returns the stop function */
+export function watchCluster(): () => void {
+  const info = deck.get();
+  if (!info) return () => undefined;
+  let stopped = false;
+  let es: EventSource | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let last = 0;
+  let boot = "";
+  cuLink.set("connecting");
+  const open = () => {
+    if (stopped) return;
+    const src = new EventSource(`${info.base}/cu/events?t=${encodeURIComponent(info.token)}&since=${last}`);
+    es = src;
+    src.onopen = () => {
+      cuLink.set("ok");
+      // a restarted CU numbers its events from 1 again: start over so no snapshot is missed
+      fetch(`${info.base}/cu/hello?t=${encodeURIComponent(info.token)}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((h: { boot?: string }) => {
+          if (stopped || es !== src) return;
+          if (boot && h.boot && boot !== h.boot) {
+            last = 0;
+            cluster.set(null);
+            src.close();
+            open();
+          }
+          boot = h.boot ?? boot;
+        })
+        .catch(() => undefined);
+    };
+    src.onmessage = (m) => {
+      try {
+        const ev = JSON.parse(m.data) as { id?: number; k?: string; t?: string };
+        if (typeof ev.id === "number") last = Math.max(last, ev.id);
+        if (ev.k === "cluster" && ev.t) cluster.set(JSON.parse(ev.t) as ClusterState);
+      } catch {
+        /* ignore a malformed frame */
+      }
+    };
+    src.onerror = () => {
+      cuLink.set("lost");
+      if (src.readyState === EventSource.CLOSED && !stopped) retry = setTimeout(open, 3000);
+    };
+  };
+  open();
+  return () => {
+    stopped = true;
+    clearTimeout(retry);
+    es?.close();
+    cuLink.set("off");
+  };
+}
+
+/** sends one command line to the linked CU as the host of this page; null = accepted, otherwise the reason */
+export async function cuSend(text: string): Promise<string | null> {
+  const d = deck.get();
+  if (!d) return "这个页面没有连接 Computer Use";
+  try {
+    const r = await fetch(`${d.base}/cu/cmd?t=${encodeURIComponent(d.token)}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ text, from: "host", name: "页面" }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    return r.ok && j.ok ? null : (j.error ?? `HTTP ${r.status}`);
+  } catch (e) {
+    return (e as Error).message;
   }
 }
 
