@@ -4,6 +4,31 @@
  */
 export type SimStyle = "terminal" | "browser";
 
+/**
+ * Remote control of the simulated browser: the host wall's command dock sends a task to a simulated
+ * slave exactly like it would to a real slave's computer-use agent, and the fake browser performs it
+ * on screen (open browser → type the query → press search → read the results).
+ */
+export interface SimBrowserCtl {
+  /** performs `task` (queued behind earlier ones); resolves when it is finished or was stopped */
+  run(task: string, say: (line: string, color?: string) => void): Promise<"done" | "stopped">;
+  /** cancels the running task and everything queued */
+  stop(): void;
+  /** number of tasks running or waiting */
+  pending(): number;
+}
+
+const simCtls = new WeakMap<MediaStream, SimBrowserCtl>();
+/** the controller of a simulated-browser stream (undefined for every other kind of stream) */
+export const simBrowserCtl = (s: MediaStream | null | undefined): SimBrowserCtl | undefined => (s ? simCtls.get(s) : undefined);
+
+/** "打开浏览器,进入百度,搜索江门职业技术学院" → "江门职业技术学院" ("" when there is nothing to search for) */
+export function simQuery(task: string): string {
+  const all = [...task.matchAll(/(?:搜索一下|搜索|搜一下|搜|查找|查询|检索|search(?:\s+for)?)\s*[:：]?\s*([^,，。;；\n]+)/gi)];
+  const m = all[all.length - 1];
+  return (m?.[1] ?? "").trim().replace(/^(一下|关于|有关)/, "").replace(/["“”'‘’]/g, "").trim().slice(0, 24);
+}
+
 export function createSimDesktop(fps = 30, style: SimStyle = "terminal"): { stream: MediaStream; stop: () => void } {
   const W = 1280,
     H = 720;
@@ -108,9 +133,10 @@ export function createSimDesktop(fps = 30, style: SimStyle = "terminal"): { stre
 }
 
 /**
- * "Browser simulator": a fake desktop with a browser window that types a search query, shows
- * results and scrolls them - what a real slave looks like while it works, without needing a
- * second computer. Used by the host wall's "add simulated slave" button.
+ * "Browser simulator": a fake desktop with a browser window. Until it receives a task it loops through
+ * a demo (types a query, shows results, scrolls them - what a real slave looks like while it works).
+ * Once a task arrives (see SimBrowserCtl) it stops looping and does what it was told, so the whole
+ * chain host chat → dispatch → parallel slaves → report can be tried without a second computer.
  */
 function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: number): { stream: MediaStream; stop: () => void } {
   const W = c.width,
@@ -126,6 +152,68 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
   ];
   const t0 = performance.now();
   let frame = 0;
+
+  /* ---- task control ---- */
+  const OPEN = 0.8; // seconds the "browser opens" before typing starts
+  const TYPE_RATE = 6; // characters per second
+  const WAIT = 1.2; // seconds between pressing search and the results
+  const READ = 3.5; // seconds spent reading the results
+  let job: { q: string; task: string; t0: number; done: boolean } | null = null;
+  let epoch = 0;
+  let chain: Promise<unknown> = Promise.resolve();
+  let count = 0;
+  let timers: number[] = [];
+  let cancelRun: (() => void) | null = null;
+  const clearTimers = () => {
+    timers.forEach((t) => window.clearTimeout(t));
+    timers = [];
+  };
+
+  const exec = (task: string, say: (l: string, c?: string) => void, my: number) =>
+    new Promise<"done" | "stopped">((resolve) => {
+      if (my !== epoch) return resolve("stopped");
+      const q = simQuery(task);
+      job = { q, task, t0: performance.now(), done: false };
+      const at = (sec: number, fn: () => void) => void timers.push(window.setTimeout(fn, sec * 1000));
+      say(`▶ 收到任务:${task}`, "Cyan");
+      at(0.1, () => say("打开浏览器", "Gray"));
+      let total = OPEN + 1.5;
+      if (q) {
+        const typing = q.length / TYPE_RATE;
+        at(OPEN, () => say(`输入搜索词:${q}`, "Gray"));
+        at(OPEN + typing, () => say("点击「搜索一下」", "Gray"));
+        at(OPEN + typing + WAIT, () => say(`页面已显示 ${results.length} 条结果,浏览中…`, "Gray"));
+        total = OPEN + typing + WAIT + READ;
+      }
+      cancelRun = () => {
+        clearTimers();
+        cancelRun = null;
+        if (job) job.done = true;
+        resolve("stopped");
+      };
+      at(total, () => {
+        cancelRun = null;
+        if (job) job.done = true;
+        say("✔ 任务完成", "Green");
+        resolve("done");
+      });
+    });
+
+  const ctl: SimBrowserCtl = {
+    run(task, say) {
+      const my = epoch;
+      count++;
+      const p = chain.then(() => exec(task, say, my)).finally(() => void count--);
+      chain = p.catch(() => undefined);
+      return p;
+    },
+    stop() {
+      epoch++;
+      cancelRun?.();
+    },
+    pending: () => count,
+  };
+
   const rr = (x: number, y: number, w: number, h: number, r: number) => {
     g.beginPath();
     g.moveTo(x + r, y);
@@ -145,6 +233,35 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
+    // what is on screen: the demo loop, or the page of the task we were given
+    let q: string;
+    let local: number;
+    let typed: number;
+    let showResults: boolean;
+    if (job) {
+      q = job.q;
+      local = Math.max(0, (performance.now() - job.t0) / 1000 - OPEN);
+      typed = Math.min(q.length, Math.floor(local * TYPE_RATE));
+      showResults = !!q && local > q.length / TYPE_RATE + WAIT;
+    } else {
+      const cycleOf = (s: string) => s.length / 6 + 1.2 + 6;
+      let acc = 0;
+      let qi = 0;
+      const total = queries.reduce((a, s) => a + cycleOf(s), 0);
+      const tt = t % total;
+      for (; qi < queries.length; qi++) {
+        const len = cycleOf(queries[qi]);
+        if (tt < len + acc) break;
+        acc += len;
+      }
+      qi = Math.min(qi, queries.length - 1);
+      q = queries[qi];
+      local = tt - acc;
+      typed = Math.min(q.length, Math.floor(local * 6));
+      showResults = local > q.length / 6 + 1.2;
+    }
+    const shown = q.slice(0, typed);
+
     // window frame + tabs
     g.fillStyle = "#dee1e6";
     g.fillRect(40, 20, W - 80, 44);
@@ -156,7 +273,7 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
     g.fill();
     g.fillStyle = "#202124";
     g.font = `14px ${FONT}`;
-    g.fillText("搜索 - 模拟浏览器", 68, 52);
+    g.fillText(job && showResults ? `${q.slice(0, 12)} - 搜索` : "搜索 - 模拟浏览器", 68, 52);
     g.fillStyle = "#5f6368";
     g.fillText("Xingyi 星驿", 296, 52);
     [W - 130, W - 100, W - 70].forEach((x, i) => g.fillText(["–", "□", "✕"][i], x, 50));
@@ -170,23 +287,6 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
     g.fillStyle = "#f1f3f4";
     rr(180, 72, W - 360, 28, 14);
     g.fill();
-
-    const cycleOf = (q: string) => q.length / 6 + 1.2 + 6;
-    let acc = 0;
-    let qi = 0;
-    const total = queries.reduce((a, q) => a + cycleOf(q), 0);
-    let tt = t % total;
-    for (; qi < queries.length; qi++) {
-      const len = cycleOf(queries[qi]);
-      if (tt < len + acc) break;
-      acc += len;
-    }
-    qi = Math.min(qi, queries.length - 1);
-    const q = queries[qi];
-    const local = tt - acc;
-    const typed = Math.min(q.length, Math.floor(local * 6));
-    const showResults = local > q.length / 6 + 1.2;
-    const shown = q.slice(0, typed);
 
     g.fillStyle = "#188038";
     g.font = `14px ${FONT}`;
@@ -224,7 +324,7 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
       g.font = `20px ${FONT}`;
       g.fillText(shown + caret, W / 2 - 308, 361);
     } else {
-      const scroll = Math.min(140, Math.max(0, (local - q.length / 6 - 2.4) * 40));
+      const scroll = Math.min(140, Math.max(0, (local - q.length / TYPE_RATE - 2.4) * 40));
       results.forEach((r, i) => {
         const y = 215 + i * 112 - scroll;
         g.fillStyle = "#2440b3";
@@ -254,8 +354,13 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
     g.fillStyle = "#0b1220";
     g.fillRect(0, H - 44, W, 44);
     g.fillStyle = "#e2e8f0";
-    g.font = "16px sans-serif";
+    g.font = `16px ${FONT}`;
     g.fillText("● Simulated browser (从机模拟器)", 16, H - 16);
+    if (job) {
+      g.fillStyle = job.done ? "#4ade80" : "#fbbf24";
+      g.fillText(`${job.done ? "✔ 已完成" : "▶ 执行中"}:${job.task.slice(0, 26)}`, 330, H - 16);
+    }
+    g.fillStyle = "#e2e8f0";
     g.fillText(new Date().toLocaleTimeString() + `   frame ${frame}`, W - 230, H - 16);
 
     // mouse cursor: glides to the search button, then wanders over the results
@@ -277,10 +382,12 @@ function runSimBrowser(c: HTMLCanvasElement, g: CanvasRenderingContext2D, fps: n
   draw();
   const timer = setInterval(draw, 1000 / fps);
   const stream = c.captureStream(fps);
+  simCtls.set(stream, ctl);
   return {
     stream,
     stop: () => {
       clearInterval(timer);
+      ctl.stop();
       stream.getTracks().forEach((t) => t.stop());
     },
   };
