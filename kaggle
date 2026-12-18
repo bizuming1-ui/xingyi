@@ -1,4 +1,12 @@
 # =============================================================================
+# QTTS V33.0 「TAKEOVER · 克隆声想在哪台电脑播就在哪台电脑播」 · 在 V32 之上只增不删: 58 个内嵌文件里 57 个逐字节不变(SHA-256 已校验),只有 go/gateway/owner.go 多了一个动作。
+#   更深,不是更大:
+#     · POST /api/owner {"action":"takeover"}: 任何知道配对码的电脑(主机或任意一台从机)都可以把克隆声「搬」到自己身上。凭证是 HMAC(ownerKey,"claim|"+机器指纹)
+#       (与说话用的 "speak|" 标签不同,抓到说话请求头也不能拿来抢声音)。V32 的主人锁语义不变: 同一时刻仍然只有一台电脑能用克隆声; 浏览器 Voice Lab / 本机自检不受影响。
+#     · 配套: 仓库里的 xingyi-link/xl.ps1 —— 在想听声音的那台电脑的 PowerShell 7 里运行  xl voice  即可(自动找到本单元地址 → 搬声音 → 当场用克隆声说一句确认)。
+#   用法与 V32 完全相同: 整段粘贴到第 1 个 Cell(GPU T4 x2 · Internet On)→ Run。 QTTS_OWNER_LOCK=0 可关闭主人锁(那时任何电脑都能用,takeover 不需要)。
+# =============================================================================
+# =============================================================================
 # QTTS V32.0 「ONE-STEP · ALWAYS HOT · OWNER ONLY」 · 在 V31 之上只增不删(54 个内嵌文件里 51 个逐字节不变,SHA-256 已校验;只做了 11 处带唯一锚点的小补丁)。
 #   更深,不是更大:
 #     · 预热让路(worker.py): 保活预热("嗯。")以前要整句跑完才放行真实请求(防回放护栏会把短句扣到结束),现在真实请求一入队就在下一个 LM 步(约 0.1 s)停下预热;
@@ -3018,32 +3026,35 @@ FILES = {
         '1sKUxbYLRMV3WB+ThKNTDUxzH1Z1YMEj54GZKTKFEqV/G/KYnqrUq75IqWBadtw+T0xyIsNA2woteZu3PsrNqbqizxfXbuvm9KE3kjPXEdFbZ2+U7n79OH'
         'QOY='
     )),
-    'go/gateway/owner.go': ('a13e55ea08ac', (
-        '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'
+    'go/gateway/owner.go': ('dbc01c4775b7', (
+        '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'
     )),
     'py/owner_lock.py': ('167200834b93', (
         'eNp1VWtT2zgU/Z5fcUf7xZ6NXFIK3WYLM9ksLS2F0EDZB8u6inOTeOJIXkkhZID/vleSnVdbz4D18H2cc++5YYzd7L+E3h8XJ3341OueAYcpLmGIOr8XNl'
@@ -3114,7 +3125,7 @@ def _unpack():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(raw)
         n += 1
-    print(f"✓ 已写入 {n} 个文件 → {ROOT}  (QTTS V32.0 · ONE-STEP · ALWAYS HOT · OWNER ONLY · 含 V31 / V30)")
+    print(f"✓ 已写入 {n} 个文件 → {ROOT}  (QTTS V33.0 · TAKEOVER · 含 V32 / V31 / V30)")
 
 
 def _retire_legacy():
