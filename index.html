@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#020617" />
     <meta name="xingyi-cu-bridge" content="44" />
+    <meta name="xingyi-build" content="56" />
     <meta name="description" content="Xingyi 星驿 — 浏览器内的屏幕共享与多人协作编程,发一个房间链接即可加入。Share your screen and code together in real time." />
     <link
       rel="icon"
@@ -88,6 +89,27 @@
           m.textContent = "页面没有正常启动。请刷新,或换用最新版 Chrome / Edge。 The app did not start — reload, or try a current Chrome / Edge.";
           if (p) p.textContent = errs.join("\n");
         }, 8000);
+      })();
+    </script>
+    <!-- Old-browser guard: the page uses modern CSS (Chrome / Edge 111+, Firefox 128+, Safari 16.4+). An older engine silently drops it
+         (invisible gradient headline, toggles without a track, missing colours), so say it in plain words instead. -->
+    <script>
+      (function () {
+        try {
+          var ok = window.CSS && CSS.supports && CSS.supports("color", "color-mix(in srgb, red, blue)") && CSS.supports("background-image", "linear-gradient(in oklab, red, blue)");
+          if (ok) return;
+          var d = document.createElement("div");
+          d.setAttribute("style", "position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#b45309;color:#fff;padding:10px 44px 10px 14px;font:14px/1.5 sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.5)");
+          d.innerHTML =
+            "<b>\u26A0 \u5F53\u524D\u6D4F\u89C8\u5668\u5185\u6838\u592A\u65E7\uFF0C\u754C\u9762\u4F1A\u7F3A\u6587\u5B57/\u6309\u94AE\u3002</b> \u8BF7\u7528\u6700\u65B0\u7248 Microsoft Edge \u6216 Chrome\uFF08111+\uFF09\u6253\u5F00\u540C\u4E00\u4E2A\u5730\u5740\u3002 " +
+            "<b>This browser engine is too old</b> \u2014 the page will look broken. Open the same address in a current Edge / Chrome (111+).";
+          var x = document.createElement("span");
+          x.textContent = "\u00D7";
+          x.setAttribute("style", "position:absolute;right:14px;top:6px;font-size:22px;cursor:pointer");
+          x.onclick = function () { d.parentNode && d.parentNode.removeChild(d); };
+          d.appendChild(x);
+          document.body.appendChild(d);
+        } catch (e) {}
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
