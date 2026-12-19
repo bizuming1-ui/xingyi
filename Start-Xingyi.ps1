@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 58.1 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件
+# 星驿 Xingyi · CU 60.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（60.0 = 58.1 + 一层可整体关闭的优化层，CU60=off 即原 58.1 行为）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -41,13 +41,245 @@ $env:CU44_WEB_FILE = $null
 Remove-Item Env:CU_NOMAIN -ErrorAction SilentlyContinue
 CU-KeyLoad
 if (!$script:C55.On -or !$script:C58.On) { throw '集群模块没有就绪。' }
+
+# CU 60.0 层：引擎校验并加载之后才追加；语法检查或加载失败 → 自动退回 58.1（原引擎一个字节没动）
+$xyLayer = @'
+# CU 60.0 layer - faster + more reliable model transport, stricter plan reading, grounded-action discipline.
+# Pure addition: every function below captures the 58.0 original first and falls back to it (CU60=off = exactly 58.0).
+# Sources of ideas: Jev-style "decision, not authority" loops (closed candidate set, re-check before commit,
+# deterministic stop rules, evidence) + measured stalls of the model call (stale pooled connection, hung stream).
+
+$script:C60O = @{ 'CU-Post' = ${function:CU-Post}; 'CU-Parse' = ${function:CU-Parse}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+$script:C60 = @{ On = ($env:CU60 -ne 'off'); Ver = '60.0'; TmoMin = 60; Lat = [Collections.Generic.List[int]]::new(); Calls = 0; Ms = [long]0; Max = 0; Retry = 0; Hung = 0; Norm = 0 }
+if ($env:CU60_TMO_MIN -match '^\d{1,3}$') { $script:C60.TmoMin = [Math]::Max(1, [int]$env:CU60_TMO_MIN) }
+$script:C60Bool = @('done', 'enter', 'paste', 'clear', 'force', 'send', 'close', 'page')
+$script:C60Num = @('id', 'id2', 'n', 'x', 'y', 'x2', 'y2', 'dy', 'w', 'h', 'frames', 's', 'from', 'rate', 'every', 'timeout')
+
+# ---------------------------------------------------------------- model transport
+# attempt timeout: a normal reply takes seconds; a stream that is silent for max(60 s, 5 x the median + 30 s) is dead.
+# It is cut and re-sent at once (the full engine timeout applies to the re-send), instead of waiting 120 s first.
+function CU60-Timeout([string]$what, [int]$timeout) {
+    $c = $script:C60
+    if ($env:CU60_FASTTIMEOUT -eq 'off' -or $what -ne 'DeepSeek' -or $timeout -gt 150) { return $timeout }
+    $t = [int]$c.TmoMin
+    if ($c.Lat.Count -ge 3) {
+        $s = @($c.Lat | Sort-Object)
+        $t = [Math]::Max($t, [int][Math]::Ceiling(5 * $s[[int]($s.Count / 2)] / 1000.0) + 30)
+    }
+    return [Math]::Min($timeout, $t)
+}
+function CU60-Note([int]$ms) {
+    $c = $script:C60
+    $c.Calls++; $c.Ms += $ms; if ($ms -gt $c.Max) { $c.Max = $ms }
+    $c.Lat.Add($ms); if ($c.Lat.Count -gt 20) { $c.Lat.RemoveAt(0) }
+}
+function CU60-Wait([double]$sec) {
+    $until = [DateTime]::UtcNow.AddSeconds($sec)
+    while ($true) {
+        $left = ($until - [DateTime]::UtcNow).TotalMilliseconds
+        if ($left -le 0) { break }
+        CU-Failsafe
+        Start-Sleep -Milliseconds ([int][Math]::Max(1, [Math]::Min(100, $left)))
+    }
+}
+function CU-Post([string]$url, [string]$key, [scriptblock]$mk, [string]$what, [int]$tries = 6, [int]$patience = 360, [int]$timeout = 120) {
+    if (-not $script:C60.On) { return (& $script:C60O['CU-Post'] $url $key $mk $what $tries $patience $timeout) }
+    $c = $script:C60
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $i = 0; $patience = [Math]::Max($patience, 2 * $timeout + 60)
+    $full = $timeout; $tmo = CU60-Timeout $what $timeout
+    while ($true) {
+        $i++; $code = 0; $txt = ''; $ra = 0; $hung = $false
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $cts = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds($tmo))
+        try {
+            $req = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, $url)
+            if ($url -like 'https:*') { $req.Version = [Version]'2.0'; $req.VersionPolicy = [Net.Http.HttpVersionPolicy]::RequestVersionOrLower }
+            [void]$req.Headers.TryAddWithoutValidation('Authorization', "Bearer $key")
+            $req.Content = & $mk
+            $resp = $script:LlmHttp.SendAsync($req, [Net.Http.HttpCompletionOption]::ResponseContentRead, $cts.Token).GetAwaiter().GetResult()
+            $code = [int]$resp.StatusCode; $txt = $resp.Content.ReadAsStringAsync($cts.Token).GetAwaiter().GetResult()
+            try { $ra = [int]$resp.Headers.RetryAfter.Delta.TotalSeconds } catch { }
+            if (-not $ra) { try { $d = $resp.Headers.RetryAfter.Date; if ($d) { $ra = [int][Math]::Max(0, ($d - [DateTimeOffset]::UtcNow).TotalSeconds) } } catch { } }
+            $resp.Dispose(); $req.Dispose()
+        } catch {
+            $ex = $_.Exception; while ($ex.InnerException -and $ex -isnot [OperationCanceledException]) { $ex = $ex.InnerException }
+            $hung = $cts.IsCancellationRequested
+            $txt = if ($hung) { "no reply within $tmo s" } else { $ex.Message }
+        } finally { $cts.Dispose() }
+        $res = [pscustomobject]@{ Code = $code; Text = $txt; Ms = [int]$sw.ElapsedMilliseconds }
+        if ($code -eq 200) { if ($what -eq 'DeepSeek') { CU60-Note $res.Ms }; return $res }
+        if ($code -ge 400 -and $code -lt 500 -and $code -notin 408, 429) { return $res }
+        $net = ($code -eq 0)
+        if (($net -and $clock.Elapsed.TotalSeconds -gt $patience) -or (-not $net -and $i -ge $tries)) { return $res }
+        $c.Retry++
+        $base = if ($code -eq 429) { 1.5 } elseif ($net) { 0.3 } else { 0.7 }
+        $wait = [Math]::Min(20.0, $base * [Math]::Pow(2, [Math]::Min($i - 1, 5))) * (0.6 + 0.4 * (Get-Random -Maximum 1.0))
+        if ($hung) { $c.Hung++; $tmo = $full; $wait = 0.1 }
+        if ($ra -gt 0) { $wait = [Math]::Min(90.0, [double]$ra) }
+        CU-Say ('  {0}: {1} - retry {2} in {3:0.#}s' -f $what, $(if ($net) { 'no connection (' + (CU-Cut $txt 80) + ')' } else { "HTTP $code" }), $i, $wait) 'DarkYellow'
+        CU60-Wait $wait
+    }
+}
+
+# ---------------------------------------------------------------- plan reading
+# Models sometimes send "done":"false" or "enter":"false" as TEXT; in PowerShell a non-empty string is TRUE, which finishes
+# a task early or presses Enter by mistake. Numbers sent as text ("id":"12") are made real numbers. Typed text is never touched.
+function CU60-Bool($v) {
+    switch -regex (([string]$v).Trim().ToLowerInvariant()) { '^(true|yes)$' { return $true } '^(false|no)$' { return $false } }
+    return $null
+}
+function CU60-Norm($p) {
+    $c = $script:C60; $n = 0
+    if ($null -eq $p -or $p -isnot [pscustomobject]) { return }
+    if ($p.PSObject.Properties['done'] -and $p.done -is [string]) { $b = CU60-Bool $p.done; if ($null -ne $b) { $p.done = $b; $n++ } }
+    if ($p.PSObject.Properties['actions'] -and $p.actions -is [pscustomobject]) { $p.actions = @($p.actions); $n++ }
+    foreach ($a in @($p.actions)) {
+        if ($a -isnot [pscustomobject]) { continue }
+        foreach ($pr in @($a.PSObject.Properties)) {
+            $v = $pr.Value
+            if ($v -isnot [string]) { continue }
+            if ($script:C60Bool -contains $pr.Name) {
+                $b = CU60-Bool $v; if ($null -ne $b) { $pr.Value = $b; $n++ }
+            } elseif ($script:C60Num -contains $pr.Name -and $v -match '^\s*-?\d{1,9}(\.\d{1,3})?\s*$') {
+                $d = [double]::Parse($v.Trim(), [Globalization.CultureInfo]::InvariantCulture)
+                $pr.Value = $(if ($d -eq [Math]::Floor($d)) { [int]$d } else { $d }); $n++
+            }
+        }
+    }
+    $c.Norm += $n
+}
+function CU-Parse([string]$raw) {
+    if (-not $script:C60.On) { return (& $script:C60O['CU-Parse'] $raw) }
+    if ($raw -and $raw.IndexOf('think>', [StringComparison]::OrdinalIgnoreCase) -ge 0) { $raw = [regex]::Replace($raw, '(?is)<think>.*?</think>', '') }
+    $p = & $script:C60O['CU-Parse'] $raw
+    if ($null -ne $p) { try { CU60-Norm $p } catch { } }
+    return $p
+}
+
+# ---------------------------------------------------------------- discipline (system prompt, appended once)
+$script:C60Prompt = (@(
+    'CU 60 DISCIPLINE (the host executes only what you name; you decide, the host verifies):',
+    ' a. Ground every target: use only an id or visible text present in the CURRENT observation. Ids renumber after any change: never reuse an old id.',
+    ' b. Before a commit (send / delete / pay / submit / publish) the observation must show the right item, recipient and amount. Two candidates fit = look or ocr first; still unsure = ask. Never guess.',
+    ' c. After a state-changing action name the change you expect and verify it next turn. NO VISIBLE EFFECT = switch tier, never repeat.',
+    ' d. Save round trips: within the batching rule, put the whole safe sequence (focus field, type, key) in ONE turn, and do not spend a turn on look / ocr when the observation already answers.',
+    ' e. done=true only with evidence copied from the current observation.'
+) -join "`n")
+if ($script:C60.On -and $env:CU60_PROMPT -ne 'off') {
+    try { if (([string]$script:SysTail) -notmatch 'CU 60 DISCIPLINE') { $script:SysTail = [string]$script:SysTail + "`n" + $script:C60Prompt } } catch { }
+}
+
+# ---------------------------------------------------------------- commands: /cu60 [status|on|off|test]   /test60
+function CU60-Status {
+    $c = $script:C60
+    CU-Say ('  CU {0} layer: {1}   (CU60=off restores the exact 58.0 behaviour)' -f $c.Ver, $(if ($c.On) { 'ON' } else { 'OFF (pass-through)' })) 'Cyan'
+    CU-Say ('  model calls   {0} ok, average {1} ms, slowest {2} ms | retries {3}, silent streams cut early {4}' -f $c.Calls, $(if ($c.Calls) { [int]($c.Ms / $c.Calls) } else { 0 }), $c.Max, $c.Retry, $c.Hung) 'Gray'
+    CU-Say ('  plan reading  {0} text values turned into real booleans / numbers' -f $c.Norm) 'Gray'
+    CU-Say ('  first-try cut {0} s (CU60_TMO_MIN), CU60_FASTTIMEOUT=off / CU60_PROMPT=off switch parts off' -f (CU60-Timeout 'DeepSeek' 120)) 'Gray'
+}
+function CU60-SelfTest {
+    $c = $script:C60
+    $t = { param([string]$n, [bool]$v) if ($v) { $script:C60T.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $script:C60T.Bad++; CU-Say ('  FAIL  ' + $n) 'Red' } }
+    $script:C60T = @{ Ok = 0; Bad = 0 }
+    $save = @{ On = $c.On; Calls = $c.Calls; Ms = $c.Ms; Max = $c.Max; Retry = $c.Retry; Hung = $c.Hung; Norm = $c.Norm; TmoMin = $c.TmoMin; Lat = @($c.Lat) }
+    $c.On = $true
+    CU-Say 'CU 60.0 self-test' 'Cyan'
+    try {
+        $p = CU-Parse ('<think>{"x":1}</think>```json' + "`n" + '{"thought":"t","actions":{"a":"key","keys":"enter","n":"2","enter":"false"},"done":"false"}' + "`n" + '```')
+        & $t 'reasoning text and code fences are stripped' ($null -ne $p -and $p.thought -eq 't')
+        & $t '"done":"false" is a real false' ($p.done -is [bool] -and $p.done -eq $false)
+        & $t 'one action object becomes a list' (@($p.actions).Count -eq 1 -and $p.actions -is [array])
+        & $t '"enter":"false" is a real false' ($p.actions[0].enter -is [bool] -and $p.actions[0].enter -eq $false)
+        & $t '"n":"2" is a real number' ($p.actions[0].n -is [int] -and $p.actions[0].n -eq 2)
+        $q = CU-Parse '{"actions":[{"a":"type","text":"true","find":"12"}],"done":true}'
+        & $t 'typed text stays exactly as written' ($q.actions[0].text -is [string] -and $q.actions[0].text -eq 'true' -and $q.actions[0].find -eq '12')
+        & $t 'broken reply still returns null' ($null -eq (CU-Parse 'no json here'))
+        $c.Lat.Clear(); $c.TmoMin = 60
+        & $t 'first-try cut is 60 s with no history' ((CU60-Timeout 'DeepSeek' 120) -eq 60)
+        & $t 'thinking calls and other services keep their timeout' ((CU60-Timeout 'DeepSeek' 300) -eq 300 -and (CU60-Timeout 'EYES' 120) -eq 120)
+        foreach ($m in 20000, 20000, 20000) { $c.Lat.Add($m) }
+        & $t 'cut grows with slow history (5 x median + 30 s)' ((CU60-Timeout 'DeepSeek' 120) -eq 120)
+        $c.Lat.Clear()
+        # real loopback server: 503, 429 (Retry-After 0), a silent stream, then a good answer
+        $lt = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $lt.Start(); $port = $lt.LocalEndpoint.Port; $lt.Stop()
+        $srv = {
+            param($port, $plan)
+            $l = [Net.HttpListener]::new(); $l.Prefixes.Add("http://127.0.0.1:$port/"); $l.Start(); $n = 0
+            try {
+                while ($n -lt $plan.Count) {
+                    $ctx = $l.GetContext(); $s = $plan[$n]; $n++
+                    try {
+                        if ($s -eq 'hang') { Start-Sleep -Milliseconds 1700 }
+                        $code = if ($s -in '503', '429') { [int]$s } else { 200 }
+                        if ($s -eq '429') { $ctx.Response.Headers['Retry-After'] = '0' }
+                        $b = [Text.Encoding]::UTF8.GetBytes('{"n":' + $n + '}'); $ctx.Response.StatusCode = $code; $ctx.Response.ContentLength64 = $b.Length
+                        $ctx.Response.OutputStream.Write($b, 0, $b.Length); $ctx.Response.Close()
+                    } catch { }
+                }
+            } finally { $l.Stop() }
+        }
+        $ps = [powershell]::Create(); [void]$ps.AddScript($srv).AddArgument($port).AddArgument(@('503', '429', 'hang', '200')); $h = $ps.BeginInvoke()
+        try {
+            $up = $false; for ($k = 0; $k -lt 40 -and -not $up; $k++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', $port); $tc.Dispose(); $up = $true } catch { Start-Sleep -Milliseconds 100 } }
+            & $t 'loopback server is up' $up
+            $c.TmoMin = 1
+            $mk = { [Net.Http.StringContent]::new('{}', [Text.Encoding]::UTF8, 'application/json') }
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $r = CU-Post "http://127.0.0.1:$port/chat/completions" 'k' $mk 'DeepSeek' 6 360 120
+            $sw.Stop()
+            & $t ('503 -> 429 -> silent stream -> 200 recovered in {0:0.0} s (58.0 needs 15 s or more here)' -f $sw.Elapsed.TotalSeconds) ($r.Code -eq 200 -and $r.Text -match '"n":4')
+            & $t 'recovery took under 7 s' ($sw.Elapsed.TotalSeconds -lt 7)
+            & $t 'the silent stream was cut by the first-try limit' ($c.Hung -ge 1)
+        } finally { try { $ps.Stop() } catch { }; $ps.Dispose() }
+        $c.On = $false
+        & $t 'CU60 off passes parse straight to 58.0' ($null -ne (CU-Parse '{"a":1}'))
+    } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false }
+    finally {
+        $c.On = $save.On; $c.Calls = $save.Calls; $c.Ms = $save.Ms; $c.Max = $save.Max; $c.Retry = $save.Retry; $c.Hung = $save.Hung; $c.Norm = $save.Norm; $c.TmoMin = $save.TmoMin
+        $c.Lat.Clear(); foreach ($m in $save.Lat) { $c.Lat.Add([int]$m) }
+    }
+    $ok = $script:C60T.Ok; $bad = $script:C60T.Bad
+    CU-Say ('  CU 60.0 self-test: {0} passed, {1} failed' -f $ok, $bad) $(if ($bad) { 'Red' } else { 'Green' })
+    return ($bad -eq 0)
+}
+function CU60-Cmd([string]$line) {
+    $p = @($line.Trim() -split '\s+')
+    if ($p[0] -eq '/test60') { [void](CU60-SelfTest); return }
+    $sub = if ($p.Count -gt 1) { $p[1].ToLowerInvariant() } else { 'status' }
+    switch ($sub) {
+        'off' { $script:C60.On = $false; CU-Say '  CU60: off for this session (pass-through to 58.0).' 'Yellow' }
+        'on' { $script:C60.On = $true; CU-Say '  CU60: on.' 'Green' }
+        'test' { [void](CU60-SelfTest) }
+        default { CU60-Status }
+    }
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C60O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu60|test60)(\s|$)') { try { CU60-Cmd $line } catch { CU-Say ('  cu60: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+try { Write-Host '  CU 60.0 layer: faster model retries, silent-stream cut, strict plan reading, grounded-action discipline   (/cu60, /test60, CU60=off)' -ForegroundColor Cyan } catch { }
+'@
+if ($env:CU60 -ne 'off') {
+    try { . ([scriptblock]::Create($xyLayer.Replace("`r`n", "`n"))) }
+    catch {
+        if ($script:C60) { $script:C60.On = $false }
+        Write-Host ('  CU 60.0 层没有启用，已退回 58.1：' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
+# 自检模式：$env:CU60_TEST=1 → 只跑 CU 60.0 的 15 项自检（本机回环假服务器，不碰桌面、不开浏览器），然后退出
+if ($env:CU60_TEST -eq '1') {
+    if ($script:C60 -and $script:C60.On) { $xyOk = @(CU60-SelfTest)[-1]; exit $(if ($xyOk) { 0 } else { 1 }) }
+    Write-Host '  CU 60.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
 $xyCode = CU45-NewCode
 $xyIPs = @([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' } | ForEach-Object { $_.GetIPProperties().UnicastAddresses } | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' -and $_.Address.IPAddressToString -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)' } | ForEach-Object { $_.Address.IPAddressToString })
 $xyNonce = CU44-Hex 32
 $xyPage = @'
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>星驿 · 集群配置</title>
 <style>body{background:#080f1e;color:#eef5ff;font:16px/1.65 system-ui;margin:6vh auto;max-width:520px;padding:20px}form{padding:30px;background:#101c31;border:1px solid #263859;border-radius:20px}small,p{color:#a3b7d4}b{color:#64dffd}input:not([type=checkbox]),button{box-sizing:border-box;width:100%;padding:14px;margin:9px 0 18px;border:1px solid #355074;border-radius:10px;background:#081222;color:white;font-size:16px}button{background:#2563eb;cursor:pointer}button:disabled{opacity:.5}#roles{display:flex;gap:12px}#roles button{background:#172641}#roles .on{background:#163566;border-color:#4892ff}output{color:#78eecc;display:block;white-space:pre-line}</style>
-<form id="setup" autocomplete="off"><b>星驿 / XINGYI　·　CU 58.1</b><h1>配置这台电脑</h1>
+<form id="setup" autocomplete="off"><b>星驿 / XINGYI　·　CU 60.0</b><h1>配置这台电脑</h1>
 <div id="roles"><button type="button" class="on">主机 · 分配任务</button><button type="button">从机 · 执行任务</button></div>
 <section id="primary">主机地址　<b>__IPS__</b><p>本次配对码　<b id="secret">读取中…</b><br>请私下交给从机用户，启动后再加入。每次启动生成新码。</p></section>
 <section id="worker" hidden>主机局域网 IPv4<input id="ip" placeholder="192.168.1.10">配对码<input id="pair" placeholder="XXXX-XXXX-XXXX"></section>
