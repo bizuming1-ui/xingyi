@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Lobby, type LobbyInit } from "./components/Lobby";
 import { RoomView } from "./components/RoomView";
 import { SlaveWall } from "./components/Stage";
-import { cluster, cuLink, cuSend, deck, goRoles, setRoles, watchCluster, type ClusterState } from "./lib/deck";
+import { cluster, cuLink, cuSend, deck, watchCluster, type ClusterState } from "./lib/deck";
 import { createSlave, parsePairCodes, type Session } from "./lib/session";
 import { useStore } from "./lib/store";
 import { cn } from "./utils/cn";
@@ -51,8 +51,8 @@ export default function App() {
 
   // "[Deck] " marks the window for the PowerShell agent (it minimises exactly this window while it works)
   const linked = !!useStore(deck);
-  // CU 55: the CU script opens the page with go=roles -> role choice / share-screen console instead of the lobby (unless an invite link was opened)
-  const go = useStore(goRoles);
+  // A fresh tab always opens the two-card lobby. Keep the CU console available by explicit choice.
+  const [go, openConsole] = useState(false);
   const auto = linked && go && !session && !wall && !init.join && !init.offer && !init.pair;
   useEffect(() => {
     document.title = (linked ? "[Deck] " : "") + (session ? `${session.roomId} · Xingyi 星驿` : wall ? "主机屏幕墙 · Xingyi 星驿" : auto ? "主机 / 从机 · Xingyi 星驿" : TITLE);
@@ -97,9 +97,16 @@ export default function App() {
       ) : session ? (
         <RoomView key={session.roomId + session.role} session={session} onLeave={leave} />
       ) : auto ? (
-        <AutoLink onLobby={() => setRoles(false)} onSession={enter} />
+        <AutoLink onLobby={() => openConsole(false)} onSession={enter} />
       ) : (
         <div className="h-full overflow-y-auto">
+          {linked && !init.join && !init.offer && !init.pair && (
+            <div className="bg-slate-950 text-center py-2" data-build="xy-dual-564">
+              <button type="button" className="rounded-lg bg-violet-600 hover:bg-violet-500 text-white px-4 py-2 text-sm" onClick={() => openConsole(true)}>
+                打开 CU 自动连接控制台
+              </button>
+            </div>
+          )}
           <Lobby key={epoch} init={init} onSession={enter} onWall={(codes, sim) => setWall({ codes, sim, n: Date.now() })} />
         </div>
       )}
