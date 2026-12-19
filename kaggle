@@ -1,3 +1,4 @@
+# Xingyi CU 56.4 · 使用私有 QTTS_PAIR_CODE，不在代码中保存配对码。
 # =============================================================================
 # QTTS V33.2 「LINE THAT RUNS · 粘贴的那一行必须能跑」 · 在 V33.1 之上只改了本单元的启动器(打印部分),58 个内嵌文件一个字节都没动(SHA-256 逐个校验,启动前照常自检)。
 #   · 以前印出的「2) PowerShell 7:」那一行  $env:CUV_URL = '…'; pwsh -NoProfile -File $env:LOCALAPPDATA\cu\cuv.ps1  在 PowerShell 里根本跑不了:
@@ -27,7 +28,7 @@
 #     · 预热让路(worker.py): 保活预热("嗯。")以前要整句跑完才放行真实请求(防回放护栏会把短句扣到结束),现在真实请求一入队就在下一个 LM 步(约 0.1 s)停下预热;
 #       两张 T4 的保活错开半个周期,绝不会同时在预热。实测工具: tools/preempt_check.py(预热中 vs 空闲的首声差)。
 #     · 主人锁(owner.go + owner_lock.py): 克隆声只给「第一台用配对码连上来的电脑」。别的电脑即使有地址、有配对码也是 403。浏览器 Voice Lab / 本机自检不受影响。
-#       PAIR_CODE 已内置(与 CU 54.0 安装块里的同一个),所以以后不用复制任何地址或配对码。QTTS_OWNER_LOCK=0 可关。
+#       PAIR_CODE 请使用私有 Secret 配置,所以以后不用复制任何地址或配对码。QTTS_OWNER_LOCK=0 可关。
 #     · 「克隆语音已就绪」终态(clone_ready_gate): 双卡都加载 + 音色已激活 + 预热完成 + 首声实测之后,才打印一行 ✅ 并写 state/clone_ready.json。看到它再去运行 Computer Use。
 #   用法与 V31 完全相同: 整段粘贴到第 1 个 Cell(GPU T4 x2 · Internet On)→ Run。
 # =============================================================================
@@ -95,7 +96,7 @@ DEEPSEEK_API_KEY = ""          # 可选: 「对话」模式的大模型;不填�
 TAVILY_API_KEY = ""            # 可选: 联网搜索更稳(tavily.com 免费额度)
 BRAVE_API_KEY = ""             # 可选: 联网搜索备选
 HF_TOKEN = ""                  # 可选: Hugging Face 限速时使用
-PAIR_CODE = "QP-TTK4U-ED737-3HNQI-7C63U"   # V32: 已内置(CU 54.0 安装块里是同一个);只在你自己的机器上用,不要把这两个文件公开上传。 V30 AUTOPAIR: 填 CU 41.0 里 `/kaggle pair` 给出的配对码(留空 = 读 Secret QTTS_PAIR_CODE;都没有 = 不发布,与 V29 相同)
+PAIR_CODE = ""  # Set QTTS_PAIR_CODE in Kaggle Secrets.
 KEEP_ALIVE = True              # READY 之后本单元继续运行: 双卡常驻预热 + 掉线自动重启(点 Interrupt 即停止保活,服务仍在后台运行)
 
 os.environ.setdefault("QTTS_AUTO_UPGRADE", "safe")
