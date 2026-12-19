@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 65.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 66.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -1721,13 +1721,14 @@ if ($env:CU64 -ne 'off') {
         Write-Host ('  CU 64.0 层没有启用，已退回 63.0：' + $_.Exception.Message) -ForegroundColor Yellow
     }
 }
-# CU 65.0 层（文件接力）：C# 文件通道 + PowerShell 接力层；任何一步失败 → 自动退回 64.0（引擎、62.0 / 63.0 / 64.0 层都不受影响）
+# CU 65.0 层（文件接力，66.0 起带“快车道”）：C# 文件通道 + PowerShell 接力层；任何一步失败 → 自动退回 64.0（引擎、62.0 / 63.0 / 64.0 层都不受影响）
 $xyCs65 = @'
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -1833,11 +1834,57 @@ namespace Xy65
             int n = (h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]; if (n < 0 || n > max) return null;
             var b = new byte[n]; return ReadN(s, b, n) ? b : null;
         }
+        // 66.0 binary frame: [0][3-byte header length][JSON header][raw bytes]. A JSON frame starts with '{', so both kinds share one line and old peers keep working.
+        public static byte[] Bin(byte[] hdr, byte[] pay)
+        {
+            var r = new byte[4 + hdr.Length + pay.Length];
+            r[1] = (byte)(hdr.Length >> 16); r[2] = (byte)(hdr.Length >> 8); r[3] = (byte)hdr.Length;
+            Buffer.BlockCopy(hdr, 0, r, 4, hdr.Length); Buffer.BlockCopy(pay, 0, r, 4 + hdr.Length, pay.Length);
+            return r;
+        }
+        public static JsonObject Parse(byte[] p, out byte[] pay)
+        {
+            pay = null;
+            if (p.Length > 4 && p[0] == 0)
+            {
+                int hl = (p[1] << 16) | (p[2] << 8) | p[3]; if (hl < 2 || 4 + hl > p.Length) return null;
+                pay = new byte[p.Length - 4 - hl]; Buffer.BlockCopy(p, 4 + hl, pay, 0, pay.Length);
+                return JsonNode.Parse(Encoding.UTF8.GetString(p, 4, hl)) as JsonObject;
+            }
+            return JsonNode.Parse(p) as JsonObject;
+        }
         public static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
         public static string Rid() { return Convert.ToHexString(RandomNumberGenerator.GetBytes(12)); }
         public static string Str(JsonNode n, string k) { try { var v = n == null ? null : n[k]; return v == null ? "" : v.ToString(); } catch { return ""; } }
         public static long Lng(JsonNode n, string k) { try { var v = n == null ? null : n[k]; return v == null ? 0 : (long)v.GetValue<double>(); } catch { try { return long.Parse(n[k].ToString()); } catch { return 0; } } }
         public static bool Bool(JsonNode n, string k) { try { var v = n == null ? null : n[k]; return v != null && v.GetValue<bool>(); } catch { return false; } }
+    }
+
+    // ------------------------------------------------------------------ 66.0: deflate for text-like files only (office files, PDFs, images are already compressed - they are never touched)
+    public static class Comp
+    {
+        static readonly HashSet<string> Ext = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".txt", ".md", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".html", ".htm", ".css", ".js", ".ts", ".tsx", ".jsx", ".py", ".log", ".yaml", ".yml", ".sql", ".svg", ".rtf", ".ini", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".rs", ".go", ".ps1", ".bat", ".sh", ".tex", ".bib", ".srt", ".vtt", ".ipynb", ".bmp", ".wav" };
+        public static bool Likely(string name) { return !string.IsNullOrEmpty(name) && Ext.Contains(Path.GetExtension(name)); }
+        public static byte[] Deflate(byte[] d, int n)
+        {
+            using (var ms = new MemoryStream())
+            {
+                using (var z = new DeflateStream(ms, CompressionLevel.Fastest, true)) z.Write(d, 0, n);
+                return ms.ToArray();
+            }
+        }
+        // never more than max bytes come out (a hostile peer cannot inflate a small frame into a huge one)
+        public static byte[] Inflate(byte[] d, int max)
+        {
+            using (var inp = new MemoryStream(d))
+            using (var z = new DeflateStream(inp, CompressionMode.Decompress))
+            using (var o = new MemoryStream())
+            {
+                var buf = new byte[65536]; int k;
+                while ((k = z.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, k); if (o.Length > max) throw new Exception("chunk too large"); }
+                return o.ToArray();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ which files did a step leave behind?
@@ -1936,10 +1983,10 @@ namespace Xy65
             Exception last = null;
             for (int p = port; p < port + 6; p++)
             {
-                try { lsn = new TcpListener(IPAddress.Any, p); lsn.Start(32); Port = ((IPEndPoint)lsn.LocalEndpoint).Port; goto ok; }
+                try { lsn = new TcpListener(IPAddress.Any, p); lsn.Start(128); Port = ((IPEndPoint)lsn.LocalEndpoint).Port; goto ok; }
                 catch (Exception e) { last = e; try { lsn.Stop(); } catch { } }
             }
-            try { lsn = new TcpListener(IPAddress.Any, 0); lsn.Start(32); Port = ((IPEndPoint)lsn.LocalEndpoint).Port; }
+            try { lsn = new TcpListener(IPAddress.Any, 0); lsn.Start(128); Port = ((IPEndPoint)lsn.LocalEndpoint).Port; }
             catch (Exception e) { throw new Exception("the file depot cannot listen: " + (last ?? e).Message); }
         ok:
             new Thread(AcceptLoop) { IsBackground = true, Name = "xy65-accept" }.Start();
@@ -1953,7 +2000,7 @@ namespace Xy65
                 try
                 {
                     var c = lsn.AcceptTcpClient();
-                    if (Conns > 32) { c.Close(); continue; }
+                    if (Conns > 96) { c.Close(); continue; }
                     new Thread(() => Handle(c)) { IsBackground = true, Name = "xy65-conn" }.Start();
                 }
                 catch { if (stop) break; Thread.Sleep(50); }
@@ -1976,16 +2023,17 @@ namespace Xy65
                 {
                     var f = W.Read(ns, 3 << 20); if (f == null) break;
                     var p = W.Open(keys, f, W.AadReq); if (p == null) { Warn(peer, "配对码不同(或数据被改动)"); break; }
-                    var req = JsonNode.Parse(p) as JsonObject; if (req == null) break;
+                    byte[] pay, outPay; var req = W.Parse(p, out pay); if (req == null) break;
                     long ts = W.Lng(req, "ts");
                     if (Math.Abs(W.Now() - ts) > 300000) { Warn(peer, "两台电脑的时间相差 " + Math.Round(Math.Abs(W.Now() - ts) / 60000.0) + " 分钟(最多 5 分钟)"); break; }
                     string rid = W.Str(req, "rid"); if (rid == "" || !seen.TryAdd(rid, W.Now())) break;
                     if (seen.Count > 20000) Purge();
                     JsonObject resp;
-                    try { resp = Dispatch(req, peer); }
-                    catch (Exception ex) { resp = new JsonObject(); resp["ok"] = false; resp["error"] = ex.Message; }
+                    try { resp = Dispatch(req, peer, pay, out outPay); }
+                    catch (Exception ex) { outPay = null; resp = new JsonObject(); resp["ok"] = false; resp["error"] = ex.Message; }
                     resp["rid"] = rid;
-                    W.Write(ns, W.Seal(keys, Encoding.UTF8.GetBytes(resp.ToJsonString()), W.AadRes));
+                    var hb = Encoding.UTF8.GetBytes(resp.ToJsonString());
+                    W.Write(ns, W.Seal(keys, outPay == null ? hb : W.Bin(hb, outPay), W.AadRes));
                     if (W.Str(req, "op") == "bye") break;
                     ns.ReadTimeout = 120000;
                 }
@@ -2020,10 +2068,10 @@ namespace Xy65
         }
         static string Kb(long n) { return n < 1024 ? n + " B" : n < (1L << 20) ? Math.Round(n / 1024.0) + " KB" : Math.Round(n / 1048576.0, 1) + " MB"; }
 
-        JsonObject Dispatch(JsonObject req, string peer)
+        JsonObject Dispatch(JsonObject req, string peer, byte[] pay, out byte[] outPay)
         {
-            string op = W.Str(req, "op"); var r = new JsonObject(); r["ok"] = true;
-            if (op == "hello") { r["ver"] = "65.0"; r["chunk"] = ChunkMax; r["maxFile"] = MaxFile; return r; }
+            outPay = null; string op = W.Str(req, "op"); var r = new JsonObject(); r["ok"] = true;
+            if (op == "hello") { r["ver"] = "66.0"; r["bin"] = true; r["chunk"] = ChunkMax; r["maxFile"] = MaxFile; return r; }
             if (op == "bye") return r;
             string dir = StepDir(req);
             if (op == "reset")
@@ -2046,18 +2094,36 @@ namespace Xy65
                     }
                 r["files"] = a; return r;
             }
+            if (op == "prune")
+            {
+                var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var ka = req["names"] as JsonArray;
+                if (ka != null) foreach (var x in ka) { try { keep.Add(x.ToString()); } catch { } }
+                lock (locks.GetOrAdd(dir, _ => new object()))
+                {
+                    if (Directory.Exists(dir))
+                        foreach (var f in new DirectoryInfo(dir).EnumerateFiles())
+                        {
+                            string nm = f.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ? f.Name.Substring(0, f.Name.Length - 5) : f.Name;
+                            if (!keep.Contains(nm)) { try { f.Delete(); } catch { } }
+                        }
+                }
+                return r;
+            }
             string name = FileName(req), fin = Path.Combine(dir, name), part = fin + ".part";
             if (op == "have")
             {
                 long have = 0; try { if (File.Exists(part)) have = new FileInfo(part).Length; } catch { }
                 r["part"] = have; return r;
             }
-            if (op == "put")
+            if (op == "put" || op == "putb")
             {
+                bool bin = op == "putb";
                 long size = W.Lng(req, "size"), off = W.Lng(req, "off"); string sha = W.Str(req, "sha").ToLowerInvariant();
                 if (size < 0 || size > MaxFile) throw new Exception("file too large (max " + Kb(MaxFile) + ")");
-                if (sha.Length != 64) throw new Exception("bad hash");
-                byte[] data = Convert.FromBase64String(W.Str(req, "data"));
+                byte[] data;
+                if (bin) { data = pay ?? new byte[0]; if (W.Lng(req, "z") == 1) data = Comp.Inflate(data, ChunkMax); }
+                else data = Convert.FromBase64String(W.Str(req, "data"));
+                if (sha.Length != 64 && (!bin || off + data.Length == size)) throw new Exception("bad hash");
                 if (data.Length > ChunkMax) throw new Exception("chunk too large");
                 if (off < 0 || off + data.Length > size) throw new Exception("bad range");
                 lock (locks.GetOrAdd(fin, _ => new object()))
@@ -2086,7 +2152,7 @@ namespace Xy65
                 }
                 return r;
             }
-            if (op == "get")
+            if (op == "get" || op == "getb")
             {
                 if (!File.Exists(fin)) throw new Exception("no such file");
                 long off = W.Lng(req, "off"); int len = (int)Math.Min(Math.Max(W.Lng(req, "len"), 1), ChunkMax);
@@ -2095,7 +2161,15 @@ namespace Xy65
                     long size = fs.Length; if (off < 0 || off > size) throw new Exception("bad range");
                     fs.Position = off; var buf = new byte[(int)Math.Min(len, size - off)]; int n = 0;
                     while (n < buf.Length) { int k = fs.Read(buf, n, buf.Length - n); if (k <= 0) break; n += k; }
-                    r["data"] = Convert.ToBase64String(buf, 0, n); r["size"] = size; r["eof"] = off + n >= size; BytesOut += n;
+                    if (op == "getb")
+                    {
+                        byte[] chunk = buf; if (n != buf.Length) { chunk = new byte[n]; Buffer.BlockCopy(buf, 0, chunk, 0, n); }
+                        r["z"] = 0;
+                        if (W.Lng(req, "z") == 1 && n >= 512 && Comp.Likely(name)) { var zc = Comp.Deflate(chunk, n); if (zc.Length < n * 0.9) { chunk = zc; r["z"] = 1; } }
+                        outPay = chunk;
+                    }
+                    else r["data"] = Convert.ToBase64String(buf, 0, n);
+                    r["size"] = size; r["eof"] = off + n >= size; BytesOut += n;
                     if (off == 0) Gets++;
                 }
                 return r;
@@ -2159,7 +2233,7 @@ namespace Xy65
                         if (!ar.AsyncWaitHandle.WaitOne(left)) { errs[idx] = label + "=timeout"; return; }
                         t.EndConnect(ar);
                         c = new Courier(keys); c.Attach(t); t = null;
-                        try { var o = new JsonObject(); o["op"] = "hello"; c.Ok(o, (int)Math.Max(1500, Math.Min(6000, totalMs - sw.ElapsedMilliseconds))); }
+                        try { var o = new JsonObject(); o["op"] = "hello"; var hr = c.Ok(o, (int)Math.Max(1500, Math.Min(6000, totalMs - sw.ElapsedMilliseconds))); c.Bin = W.Bool(hr, "bin"); c.PeerVer = W.Str(hr, "ver"); }
                         catch (Exception e) { errs[idx] = label + "=auth: " + e.Message; c.Abort(); c = null; return; }
                         lock (gate) { if (won == null) { c.Peer = label; c.ConnectMs = (int)sw.ElapsedMilliseconds; won = c; c = null; done.Set(); } }
                     }
@@ -2181,7 +2255,7 @@ namespace Xy65
             return w;
         }
         void Attach(TcpClient t) { tc = t; t.NoDelay = true; t.ReceiveBufferSize = 1 << 20; t.SendBufferSize = 1 << 20; ns = t.GetStream(); ns.WriteTimeout = 30000; }
-        void Abort() { try { if (tc != null) tc.Close(); } catch { } tc = null; }
+        public void Abort() { try { if (tc != null) tc.Close(); } catch { } tc = null; }
         public void Dispose() { try { if (tc != null) { try { var o = new JsonObject(); o["op"] = "bye"; Call(o, 1500); } catch { } tc.Close(); tc = null; } } catch { } }
         JsonObject Call(JsonObject o, int timeoutMs)
         {
@@ -2200,6 +2274,159 @@ namespace Xy65
         JsonObject Req(string op, string g, string s) { var o = new JsonObject(); o["op"] = op; o["g"] = g; o["s"] = s; return o; }
         public void Reset(string g, string s) { Ok(Req("reset", g, s), 20000); }
         public string List(string g, string s) { return Ok(Req("list", g, s), 60000)["files"].ToJsonString(); }
+        // ---------------------------------------------------------------- 66.0 fast lane: binary frames (no base64 / JSON around the data), several chunks in flight,
+        // one-pass hashing, deflate for text, several lanes for several files. Every failure ends in an exception text; the caller retries on a new line, or falls back to Put / Get.
+        public bool Bin, Zip = true; public string PeerVer = ""; public int Win = 6; public long Wire;
+        string SendReq(JsonObject o, byte[] payload)
+        {
+            string rid = W.Rid(); o["rid"] = rid; o["ts"] = W.Now();
+            var hb = Encoding.UTF8.GetBytes(o.ToJsonString());
+            W.Write(ns, W.Seal(keys, payload == null ? hb : W.Bin(hb, payload), W.AadReq));
+            return rid;
+        }
+        JsonObject ReadResp(string rid, int timeoutMs, out byte[] pay)
+        {
+            ns.ReadTimeout = timeoutMs;
+            var f = W.Read(ns, 4 << 20);
+            if (f == null) throw new IOException("the master closed the line (wrong pair code, or the clocks differ by more than 5 minutes)");
+            var p = W.Open(keys, f, W.AadRes); if (p == null) throw new IOException("the answer failed verification");
+            var r = W.Parse(p, out pay); if (r == null || W.Str(r, "rid") != rid) throw new IOException("mismatched answer");
+            return r;
+        }
+        void Drain(Queue<string> q) { while (q.Count > 0) { byte[] x; ReadResp(q.Dequeue(), 90000, out x); } }
+        static string Hex(byte[] b) { return Convert.ToHexString(b).ToLowerInvariant(); }
+        public Courier Clone()
+        {
+            int i = Peer.LastIndexOf(':'); if (i < 1) throw new Exception("no peer to clone");
+            var c = Connect(keys, new[] { Peer.Substring(0, i).Trim('[', ']') }, new[] { int.Parse(Peer.Substring(i + 1)) }, 6000);
+            c.Zip = Zip; c.Win = Win; c.ChunkRaw = ChunkRaw; return c;
+        }
+        public void Prune(string g, string s, string[] names)
+        {
+            var o = Req("prune", g, s); var a = new JsonArray(); foreach (var n in names) a.Add(n); o["names"] = a; Ok(o, 20000);
+        }
+        public string PutB(string g, string s, string name, string path)
+        {
+            for (int a = 0; a < 4; a++) { string r = PutB1(g, s, name, path); if (r != null) return r; }
+            throw new Exception("the master kept refusing " + name);
+        }
+        string PutB1(string g, string s, string name, string path)
+        {
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+            {
+                long size = fs.Length; bool zOn = size > 0 && Zip && Comp.Likely(name); int zMiss = 0, zHit = 0;
+                var hv = Req("have", g, s); hv["name"] = name; long part = W.Lng(Ok(hv, 20000), "part");
+                long off = (part > 0 && part < size) ? part : 0;
+                if (off > 0)
+                {
+                    var pb = new byte[1 << 20]; long left = off;
+                    while (left > 0) { int k = fs.Read(pb, 0, (int)Math.Min(pb.Length, left)); if (k <= 0) throw new IOException("the file changed while it was being read"); h.AppendData(pb, 0, k); left -= k; }
+                }
+                long next = off; bool sentLast = false; string sha = null; var q = new Queue<string>();
+                while (true)
+                {
+                    while (!sentLast && q.Count < Win)
+                    {
+                        int want = (int)Math.Min(ChunkRaw, size - next); var data = new byte[want]; int n = 0;
+                        while (n < want) { int k = fs.Read(data, n, want - n); if (k <= 0) throw new IOException("the file changed while it was being read"); n += k; }
+                        h.AppendData(data, 0, want); bool last = next + want >= size;
+                        if (last) sha = Hex(h.GetHashAndReset());
+                        byte[] body = data; int zf = 0;
+                        if (zOn && want >= 512)
+                        {
+                            var zb = Comp.Deflate(data, want);
+                            if (zb.Length < want * 0.9) { body = zb; zf = 1; zHit++; } else if (++zMiss >= 2 && zHit == 0) zOn = false;
+                        }
+                        var o = Req("putb", g, s); o["name"] = name; o["size"] = size; o["off"] = next; o["z"] = zf; if (last) o["sha"] = sha;
+                        q.Enqueue(SendReq(o, body)); Wire += body.Length; Sent += want; next += want; if (last) sentLast = true;
+                    }
+                    if (q.Count == 0) throw new IOException("the master did not confirm " + name);
+                    byte[] rp; var r = ReadResp(q.Dequeue(), 90000, out rp);
+                    if (!W.Bool(r, "ok"))
+                    {
+                        string err = W.Str(r, "error"); Drain(q);
+                        if (err == "offset" || err.StartsWith("hash")) return null;
+                        throw new Exception(err);
+                    }
+                    if (W.Bool(r, "done")) { Drain(q); return sha; }
+                }
+            }
+        }
+        public string GetB(string g, string s, string name, string dest, string sha, long size)
+        {
+            string part = dest + ".part"; Directory.CreateDirectory(Path.GetDirectoryName(dest)); bool zq = Zip && Comp.Likely(name);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                long off = 0; if (attempt == 0 && File.Exists(part)) { long l = new FileInfo(part).Length; if (l < size) off = l; }
+                string actual;
+                using (var fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                using (var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+                {
+                    if (off == 0) fs.SetLength(0);
+                    else { var pb = new byte[1 << 20]; long left = off; while (left > 0) { int k = fs.Read(pb, 0, (int)Math.Min(pb.Length, left)); if (k <= 0) throw new IOException("the partial file is shorter than expected"); h.AppendData(pb, 0, k); left -= k; } }
+                    fs.Position = off;
+                    long rq = off; bool askedEmpty = false; var q = new Queue<KeyValuePair<string, int>>();
+                    while (true)
+                    {
+                        while (q.Count < Win && (rq < size || (size == 0 && !askedEmpty)))
+                        {
+                            int len = (int)Math.Min(ChunkRaw, size - rq); var o = Req("getb", g, s); o["name"] = name; o["off"] = rq; o["len"] = Math.Max(len, 1); o["z"] = zq ? 1 : 0;
+                            q.Enqueue(new KeyValuePair<string, int>(SendReq(o, null), len)); rq += len; if (size == 0) askedEmpty = true;
+                        }
+                        if (q.Count == 0) break;
+                        var it = q.Dequeue(); byte[] pay; var r = ReadResp(it.Key, 90000, out pay);
+                        if (!W.Bool(r, "ok")) { string err = W.Str(r, "error"); var rest = new Queue<string>(q.Select(x => x.Key)); Drain(rest); throw new Exception(err); }
+                        byte[] d = pay ?? new byte[0]; Wire += d.Length; if (W.Lng(r, "z") == 1) d = Comp.Inflate(d, ChunkRaw + 1024);
+                        if (d.Length != it.Value) { var rest = new Queue<string>(q.Select(x => x.Key)); Drain(rest); throw new IOException("the master sent a chunk of the wrong size"); }
+                        fs.Write(d, 0, d.Length); h.AppendData(d, 0, d.Length); Received += d.Length;
+                    }
+                    actual = Hex(h.GetHashAndReset());
+                }
+                if (sha == "" || actual == sha.ToLowerInvariant()) { File.Move(part, dest, true); return actual; }
+                try { File.Delete(part); } catch { }
+            }
+            throw new Exception("hash mismatch after download of " + name);
+        }
+        // work(i) for every item, on this line plus up to lanes-1 clones; a lane that fails stops, the others carry on. Result: an error text per item (null = done).
+        string[] Run(int n, int lanes, long[] weight, Action<Courier, int> work)
+        {
+            var errs = new string[n]; var done = new bool[n]; int next = -1;
+            var order = Enumerable.Range(0, n).OrderByDescending(i => weight[i]).ToArray();
+            lanes = Math.Max(1, Math.Min(lanes, n));
+            Action<Courier> lane = c =>
+            {
+                while (true)
+                {
+                    int k = Interlocked.Increment(ref next); if (k >= order.Length) return; int i = order[k];
+                    try { work(c, i); done[i] = true; } catch (Exception e) { errs[i] = e.Message; return; }
+                }
+            };
+            var th = new List<Thread>();
+            for (int l = 1; l < lanes; l++)
+            {
+                var t = new Thread(() =>
+                {
+                    Courier c = null;
+                    try { c = Clone(); lane(c); }
+                    catch { }
+                    finally { if (c != null) { lock (this) { Sent += c.Sent; Received += c.Received; Wire += c.Wire; } c.Dispose(); } }
+                }) { IsBackground = true, Name = "xy66-lane" };
+                t.Start(); th.Add(t);
+            }
+            lane(this); foreach (var t in th) t.Join();
+            for (int i = 0; i < n; i++) if (!done[i] && errs[i] == null) errs[i] = "not attempted";
+            return errs;
+        }
+        public string[] PutMany(string g, string s, string[] names, string[] paths, int lanes)
+        {
+            var w = new long[names.Length]; for (int i = 0; i < w.Length; i++) { try { w[i] = new FileInfo(paths[i]).Length; } catch { } }
+            return Run(names.Length, lanes, w, (c, i) => c.PutB(g, s, names[i], paths[i]));
+        }
+        public string[] GetMany(string g, string[] steps, string[] names, string[] dests, string[] shas, long[] sizes, int lanes)
+        {
+            return Run(names.Length, lanes, sizes, (c, i) => c.GetB(g, steps[i], names[i], dests[i], shas[i], sizes[i]));
+        }
         public string Put(string g, string s, string name, string path)
         {
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -2255,9 +2482,89 @@ namespace Xy65
             throw new Exception("hash mismatch after download of " + name);
         }
     }
+
+    // ------------------------------------------------------------------ 66.0 pump (runs on a slave WHILE a step works): a file that is finished and quiet goes to the depot at once,
+    // so the end of the step only has to send what is left. Everything here is best effort: the normal delivery at the end of the step checks every file again.
+    public sealed class Pump
+    {
+        readonly byte[] keys; readonly string[] hosts; readonly int[] ports; readonly string g, s, dir;
+        Thread th; volatile bool stop, busy; Courier cr; readonly object gate = new object();
+        readonly Dictionary<string, string> sent = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, string> seenSig = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public volatile bool DidReset, Dead; public int Pushed, Fails; public long PushedBytes; public string Why = ""; public bool Zip = true; public int Win = 6;
+        public Pump(byte[] keys, string[] hosts, int[] ports, string g, string s, string dir) { this.keys = keys; this.hosts = hosts; this.ports = ports; this.g = g; this.s = s; this.dir = dir; }
+        public void Start() { th = new Thread(Loop) { IsBackground = true, Name = "xy66-pump" }; th.Start(); }
+        public bool Covers(string path, string name, long size, long ticks) { lock (gate) { string v; return sent.TryGetValue(path, out v) && v == name + "|" + size + "|" + ticks; } }
+        void Loop()
+        {
+            try
+            {
+                for (int i = 0; i < 4 && !stop; i++) Thread.Sleep(200);
+                while (!stop && !Dead)
+                {
+                    bool worked = false;
+                    try { worked = Pass(); }
+                    catch (Exception e)
+                    {
+                        Why = e.Message; Fails++; DropLine();
+                        if (Fails >= 5) { Dead = true; break; }
+                        for (int i = 0; i < 10 && !stop; i++) Thread.Sleep(200);
+                    }
+                    if (!worked) Thread.Sleep(600);
+                }
+            }
+            catch { }
+        }
+        void EnsureLine()
+        {
+            if (cr != null) return;
+            var c = Courier.Connect(keys, hosts, ports, 6000);
+            if (stop) { c.Dispose(); throw new Exception("stopped"); }
+            if (!c.Bin) { Dead = true; Why = "the master has no fast lane"; c.Dispose(); throw new Exception(Why); }
+            c.Zip = Zip; c.Win = Win;
+            if (!DidReset) { c.Reset(g, s); DidReset = true; }
+            cr = c;
+        }
+        void DropLine() { var c = cr; cr = null; if (c != null) { try { c.Abort(); } catch { } } }
+        bool Pass()
+        {
+            var infos = new List<KeyValuePair<FileInfo, string>>(); var count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in Scan.Tree(dir, 3, 64, 512L << 20))
+            {
+                var fi = new FileInfo(p); string n = Safe.Name(fi.Name); if (n == null) continue;
+                infos.Add(new KeyValuePair<FileInfo, string>(fi, n)); int c; count.TryGetValue(n, out c); count[n] = c + 1;
+            }
+            bool did = false;
+            foreach (var kv in infos)
+            {
+                if (stop) break;
+                var fi = kv.Key; string n = kv.Value; if (count[n] > 1) continue;
+                string key = fi.FullName, sig = fi.Length + "|" + fi.LastWriteTimeUtc.Ticks, was;
+                bool quiet = (DateTime.UtcNow - fi.LastWriteTimeUtc) > TimeSpan.FromMilliseconds(1500) && seenSig.TryGetValue(key, out was) && was == sig;
+                seenSig[key] = sig; if (!quiet) continue;
+                string tag = n + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
+                lock (gate) { string v; if (sent.TryGetValue(key, out v) && v == tag) continue; }
+                try { using (File.Open(key, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { } } catch { continue; }
+                EnsureLine();
+                busy = true;
+                try { cr.PutB(g, s, n, key); } finally { busy = false; }
+                lock (gate) { sent[key] = tag; }
+                Pushed++; PushedBytes += fi.Length; Fails = 0; did = true;
+            }
+            return did;
+        }
+        // an upload that is already running is allowed to finish (waitMs); an idle or still-connecting pump is dropped at once
+        public void Stop(int waitMs)
+        {
+            stop = true;
+            if (th != null && !th.Join(busy ? waitMs : 300)) { DropLine(); try { th.Join(1500); } catch { } }
+            var c = cr; cr = null; if (c != null) { try { c.Dispose(); } catch { } }
+        }
+    }
 }
 '@
 $xyL65 = @'
+# CU 66.0 = the 65.0 handoff deepened: fast lane (binary frames, pipelined chunks, lanes, deflate for text) + pump (files go to the master while the step still works). CU66=off = exactly the 65.0 behaviour.
 # CU 65.0 layer - "handoff": 64.0 deepened, not enlarged. Engine, web/, src/, cu45/, cu57/, the 62.0 / 63.0 / 64.0 layers: not one byte changed.
 # What it adds: a file that one slave finished reaches the next slave BEFORE that slave starts (the engine only carries ~1500 characters of text between steps).
 #   master : a small encrypted depot (C#, TCP port Hub+3, same pair code, AES-256 + HMAC, replay-proof, SHA-256 checked, resumable)
@@ -2273,11 +2580,12 @@ $script:C65O = @{
     'XY63-UpnpGo' = ${function:XY63-UpnpGo}; 'XY63-Stop' = ${function:XY63-Stop}; 'CUV-ReadTask' = ${function:CUV-ReadTask}
 }
 $script:C65 = @{
-    On = ($env:CU65 -ne 'off'); Ver = '65.0'; Compiled = $false; Depot = $null; DepotPort = 0; Ext = 0; Root = ''; Base = ''; Keys = $null; Cur = $null
+    On = ($env:CU65 -ne 'off'); Ver = '66.0'; Fast = ($env:CU66 -ne 'off'); Early = ($env:CU66_EARLY -ne 'off'); Zip = ($env:CU66_ZIP -ne 'off'); Lanes = 4; Pre = 0; WireUp = [long]0; WireDown = [long]0; Compiled = $false; Depot = $null; DepotPort = 0; Ext = 0; Root = ''; Base = ''; Keys = $null; Cur = $null
     Up = 0; Down = 0; BytesUp = [long]0; BytesDown = [long]0; MsUp = [long]0; MsDown = [long]0; Fail = 0; Log = [Collections.Generic.List[string]]::new(); KeepH = 72; Pruned = $false
     Upnp = $null; Force = $false; Good = ''; HostsOverride = $null; SecretOverride = $null; ScanRoots = $null; Groups = [Collections.Generic.List[string]]::new()
 }
 if ($env:CU65_KEEP_H -match '^\d{1,4}$' -and [int]$env:CU65_KEEP_H -ge 1) { $script:C65.KeepH = [int]$env:CU65_KEEP_H }
+if ($env:CU66_LANES -match '^[1-8]$') { $script:C65.Lanes = [int]$env:CU66_LANES }
 
 # ---------------------------------------------------------------- helpers
 function XY65-Err($e) {
@@ -2292,7 +2600,7 @@ function XY65-Tell([string]$t, [string]$color = 'Cyan') {
 }
 function XY65-Compile {
     $z = $script:C65; if ($z.Compiled) { return $true }
-    foreach ($asm in 'System.Net.Sockets', 'System.Collections.Concurrent', 'System.Linq', 'System.Security.Cryptography', 'System.Text.Json', 'System.Diagnostics.Process') { try { [void][Reflection.Assembly]::Load($asm) } catch { } }
+    foreach ($asm in 'System.Net.Sockets', 'System.Collections.Concurrent', 'System.Linq', 'System.Security.Cryptography', 'System.Text.Json', 'System.Diagnostics.Process', 'System.IO.Compression') { try { [void][Reflection.Assembly]::Load($asm) } catch { } }
     try { if ('Xy65.Depot' -as [type]) { $z.Compiled = $true } else { $z.Compiled = [bool](CU43-Compile $script:XyCs65 'Xy65.Depot') } } catch { $z.Compiled = $false }
     return $z.Compiled
 }
@@ -2478,6 +2786,13 @@ function XY65-Why([string]$m, $ports) {
     if ($m -match 'dns') { return '主机名解析失败,请改用 IP 地址' }
     return $m
 }
+# the keys, addresses and ports a line to the master needs (also used by the 66.0 pump, which opens its own lines)
+function XY65-Ctx([int]$port, [int]$ext) {
+    $z = $script:C65; $c = $script:C45
+    if (-not (XY65-Compile)) { throw 'C# 文件通道编译失败' }
+    if (-not $z.Keys) { $z.Keys = [byte[]][Xy65.Safe]::Keys($(if ($z.SecretOverride) { [string]$z.SecretOverride } else { [string]$c.Secret })) }
+    return @{ Hosts = [string[]]@(XY65-Hosts); Ports = [int[]]@($(if ($ext -and $ext -ne $port) { @($port, $ext) } else { @($port) })) }
+}
 function XY65-Open([int]$port, [int]$ext) {
     $z = $script:C65; $c = $script:C45
     if (-not (XY65-Compile)) { throw 'C# 文件通道编译失败' }
@@ -2485,7 +2800,7 @@ function XY65-Open([int]$port, [int]$ext) {
     $hosts = [string[]]@(XY65-Hosts); $ports = [int[]]@($(if ($ext -and $ext -ne $port) { @($port, $ext) } else { @($port) }))
     $last = ''
     for ($i = 1; $i -le 3; $i++) {
-        try { $cr = [Xy65.Courier]::Connect($z.Keys, $hosts, $ports, (4000 + 2500 * $i)); try { $z.Good = XY65-HostOf ([string]$cr.Peer) } catch { }; return $cr } catch { $last = XY65-Err $_; if ($last -like 'auth*') { break }; Start-Sleep -Milliseconds (300 * $i) }
+        try { $cr = [Xy65.Courier]::Connect($z.Keys, $hosts, $ports, (4000 + 2500 * $i)); try { $z.Good = XY65-HostOf ([string]$cr.Peer) } catch { }; $cr.Zip = [bool]$z.Zip; return $cr } catch { $last = XY65-Err $_; if ($last -like 'auth*') { break }; Start-Sleep -Milliseconds (300 * $i) }
     }
     throw (XY65-Why $last $ports)
 }
@@ -2500,27 +2815,41 @@ function XY65-Prepare($m, [string]$id) {
     if ($m.Needs.Count) {
         $inRoot = XY65-Fresh (Join-Path (Join-Path $base 'in') $stp); $cr = $null
         try {
-            $cr = XY65-Open $m.Depot $m.Ext
+            $cr = XY65-Open $m.Depot $m.Ext; $items = [Collections.Generic.List[object]]::new()
             foreach ($n in $m.Needs) {
                 $rows = @(); for ($try = 1; $try -le 2; $try++) { $rows = @(($cr.List($grp, $n) | ConvertFrom-Json)); if ($rows.Count) { break }; Start-Sleep -Milliseconds 400 }
                 if (-not $rows.Count) { $empty.Add($n); continue }
                 $dir = Join-Path $inRoot ('from-' + $n)
                 foreach ($f in $rows) {
                     $nm = [string]$f.name; if ([Xy65.Safe]::Name($nm) -ne $nm) { continue }
-                    $dest = Join-Path $dir $nm; $ok = $false; $err = ''
                     XY65-Tell ('  [接力] 取文件 ' + $n + '/' + $nm + ' (' + (XY65-Size ([long]$f.size)) + ')')
-                    for ($i = 1; $i -le 3 -and -not $ok; $i++) {
-                        try { [void]$cr.Get($grp, $n, $nm, $dest, [string]$f.sha, [long]$f.size); $ok = $true }
-                        catch { $err = XY65-Err $_; try { $cr.Dispose() } catch { }; Start-Sleep -Milliseconds (400 * $i); $cr = XY65-Open $m.Depot $m.Ext }
-                    }
-                    if (-not $ok) { throw ('取文件 ' + $n + '/' + $nm + ' 失败: ' + $err) }
-                    $files.Add([pscustomobject]@{ From = $n; Name = $nm; Path = $dest; Size = [long]$f.size })
-                    $z.Down++; $z.BytesDown += [long]$f.size
+                    $items.Add([pscustomobject]@{ From = $n; Name = $nm; Dest = (Join-Path $dir $nm); Sha = [string]$f.sha; Size = [long]$f.size })
                 }
             }
+            if ($z.Fast -and $cr.Bin -and $items.Count) {
+                # 66.0 fast lane: every file of every earlier step is fetched at the same time (several lanes), binary frames, chunks pipelined, one-pass SHA-256
+                $todo = @($items); $err = ''
+                for ($pass = 1; $pass -le 3 -and $todo.Count; $pass++) {
+                    $errs = @($cr.GetMany($grp, [string[]]@($todo | ForEach-Object { $_.From }), [string[]]@($todo | ForEach-Object { $_.Name }), [string[]]@($todo | ForEach-Object { $_.Dest }), [string[]]@($todo | ForEach-Object { $_.Sha }), [long[]]@($todo | ForEach-Object { $_.Size }), [int]$z.Lanes))
+                    $left = @(); for ($i = 0; $i -lt $todo.Count; $i++) { if ($errs[$i]) { $left += $todo[$i]; $err = $todo[$i].From + '/' + $todo[$i].Name + ': ' + [string]$errs[$i] } }
+                    $todo = $left
+                    if ($todo.Count -and $pass -lt 3) { try { $cr.Dispose() } catch { }; Start-Sleep -Milliseconds (400 * $pass); $cr = XY65-Open $m.Depot $m.Ext }
+                }
+                if ($todo.Count) { throw ('取文件 ' + $err) }
+                $z.WireDown += [long]$cr.Wire
+            } else {
+                foreach ($it in $items) {
+                    $ok = $false; $err = ''
+                    for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+                        try { [void]$cr.Get($grp, $it.From, $it.Name, $it.Dest, $it.Sha, $it.Size); $ok = $true }
+                        catch { $err = XY65-Err $_; try { $cr.Dispose() } catch { }; Start-Sleep -Milliseconds (400 * $i); $cr = XY65-Open $m.Depot $m.Ext }
+                    }
+                    if (-not $ok) { throw ('取文件 ' + $it.From + '/' + $it.Name + ' 失败: ' + $err) }
+                }
+            }
+            foreach ($it in $items) { $files.Add([pscustomobject]@{ From = $it.From; Name = $it.Name; Path = $it.Dest; Size = $it.Size }); $z.Down++; $z.BytesDown += $it.Size }
         } finally { if ($cr) { try { $cr.Dispose() } catch { } } }
         $z.MsDown += $sw.ElapsedMilliseconds
-        XY65-Log ('received ' + $files.Count + ' file(s) for ' + $stp + ' in ' + $sw.ElapsedMilliseconds + ' ms')
         if ($files.Count) { XY65-Tell ('  [接力] 已取到 ' + $files.Count + ' 个文件,用时 ' + [Math]::Round($sw.Elapsed.TotalSeconds, 1) + ' s') 'Green' }
     }
     return [pscustomobject]@{ Grp = $grp; Stp = $stp; Out = $out; Files = @($files); Empty = @($empty); T0 = [DateTime]::UtcNow; Ms = [int]$sw.ElapsedMilliseconds }
@@ -2581,25 +2910,46 @@ function XY65-ResultFile($cur, $cap, $r) {
 # the step is finished: hand its files to the depot. Only after this returns is the step reported - so the next step can never start before its files exist.
 function XY65-Deliver($cur, $cap, $r) {
     $z = $script:C65; $sw = [Diagnostics.Stopwatch]::StartNew()
+    # 66.0: the pump is stopped first (an upload that is running is allowed to finish), so nothing is sent twice at the same time
+    $pump = $cur.Pump; if ($pump) { try { $pump.Stop(30000) } catch { } }
     $files = @(XY65-Collect $cur)
     try { $rp = XY65-ResultFile $cur $cap $r; $fi = [IO.FileInfo]::new($rp); $files += [pscustomobject]@{ Path = $rp; Name = $fi.Name; Size = [long]$fi.Length; Src = 'result' } } catch { }
-    $cr = $null; $sent = [Collections.Generic.List[string]]::new(); $bytes = [long]0
+    $cr = $null; $sent = [Collections.Generic.List[string]]::new(); $bytes = [long]0; $pre = 0
     try {
         $cr = XY65-Open $cur.Port $cur.Ext
-        $cr.Reset($cur.Grp, $cur.Stp)
-        foreach ($f in $files) {
-            XY65-Tell ('  [接力] 交出文件 ' + $f.Name + ' (' + (XY65-Size $f.Size) + ')'); $ok = $false; $err = ''
-            for ($i = 1; $i -le 3 -and -not $ok; $i++) {
-                try { [void]$cr.Put($cur.Grp, $cur.Stp, $f.Name, $f.Path); $ok = $true }
-                catch { $err = XY65-Err $_; try { $cr.Dispose() } catch { }; Start-Sleep -Milliseconds (400 * $i); $cr = XY65-Open $cur.Port $cur.Ext }
+        if ($z.Fast -and $cr.Bin) {
+            # 66.0: what the pump already sent (and that has not changed since) is skipped; the rest goes over several lanes; whatever is stale in the depot is pruned
+            $skip = @{}
+            if ($pump) { foreach ($f in $files) { try { $fi = [IO.FileInfo]::new($f.Path); if ($pump.Covers($f.Path, $f.Name, [long]$fi.Length, [long]$fi.LastWriteTimeUtc.Ticks)) { $skip[$f.Path] = $true } } catch { } } }
+            if (-not ($pump -and $pump.DidReset)) { $cr.Reset($cur.Grp, $cur.Stp) }
+            $todo = @($files | Where-Object { -not $skip.ContainsKey($_.Path) }); $pre = @($files).Count - $todo.Count; $err = ''
+            foreach ($f in $todo) { XY65-Tell ('  [接力] 交出文件 ' + $f.Name + ' (' + (XY65-Size $f.Size) + ')') }
+            for ($pass = 1; $pass -le 3 -and $todo.Count; $pass++) {
+                $errs = @($cr.PutMany($cur.Grp, $cur.Stp, [string[]]@($todo | ForEach-Object { $_.Name }), [string[]]@($todo | ForEach-Object { $_.Path }), [int]$z.Lanes))
+                $left = @(); for ($i = 0; $i -lt $todo.Count; $i++) { if ($errs[$i]) { $left += $todo[$i]; $err = [string]$errs[$i] } }
+                $todo = $left
+                if ($todo.Count -and $pass -lt 3) { try { $cr.Dispose() } catch { }; Start-Sleep -Milliseconds (400 * $pass); $cr = XY65-Open $cur.Port $cur.Ext }
             }
-            if (-not $ok) { throw ('交出 ' + $f.Name + ' 失败: ' + $err) }
-            $bytes += $f.Size; $sent.Add($f.Name)
+            if ($todo.Count) { throw ('交出 ' + $todo[0].Name + ' 失败: ' + $err) }
+            $cr.Prune($cur.Grp, $cur.Stp, [string[]]@($files | ForEach-Object { $_.Name }))
+            foreach ($f in $files) { $bytes += $f.Size; $sent.Add($f.Name) }
+            $z.Pre += $pre; $z.WireUp += [long]$cr.Wire
+        } else {
+            $cr.Reset($cur.Grp, $cur.Stp)
+            foreach ($f in $files) {
+                XY65-Tell ('  [接力] 交出文件 ' + $f.Name + ' (' + (XY65-Size $f.Size) + ')'); $ok = $false; $err = ''
+                for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+                    try { [void]$cr.Put($cur.Grp, $cur.Stp, $f.Name, $f.Path); $ok = $true }
+                    catch { $err = XY65-Err $_; try { $cr.Dispose() } catch { }; Start-Sleep -Milliseconds (400 * $i); $cr = XY65-Open $cur.Port $cur.Ext }
+                }
+                if (-not $ok) { throw ('交出 ' + $f.Name + ' 失败: ' + $err) }
+                $bytes += $f.Size; $sent.Add($f.Name)
+            }
         }
     } finally { if ($cr) { try { $cr.Dispose() } catch { } } }
     $z.Up += $sent.Count; $z.BytesUp += $bytes; $z.MsUp += $sw.ElapsedMilliseconds
     XY65-Log ('delivered ' + $sent.Count + ' file(s) of ' + $cur.Stp + ' in ' + $sw.ElapsedMilliseconds + ' ms')
-    XY65-Tell ('  [接力] ' + $sent.Count + ' 个文件已交到主机,用时 ' + [Math]::Round($sw.Elapsed.TotalSeconds, 1) + ' s') 'Green'
+    XY65-Tell ('  [接力] ' + $sent.Count + ' 个文件已交到主机,用时 ' + [Math]::Round($sw.Elapsed.TotalSeconds, 1) + ' s' + $(if ($pre) { '(其中 ' + $pre + ' 个在做事期间已提前送到)' } else { '' })) 'Green'
     $tag = '[交接 ' + $cur.Stp + ': ' + (CU-Cut ($sent -join ', ') 240) + '] '
     return @{ state = [string]$r.state; result = ($tag + [string]$r.result) }
 }
@@ -2636,8 +2986,13 @@ function CU45-SlaveRun([string]$task, $resume) {
     }
     if ([string]$a.CurId -ne $id) { return }
     if ($a.CancelFlag) { try { $a.Finish('stopped', 'stopped', $sw.ElapsedMilliseconds) } catch { }; return }
-    $z.Cur = @{ Id = $id; Grp = $prep.Grp; Stp = $prep.Stp; Out = $prep.Out; Role = $m.Role; Port = $m.Depot; Ext = $m.Ext; T0 = $prep.T0; Done = $false }
-    try { & $orig $t $resume } finally { $z.Cur = $null }
+    $pump = $null
+    if ($z.Fast -and $z.Early) {
+        # 66.0: while the model works, every finished file in the out-folder is already sent to the master (best effort; the delivery at the end checks everything again)
+        try { $cx = XY65-Ctx $m.Depot $m.Ext; $pump = [Xy65.Pump]::new([byte[]]$z.Keys, [string[]]$cx.Hosts, [int[]]$cx.Ports, [string]$prep.Grp, [string]$prep.Stp, [string]$prep.Out); $pump.Zip = [bool]$z.Zip; $pump.Start() } catch { $pump = $null }
+    }
+    $z.Cur = @{ Id = $id; Grp = $prep.Grp; Stp = $prep.Stp; Out = $prep.Out; Role = $m.Role; Port = $m.Depot; Ext = $m.Ext; T0 = $prep.T0; Done = $false; Pump = $pump }
+    try { & $orig $t $resume } finally { if ($pump) { try { $pump.Stop(3000) } catch { } }; $z.Cur = $null }
 }
 
 # ================================================================ /relay  (explicit chain: one file passed from PC to PC)
@@ -2668,7 +3023,8 @@ function XY65-Relay([string]$line) {
 # ================================================================ status + commands
 function CU65-Status {
     $z = $script:C65; $c = $script:C45
-    CU-Say ('  CU 65.0 文件接力: ' + $(if ($z.On) { '开启' } else { '关闭 (CU65=off)' }) + '   角色: ' + $c.Role) 'Cyan'
+    CU-Say ('  CU 66.0 文件接力: ' + $(if ($z.On) { '开启' } else { '关闭 (CU65=off)' }) + '   角色: ' + $c.Role) 'Cyan'
+    CU-Say ('  快车道(二进制帧 + 流水线 + ' + $z.Lanes + ' 条并行 + 文本压缩): ' + $(if ($z.Fast) { '开启' } else { '关闭 (CU66=off,与 65.0 相同)' }) + '   提前交件: ' + $(if ($z.Fast -and $z.Early) { '开启' } else { '关闭' }) + '   做事期间已提前送到 ' + $z.Pre + ' 个   线上字节 上 ' + (XY65-Size $z.WireUp) + ' / 下 ' + (XY65-Size $z.WireDown) + '   (CU66_LANES=1..8  CU66_ZIP=off  CU66_EARLY=off)') 'Cyan'
     if ($z.Depot) {
         $d = $z.Depot
         CU-Say ('  [主机文件仓库] TCP ' + $z.DepotPort + $(if ($z.Ext -and $z.Ext -ne $z.DepotPort) { ' (外网 ' + $z.Ext + ')' } else { '' }) + '   目录 ' + $z.Root) 'Gray'
@@ -2682,16 +3038,16 @@ function CU65-Status {
         try { CU-Say ('    主机地址: ' + ((XY65-Hosts) -join ', ')) 'DarkGray' } catch { }
     }
     foreach ($l in @($z.Log | Select-Object -Last 6)) { CU-Say ('    ' + $l) 'DarkGray' }
-    CU-Say '  命令: /relay 文件名 | 机器A:任务 | 机器B:任务  (在主机)   /cu65  /test65   关闭: CU65=off' 'DarkGray'
+    CU-Say '  命令: /relay 文件名 | 机器A:任务 | 机器B:任务  (在主机)   /cu66  /test66   关闭: CU66=off(只关快车道) / CU65=off(整层)' 'DarkGray'
 }
 function CU65-Cmd([string]$line) {
-    if ($line -match '^/test65(\s|$)') { [void](CU65-SelfTest); return }
+    if ($line -match '^/test6[56](\s|$)') { [void](CU65-SelfTest); return }
     CU65-Status
 }
 function CUV-ReadTask {
     while ($true) {
         $line = & $script:C65O['CUV-ReadTask']
-        if ($line -and $line -match '^/(cu65|test65)(\s|$)') { try { CU65-Cmd $line } catch { CU-Say ('  cu65: ' + (XY65-Err $_)) 'Red' }; continue }
+        if ($line -and $line -match '^/(cu6[56]|test6[56])(\s|$)') { try { CU65-Cmd $line } catch { CU-Say ('  cu65: ' + (XY65-Err $_)) 'Red' }; continue }
         if ($line -and $script:C65.On -and $line -match '^/relay(\s|$)') { try { XY65-Relay $line } catch { CU-Say ('接力失败:' + (XY65-Err $_)) 'Red' }; continue }
         return $line
     }
@@ -2701,7 +3057,7 @@ function CUV-ReadTask {
 function CU65-SelfTest {
     $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $script:C65T.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $script:C65T.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
     $script:C65T = @{ Ok = 0; Bad = 0; Seen = ''; Engine = $null; Ran = 0 }; $z = $script:C65; $c = $script:C45
-    CU-Say 'CU 65.0 self-test' 'Cyan'
+    CU-Say 'CU 66.0 self-test (65.0 file relay + 66.0 fast lane)' 'Cyan'
     if (-not (XY65-Compile)) { CU-Say '  FAIL  the C# file channel does not compile' 'Red'; return $false }
     if (-not ('CU45.Hub' -as [type])) { [void](CU43-Compile $script:C45Cs 'CU45.Hub') }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xy65t-' + [guid]::NewGuid().ToString('N')); [void][IO.Directory]::CreateDirectory($tmp)
@@ -2782,6 +3138,7 @@ function CU65-SelfTest {
                 if ($task -match '(?m)^\s+(\S[^\r\n]*blob\.bin)\s+\(') { $script:C65T.S2Blob = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($Matches[1]))) } }
             elseif ($task -match '(?m)^\s+(\S[^\r\n]*report-final\.md)\s+\(') { $txt = [IO.File]::ReadAllText($Matches[1]); [IO.File]::WriteAllText((Join-Path $out 'summary.txt'), 'SUMMARY OF: ' + $txt); $script:C65T.S3In = $Matches[1] }
             else { [IO.File]::WriteAllText((Join-Path $out 'report.md'), 'draft one: hello 你好'); [IO.File]::WriteAllBytes((Join-Path $out 'blob.bin'), $script:C65T.BlobBytes) }
+            if ($script:C65T.Delay -and (Split-Path $out -Leaf) -eq 's1') { Start-Sleep -Seconds $script:C65T.Delay; $script:C65T.EarlySeen = (@(Get-ChildItem -LiteralPath (Join-Path (Join-Path $env:XY_DEPOT_DIR $script:C65T.DelayGrp) (Split-Path $out -Leaf)) -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ',') }
         }
         $script:C65O['CU45-SlaveRun'] = {
             param([string]$task, $resume)
@@ -2819,6 +3176,60 @@ function CU65-SelfTest {
         & $t 's3: the final file made from s2''s file (which was made from s1''s) is on the master' ((Test-Path $fin) -and [IO.File]::ReadAllText($fin) -match 'SUMMARY OF: DRAFT ONE: HELLO 你好 \(REVIEWED\)')
         $up = $z.MsUp; & $t ('speed: three hand-overs including a 2.5 MB file moved in ' + ($z.MsUp + $z.MsDown) + ' ms in total (loopback)') (($z.MsUp + $z.MsDown) -lt 4000 -and $z.Up -ge 5 -and $z.Down -ge 3)
         $z.Groups.Clear(); XY65-Summary $grp; & $t 'master: the list of handed-over files is printed after the run' ($z.Groups.Count -eq 1)
+        # --- 5b. 66.0 fast lane: binary frames, pipelining, resume, compression, lanes, pump  (the chain above already ran through it: Prepare / Deliver use it by default)
+        $cf = [Xy65.Courier]::Connect($k1, [string[]]@('127.0.0.1'), [int[]]@([int]$z.DepotPort), 4000)
+        & $t 'fast lane: the depot announces binary frames (66.0) and the courier notes it' ($cf.Bin -and $cf.PeerVer -eq '66.0')
+        $ft = Join-Path $tmp 'ft'; [void][IO.Directory]::CreateDirectory($ft)
+        $rb = [byte[]]::new(5300007); [Random]::new(11).NextBytes($rb); $fp1 = Join-Path $ft 'rand.bin'; [IO.File]::WriteAllBytes($fp1, $rb); $h1 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($rb)).ToLowerInvariant()
+        $sw6 = [Diagnostics.Stopwatch]::StartNew(); $got1 = $cf.PutB('g66t', 's1', 'rand.bin', $fp1); $msP = $sw6.ElapsedMilliseconds
+        $dst = Join-Path $ft 'rand.back'; $sw6.Restart(); $got2 = $cf.GetB('g66t', 's1', 'rand.bin', $dst, $h1, [long]$rb.Length); $msG = $sw6.ElapsedMilliseconds
+        $hb = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($dst))).ToLowerInvariant()
+        & $t ('fast lane: a 5.3 MB file (not a multiple of the chunk size) goes up and comes back byte for byte (' + $msP + ' ms up, ' + $msG + ' ms down); the wire carries its size, not 4/3 of it') ($got1 -eq $h1 -and $got2 -eq $h1 -and $hb -eq $h1 -and $cf.Wire -lt ($rb.Length * 2 * 1.02)) ('wire ' + $cf.Wire)
+        $csvp = Join-Path $ft 'data.csv'; $sbv = [Text.StringBuilder]::new(); for ($i = 0; $i -lt 90000; $i++) { [void]$sbv.Append("row$i,alpha,beta,gamma,2024-01-01,0.5`n") }; [IO.File]::WriteAllText($csvp, $sbv.ToString()); $csz = ([IO.FileInfo]$csvp).Length
+        $hc = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($csvp))).ToLowerInvariant(); $w0 = $cf.Wire; [void]$cf.PutB('g66t', 's1', 'data.csv', $csvp); $wUp = $cf.Wire - $w0
+        $dst2 = Join-Path $ft 'data.back.csv'; $w0 = $cf.Wire; [void]$cf.GetB('g66t', 's1', 'data.csv', $dst2, $hc, [long]$csz); $wDown = $cf.Wire - $w0
+        & $t ('fast lane: a text file (' + (XY65-Size $csz) + ') travels deflated in both directions (' + (XY65-Size $wUp) + ' up, ' + (XY65-Size $wDown) + ' down) and arrives identical') ($wUp -lt $csz / 3 -and $wDown -lt $csz / 3 -and ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($dst2))).ToLowerInvariant() -eq $hc))
+        $nmz = @(); $pz = @(); $dz = @(); $sz = @(); $shz = @(); $mdir = Join-Path $ft 'many'; [void][IO.Directory]::CreateDirectory($mdir)
+        $rnd = [Random]::new(3); foreach ($i in 0..6) { $len = @(0, 1, 777, 65536, 1048576, 2200000, 300001)[$i]; $bb = [byte[]]::new($len); $rnd.NextBytes($bb); $pp = Join-Path $mdir ("f$i.dat"); [IO.File]::WriteAllBytes($pp, $bb); $nmz += "f$i.dat"; $pz += $pp; $dz += (Join-Path $ft ("back\f$i.dat")); $sz += [long]$len; $shz += [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bb)).ToLowerInvariant() }
+        $e1 = @($cf.PutMany('g66t', 'm1', [string[]]$nmz, [string[]]$pz, 3)); $e2 = @($cf.GetMany('g66t', [string[]]@('m1') * 7, [string[]]$nmz, [string[]]$dz, [string[]]$shz, [long[]]$sz, 3))
+        $okm = (@($e1 | Where-Object { $_ }).Count -eq 0 -and @($e2 | Where-Object { $_ }).Count -eq 0); $same = $true; foreach ($i in 0..6) { if (([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($dz[$i]))).ToLowerInvariant()) -ne $shz[$i]) { $same = $false } }
+        & $t 'fast lane: 7 files (including an empty one and a 1-byte one) over 3 lanes up and down, every SHA-256 equal' ($okm -and $same) (($e1 + $e2) -join ';')
+        $dp6 = Join-Path (Join-Path $env:XY_DEPOT_DIR 'g66t') 's9'; [void][IO.Directory]::CreateDirectory($dp6)
+        $fsr = [IO.File]::OpenWrite((Join-Path $dp6 'resume.bin.part')); $fsr.Write($rb, 0, 2097152); $fsr.Close(); $w0 = $cf.Wire; $gr = $cf.PutB('g66t', 's9', 'resume.bin', $fp1); $wRes = $cf.Wire - $w0
+        & $t ('fast lane: an interrupted upload continues where it stopped (' + (XY65-Size $wRes) + ' of ' + (XY65-Size $rb.Length) + ' sent)') ($gr -eq $h1 -and $wRes -lt ($rb.Length - 2000000) -and (Test-Path (Join-Path $dp6 'resume.bin')))
+        $junk = [byte[]]::new(1500000); [Random]::new(9).NextBytes($junk); $fsr = [IO.File]::OpenWrite((Join-Path $dp6 'bad.bin.part')); $fsr.Write($junk, 0, $junk.Length); $fsr.Close(); $gb = $cf.PutB('g66t', 's9', 'bad.bin', $fp1)
+        & $t 'fast lane: wrong bytes left behind by an earlier try are caught by the final SHA-256 and the file is sent again' ($gb -eq $h1 -and ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes((Join-Path $dp6 'bad.bin')))).ToLowerInvariant() -eq $h1))
+        [void]$cf.Put('g66t', 's7', 'old.bin', $fp1); $old = Join-Path $ft 'old.back'; [void]$cf.Get('g66t', 's7', 'old.bin', $old, $h1, [long]$rb.Length)
+        & $t 'compatible: the 65.0 way (base64 + JSON, one chunk at a time) still works on the same depot - a slave that is not updated yet keeps working' (([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($old))).ToLowerInvariant()) -eq $h1)
+        [void]$cf.Put('g66t', 's8', 'keep.txt', $csvp); [void]$cf.PutB('g66t', 's8', 'stale.txt', $csvp); $cf.Prune('g66t', 's8', [string[]]@('keep.txt')); $rem = @(($cf.List('g66t', 's8') | ConvertFrom-Json) | ForEach-Object { $_.name })
+        & $t 'prune: files that are no longer part of the step are removed from the depot, the others stay' (($rem -join ',') -eq 'keep.txt')
+        $cf.Dispose()
+        $po = Join-Path $tmp 'pump-out'; [void][IO.Directory]::CreateDirectory($po); $pdir = Join-Path (Join-Path $env:XY_DEPOT_DIR 'g66t') 'p1'
+        $pm = [Xy65.Pump]::new($k1, [string[]]@('127.0.0.1'), [int[]]@([int]$z.DepotPort), 'g66t', 'p1', $po); $pm.Start()
+        $pf = Join-Path $po 'early.docx'; $sbp = [IO.File]::Create($pf); $sbp.Write($rb, 0, 300000); $sbp.Flush()
+        $dl = [DateTime]::Now.AddSeconds(2.2); while ([DateTime]::Now -lt $dl) { $sbp.Write($rb, 0, 1000); $sbp.Flush(); Start-Sleep -Milliseconds 250 }
+        $notYet = -not (Test-Path (Join-Path $pdir 'early.docx')); $sbp.Close(); $t0 = [DateTime]::Now; $dl = $t0.AddSeconds(12); while (-not (Test-Path (Join-Path $pdir 'early.docx')) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        $fiP = [IO.FileInfo]$pf; Start-Sleep -Milliseconds 300
+        & $t ('pump: a file that is still being written is left alone; once it is quiet it is on the master by itself (' + [Math]::Round(([DateTime]::Now - $t0).TotalSeconds, 1) + ' s later), while the step would still be working') ($notYet -and (Test-Path (Join-Path $pdir 'early.docx')) -and $pm.Covers($pf, 'early.docx', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and $pm.Pushed -ge 1)
+        [IO.File]::AppendAllText($pf, 'changed later'); $fiP = [IO.FileInfo]$pf; $dl = [DateTime]::Now.AddSeconds(12); while (-not $pm.Covers($pf, 'early.docx', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        & $t 'pump: a file changed after it was sent is sent again, and delivery can tell the difference (Covers is exact on size and time)' ($pm.Covers($pf, 'early.docx', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and -not $pm.Covers($pf, 'early.docx', 1, 1) -and ([IO.FileInfo](Join-Path $pdir 'early.docx')).Length -eq $fiP.Length)
+        $pm.Stop(5000); $n0 = $pm.Pushed; [IO.File]::WriteAllText((Join-Path $po 'late.txt'), 'x' * 5000); Start-Sleep -Milliseconds 2600
+        & $t 'pump: after Stop nothing more is sent' ($pm.Pushed -eq $n0 -and -not (Test-Path (Join-Path $pdir 'late.txt')))
+        $pd = [Xy65.Pump]::new($k1, [string[]]@('127.0.0.1'), [int[]]@(1), 'g66t', 'p2', $po); $pd.Start(); $swp = [Diagnostics.Stopwatch]::StartNew(); $pd.Stop(30000)
+        & $t 'pump: a pump that cannot reach the master never delays the end of a step' ($swp.ElapsedMilliseconds -lt 2500)
+        # the same thing inside real steps on real agents: with the pump (the file is on the master while the step is still "working"), then the whole chain with CU66=off (exactly the 65.0 way)
+        $dpm = { param($grp2, $fastOn)
+            $z.Fast = $fastOn; $script:C65T.S2Blob = $null; $script:C65T.EarlySeen = ''; $script:C65T.DelayGrp = $grp2
+            $pl = @{ reason = 't'; tasks = @((& $mkT 's1' @() 'T65-A'), (& $mkT 's2' @('s1') 'T65-B')) }; [void](XY65-Annotate $pl)
+            foreach ($s in $pl.tasks) { $hub.AddJob($grp2, ($grp2 + '.' + $s.id), [string]$s.title, [string]$s.task, [string[]]@($s.needs | ForEach-Object { $grp2 + '.' + $_ }), [string]$s.node, [string[]]@(), 2) }
+            $hub.Schedule(); $x1 = & $runSlave 0; $x2 = & $runSlave 1
+            $dl = [DateTime]::Now.AddSeconds(10); while (-not $hub.GroupDone($grp2) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+            return @{ A = $x1; B = $x2; Jobs = @(($hub.Jobs($grp2) | ConvertFrom-Json)) } }
+        $script:C65T.Delay = 4; $pre0 = $z.Pre; $rp = & $dpm 'g66p' $true; $z.Fast = $true
+        & $t 'pump in a real step: while the step was still working the master already had its files (report.md, blob.bin)' ($script:C65T.EarlySeen -match 'blob\.bin' -and $script:C65T.EarlySeen -match 'report\.md') $script:C65T.EarlySeen
+        & $t 'pump in a real step: the delivery at the end skipped what was already there, and the next PC still received every byte (2.5 MB SHA-256 equal)' ($z.Pre -ge $pre0 + 2 -and $script:C65T.S2Blob -eq $script:C65T.Blob -and @($rp.Jobs | Where-Object { $_.state -eq 'done' }).Count -eq 2) ('skipped ' + ($z.Pre - $pre0))
+        $script:C65T.Delay = 0; $pre0 = $z.Pre; $rl = & $dpm 'g66l' $false; $z.Fast = $true
+        & $t 'CU66=off: the whole chain runs the 65.0 way (no pump, one chunk at a time) and still delivers the same bytes' ($z.Pre -eq $pre0 -and $script:C65T.S2Blob -eq $script:C65T.Blob -and @($rl.Jobs | Where-Object { $_.state -eq 'done' }).Count -eq 2)
         # --- 6. the orchestrate wrapper (the engine's own loop is replaced by a stub that records the plan)
         $script:C65T.Plan = $null; $script:C65O['CU45-Orchestrate'] = { param($plan, [string]$req) $script:C65T.Plan = $plan; $script:C45.Last = @{ group = 'g65t' } }
         $p5 = @{ reason = 't'; tasks = @((& $mkT 's1' @() 'T65-A'), (& $mkT 's2' @('s1') 'T65-B')) }; CU45-Orchestrate $p5 'req'
@@ -2855,15 +3266,15 @@ function CU65-SelfTest {
         $env:XY_HANDOFF_DIR = $keep.EH; $env:XY_DEPOT_DIR = $keep.ED; $env:CU65_PORT = $keep.EP; $z.Groups.Clear(); foreach ($g in $keep.Groups) { $z.Groups.Add($g) }
         try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
-    $T = $script:C65T; CU-Say ('CU 65.0 self-test: ' + $T.Ok + ' passed, ' + $T.Bad + ' failed') $(if ($T.Bad) { 'Red' } else { 'Green' })
+    $T = $script:C65T; CU-Say ('CU 66.0 self-test: ' + $T.Ok + ' passed, ' + $T.Bad + ' failed') $(if ($T.Bad) { 'Red' } else { 'Green' })
     return ($T.Bad -eq 0)
 }
-try { Write-Host '  CU 65.0 handoff layer: a file one slave finished reaches the next slave before it starts (encrypted depot on the master, SHA-256 checked, no shared folder)   (/cu65, /test65, /relay, CU65=off)' -ForegroundColor Cyan } catch { }
+try { Write-Host '  CU 66.0 handoff layer: a file one slave finished reaches the next slave before it starts - fast lane (binary, pipelined, parallel, deflate) + files sent while the step still works   (/cu66, /test66, /relay, CU66=off, CU65=off)' -ForegroundColor Cyan } catch { }
 '@
 if ($env:CU65 -ne 'off') {
     try {
         $script:XyCs65 = $xyCs65.Replace("`r`n", "`n")
-        foreach ($xyAsm in 'System.Net.Sockets', 'System.Collections.Concurrent', 'System.Linq', 'System.Security.Cryptography', 'System.Text.Json') { try { [void][Reflection.Assembly]::Load($xyAsm) } catch { } }
+        foreach ($xyAsm in 'System.Net.Sockets', 'System.Collections.Concurrent', 'System.Linq', 'System.Security.Cryptography', 'System.Text.Json', 'System.IO.Compression') { try { [void][Reflection.Assembly]::Load($xyAsm) } catch { } }
         if (!('Xy65.Depot' -as [type])) { if (!(CU43-Compile $script:XyCs65 'Xy65.Depot')) { throw 'C# 文件通道编译失败' } }
         . ([scriptblock]::Create($xyL65.Replace("`r`n", "`n")))
     } catch {
@@ -2874,7 +3285,7 @@ if ($env:CU65 -ne 'off') {
 
 $xy63 = [bool]($script:C63 -and $script:C63.On -and ('Xy.Link' -as [type]))
 # 自检模式：$env:CU65_TEST=1 → 只跑 CU 65.0 的自检（本机回环：真实的引擎主机 + 真实从机 + 真实文件通道，不碰桌面、不开浏览器），然后退出
-if ($env:CU65_TEST -eq '1') {
+if ($env:CU65_TEST -eq '1' -or $env:CU66_TEST -eq '1') {
     if ($script:C65 -and $script:C65.On) { $xyOk65 = @(CU65-SelfTest)[-1]; exit $(if ($xyOk65) { 0 } else { 1 }) }
     Write-Host '  CU 65.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
