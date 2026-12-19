@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Rebuilds the one-block installer  "computer use"  (CU 57.0 = CU 56.4 + page lock).
+ * Rebuilds the one-block installer  "computer use"  (CU 58.0 = CU 56.4 + page lock 57 + master that only dispatches and watches 58).
  *
- *   node cu57/build.mjs [--page dist/index.html] [--installer "computer use"] [--out "computer use"]
+ *   node cu57/build.mjs [--page web/index.html] [--installer "computer use"] [--out "computer use"] [--script cu.ps1]
+ *   (--page default: the newer of dist/index.html and web/index.html;  --script also writes the plain script that the installer installs)
  *
  *  - the 13 MB-of-source engine inside the installer (a Brotli blob) is NOT touched: it is read back and re-verified
  *  - the small head of the installer ($patch = the 56.4 patch) gets the 57.0 layer appended (cu57/layer57.ps1)
@@ -19,9 +20,13 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
-const pagePath = path.resolve(arg("page", path.join(root, "dist/index.html")));
+const buildOf = (f) => { try { return +((fs.readFileSync(f).subarray(0, 16000).toString("utf8").match(/name="xingyi-build"\s+content="(\d+)"/) || [])[1]) || 0; } catch { return 0; } };
+const defaultPage = [path.join(root, "dist/index.html"), path.join(root, "web/index.html")].filter((f) => fs.existsSync(f)).sort((a, b) => buildOf(b) - buildOf(a))[0] || path.join(root, "web/index.html");
+const pagePath = path.resolve(arg("page", defaultPage));
+const VERSION = "58.0";
 const instPath = path.resolve(arg("installer", path.join(root, "computer use")));
 const outPath = path.resolve(arg("out", instPath));
+const scriptOut = arg("script", "");
 const sha256 = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const die = (m) => { console.error("build: " + m); process.exit(1); };
 
@@ -84,13 +89,14 @@ const newHash = sha256(Buffer.from(finalText, "utf8")).toUpperCase();
 const out = lines.slice();
 out.splice(iPatch + 1, iPatchEnd - iPatch - 1, ...newPatch.split("\n"));
 let txt = out.join("\n");
-txt = txt.replace(hashRe, `$sha -ne '${newHash}') { throw 'CU 57.0 integrity check failed`)
-  .replace(/^# Xingyi · Computer Use [\d.]+/m, "# Xingyi · Computer Use 57.0")
-  .replace(/^# PowerShell 7\.4\+  \|  .*$/m, "# PowerShell 7.4+  |  CU 56.4 + 页面锁 (page lock): 每台电脑显示同一个页面")
-  .replace(/Verified CU [\d.]+:/, "Verified CU 57.0:")
-  .replace(/'CU [\d.]+ is already installed/, "'CU 57.0 is already installed")
-  .replace(/\(CU [\d.]+, sha256 verified/, "(CU 57.0, sha256 verified")
-  .replace(/version = '[\d.]+'; base = '[\d.]+'/, "version = '57.0'; base = '56.4'");
+txt = txt.replace(hashRe, `$sha -ne '${newHash}') { throw 'CU ${VERSION} integrity check failed`)
+  .replace(/^# Xingyi · Computer Use [\d.]+/m, `# Xingyi · Computer Use ${VERSION}`)
+  .replace(/^# PowerShell 7\.4\+  \|  .*$/m, "# PowerShell 7.4+  |  CU 56.4 + 页面锁 57 + 主机只分配和监控、不执行任务 58 (master dispatches and watches only)")
+  .replace(/Verified CU [\d.]+:/, `Verified CU ${VERSION}:`)
+  .replace(/'CU [\d.]+ is already installed/, `'CU ${VERSION} is already installed`)
+  .replace(/\(CU [\d.]+, sha256 verified/, `(CU ${VERSION}, sha256 verified`)
+  .replace(/version = '[\d.]+'; base = '[\d.]+'/, `version = '${VERSION}'; base = '56.4'`);
 if (!txt.includes(newHash)) die("hash not written");
 fs.writeFileSync(outPath, txt, "utf8");
+if (scriptOut) fs.writeFileSync(path.resolve(scriptOut), finalText, "utf8");
 console.log(`built ${outPath}\n  installer ${(txt.length / 1024).toFixed(0)} KB | page build ${build}, ${page.length} bytes -> ${packed.length} bytes Brotli | CU sha256 ${newHash.slice(0, 16)}...`);
