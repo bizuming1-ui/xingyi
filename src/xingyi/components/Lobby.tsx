@@ -30,6 +30,7 @@ import type { RoomMode, WriteMode } from "../lib/protocol";
 import { createRoom, createSlave, joinRoom, joinWithPipe, parsePairCodes, randomRoomId, type Session } from "../lib/session";
 import { useSettings } from "../lib/settings";
 import { cn } from "../utils/cn";
+import { BUILD } from "../lib/build";
 import { SettingsDialog } from "./SettingsDialog";
 import { GuideDialog, guideSeen, markGuideSeen } from "./Guide";
 import { Badge, Button, copyText, Field, inputCls, Toggle } from "./ui";
@@ -205,7 +206,15 @@ export function Lobby({
             </div>
             <div>
               <div className="font-bold text-lg leading-tight tracking-tight">Xingyi 星驿</div>
-              <div className="text-xs text-slate-400">screen sharing · pair programming · 100% in your browser</div>
+              <div className="text-xs text-slate-400">
+                screen sharing · pair programming · 100% in your browser
+                <span
+                  className="ml-2 rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 align-middle"
+                  title="页面版本 / page build: 两台电脑必须显示同一个数字 (both PCs must show the same number)"
+                >
+                  build {BUILD}
+                </span>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-2">
