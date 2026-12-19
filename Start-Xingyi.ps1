@@ -1369,17 +1369,27 @@ function CU64-Nodes {
 function CU64-FanPlan([string]$raw, $nodes) {
     $res = @{ Plan = $null; Skipped = @(); Names = @() }
     $all = @(@($nodes) | Where-Object { -not $_.local } | Sort-Object { [string]$_.name })
-    $use = @($all | Where-Object { $_.alive -and $_.hasKey -and -not $_.busy })
-    foreach ($n in $all) {
-        if (@($use | Where-Object { [string]$_.name -eq [string]$n.name }).Count) { continue }
+    # Index eligible names once, preserving the original case-insensitive skip rules.
+    $eligible = [Collections.Generic.HashSet[string]]::new([StringComparer]::InvariantCultureIgnoreCase)
+    $use = @(foreach ($n in $all) {
+        if ($n.alive -and $n.hasKey -and -not $n.busy) {
+            [void]$eligible.Add([string]$n.name)
+            $n
+        }
+    })
+    $res.Skipped = @(foreach ($n in $all) {
+        if ($eligible.Contains([string]$n.name)) { continue }
         $why = $(if (-not $n.alive) { '离线' } elseif (-not $n.hasKey) { '没有 API key' } else { '正忙' })
-        $res.Skipped += ([string]$n.name + '(' + $why + ')')
-    }
+        [string]$n.name + '(' + $why + ')'
+    })
     if ($use.Count -lt 2) { return $res }
     $task = ($raw -replace '^\s*/+', '').Trim(); if (-not $task) { return $res }
-    $i = 0; $steps = @()
-    foreach ($n in $use) { $i++; $steps += , @{ id = 'a' + $i; title = ('on ' + $n.name); task = $task; needs = @(); node = [string]$n.name; tags = @(); weight = 2 } }
-    $res.Names = @($use | ForEach-Object { [string]$_.name })
+    $i = 0
+    $steps = @(foreach ($n in $use) {
+        $i++
+        @{ id = 'a' + $i; title = ('on ' + $n.name); task = $task; needs = @(); node = [string]$n.name; tags = @(); weight = 2 }
+    })
+    $res.Names = @(foreach ($n in $use) { [string]$n.name })
     $res.Plan = @{ tasks = $steps; reason = '同一个任务同时派给每一台空闲从机 (CU 64.0)' }
     return $res
 }
