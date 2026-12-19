@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 63.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（63.0 = 62.0 + 跨网络层：同一出口，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 64.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（64.0 = 63.0 + 10 秒开工层：同一出口，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -1320,7 +1320,403 @@ if ($env:CU63 -ne 'off') {
         Write-Host ('  CU 63.0 层没有启用，已退回 62.0：' + $_.Exception.Message) -ForegroundColor Yellow
     }
 }
+# CU 64.0 层（10 秒开工）：任何一步失败 → 自动退回 63.0（引擎、62.0 层、63.0 层都不受影响）
+$xyL64 = @'
+# CU 64.0 layer - "10-second start": 63.0 deepened, not enlarged. Engine, web/, src/, cu45/, cu57/, the 62.0 layer and the 63.0 layer: not one byte changed.
+# Pure addition: every function below captures the previous one first and falls back to it (CU64=off = exactly 63.0).
+# What the 58.x engine does between "the master gets a command" and "a slave works" (all read in its source, none of it edited):
+#   (1) the master asks the LLM planner whether to split the request. That call is retried up to 5 times with a 240 s timeout: the slaves wait for it (measured: 3 s .. minutes)
+#   (2) a request the planner does not split goes to ONE slave only - the other slaves stay idle
+#   (3) a step that was leased to a slave but never starts is only taken back after 60 s; a slave that vanished is only noticed after 30 s
+#   (4) nothing tells the user WHICH slave started when, or why one did not
+#   (5) the first model call on a slave pays DNS + TCP + TLS (a cold pooled connection)
+# 64.0: (1) the planner gets a hard deadline (default 4 s): no answer in time = dispatch at once; (2) a request nobody split is sent to EVERY idle slave at the same moment
+#       (CU64_FANOUT=one restores "one slave"; =all skips the planner completely); (3) Hub.StartMs 60 s -> 10 s and Hub.DeadMs 30 s -> 15 s (public fields of the engine hub, set from outside);
+#       (4) a stop-watch from the command to every slave's first line "working on a step": printed per slave, a warning with the reason at 10 s, a summary; (5) the model connection is kept warm.
+# Role-named requests ("主机...,从机...") keep the engine's rule split (instant, no LLM). /all, /on, /solo, /par and slash commands are untouched.
+
+$script:C64O = @{
+    'CU45-Plan' = ${function:CU45-Plan}; 'CU-Chat1' = ${function:CU-Chat1}; 'CU45-Decide' = ${function:CU45-Decide}; 'CU45-StartMaster' = ${function:CU45-StartMaster}
+    'CU58-BoardTick' = ${function:CU58-BoardTick}; 'CU58-Drain' = ${function:CU58-Drain}; 'CU45-Tick' = ${function:CU45-Tick}; 'CUV-ReadTask' = ${function:CUV-ReadTask}
+}
+foreach ($k64 in @($script:C64O.Keys)) { if (-not $script:C64O[$k64]) { throw ('engine function missing: ' + $k64) } }
+$script:C64 = @{
+    On = ($env:CU64 -ne 'off'); Ver = '64.0'; Budget = 10; PlanSec = 4; Fan = 'auto'; DeadMs = 15000; StartMs = 10000
+    PlanOn = $false; PlanEnd = [DateTime]::MinValue; PlanMs = 0; T0 = $null; Run = $null; Last = $null; StartAt = @{}
+    WatchSw = [Diagnostics.Stopwatch]::StartNew(); WarmSw = [Diagnostics.Stopwatch]::new(); WarmTask = $null; WarmCts = $null
+    NodesHook = $null; TestLive = $false; Fanned = 0; Timeouts = 0; Runs = 0; Warm = 0
+}
+if ($env:CU64_FANOUT -in 'auto', 'all', 'one') { $script:C64.Fan = [string]$env:CU64_FANOUT }
+if ($env:CU64_PLAN_SEC -match '^\d$' -and [int]$env:CU64_PLAN_SEC -ge 1 -and [int]$env:CU64_PLAN_SEC -le 8) { $script:C64.PlanSec = [int]$env:CU64_PLAN_SEC }
+if ($env:CU64_BUDGET -match '^\d{1,2}$' -and [int]$env:CU64_BUDGET -ge 3 -and [int]$env:CU64_BUDGET -le 60) { $script:C64.Budget = [int]$env:CU64_BUDGET }
+if ($env:CU64_DEAD_MS -match '^\d{5,6}$' -and [int]$env:CU64_DEAD_MS -ge 12000 -and [int]$env:CU64_DEAD_MS -le 120000) { $script:C64.DeadMs = [int]$env:CU64_DEAD_MS }
+if ($env:CU64_START_MS -match '^\d{4,6}$' -and [int]$env:CU64_START_MS -ge 5000 -and [int]$env:CU64_START_MS -le 120000) { $script:C64.StartMs = [int]$env:CU64_START_MS }
+
+# true only on a REAL dispatch-only master (58.0 decides that); the self test may force it
+function CU64-Live {
+    $z = $script:C64
+    if (-not $z.On) { return $false }
+    if ($z.TestLive) { return $true }
+    try { return [bool](CU58-Active) } catch { return $false }
+}
+function CU64-Nodes {
+    $z = $script:C64
+    if ($z.NodesHook) { return @(& $z.NodesHook) }
+    return @(CU58-Nodes)
+}
+
+# ---------------------------------------------------------------- (2) who takes the request: every idle slave (pure: returns a plan + who was left out and why)
+function CU64-FanPlan([string]$raw, $nodes) {
+    $res = @{ Plan = $null; Skipped = @(); Names = @() }
+    $all = @(@($nodes) | Where-Object { -not $_.local } | Sort-Object { [string]$_.name })
+    $use = @($all | Where-Object { $_.alive -and $_.hasKey -and -not $_.busy })
+    foreach ($n in $all) {
+        if (@($use | Where-Object { [string]$_.name -eq [string]$n.name }).Count) { continue }
+        $why = $(if (-not $n.alive) { '离线' } elseif (-not $n.hasKey) { '没有 API key' } else { '正忙' })
+        $res.Skipped += ([string]$n.name + '(' + $why + ')')
+    }
+    if ($use.Count -lt 2) { return $res }
+    $task = ($raw -replace '^\s*/+', '').Trim(); if (-not $task) { return $res }
+    $i = 0; $steps = @()
+    foreach ($n in $use) { $i++; $steps += , @{ id = 'a' + $i; title = ('on ' + $n.name); task = $task; needs = @(); node = [string]$n.name; tags = @(); weight = 2 } }
+    $res.Names = @($use | ForEach-Object { [string]$_.name })
+    $res.Plan = @{ tasks = $steps; reason = '同一个任务同时派给每一台空闲从机 (CU 64.0)' }
+    return $res
+}
+function CU64-Announce($f) {
+    $script:C64.Fanned++
+    CU-Say ('  [64] 并行开工: 同一任务同时发给 ' + $f.Names.Count + ' 台空闲从机 (' + ($f.Names -join ', ') + ')' + $(if ($f.Skipped.Count) { '   未参与: ' + ($f.Skipped -join ', ') } else { '' })) 'Cyan'
+}
+function CU45-Decide([string]$raw, $force) {
+    $z = $script:C64
+    if (-not (CU64-Live)) { return (& $script:C64O['CU45-Decide'] $raw $force) }
+    $mode = ''; try { if ($force) { $mode = [string]$force.Mode } } catch { }
+    $z.PlanMs = 0
+    $role = $false; try { $role = [bool](CU45-RoleStrong $raw) } catch { }
+    $fan = ($mode -notin 'solo', 'on', 'all', 'par') -and -not $role -and $z.Fan -ne 'one'
+    if ($fan -and $z.Fan -eq 'all') {
+        $f = CU64-FanPlan $raw (CU64-Nodes)
+        if ($f.Plan) { CU64-Announce $f; return $f.Plan }
+    }
+    $plan = & $script:C64O['CU45-Decide'] $raw $force
+    # the engine's "nothing to split" answers: nothing at all, or (CU50 / CU58 dispatch-only) ONE step "m1" for the whole request, to be given to one slave
+    $whole = $false
+    try { if ($plan -and @($plan.tasks).Count -eq 1 -and [string]$plan.tasks[0].id -eq 'm1' -and -not [string]$plan.tasks[0].node) { $whole = $true } } catch { }
+    if ($plan -and -not ($whole -and $fan)) { return $plan }
+    if ($fan) {
+        $f = CU64-FanPlan $raw (CU64-Nodes)
+        if ($f.Plan) { CU64-Announce $f; return $f.Plan }
+    }
+    return $plan
+}
+
+# ---------------------------------------------------------------- (1) the planner has a deadline
+function CU45-Plan([string]$raw) {
+    $z = $script:C64
+    if (-not (CU64-Live)) { return (& $script:C64O['CU45-Plan'] $raw) }
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $z.PlanOn = $true; $z.PlanEnd = [DateTime]::UtcNow.AddSeconds($z.PlanSec)
+    try { return (& $script:C64O['CU45-Plan'] $raw) }
+    catch {
+        $m = [string]$_.Exception.Message
+        if ($m -like 'CU64-PLAN-*') {
+            if ($m -like '*STOP*') { CU-Say '  [64] 拆分已中止 (Stop)。' 'Yellow' }
+            else { $z.Timeouts++; CU-Say ('  [64] 拆分器 ' + [Math]::Round($sw.Elapsed.TotalSeconds, 1) + ' s 内没有答复 - 不再等,立即分派 (从机必须在 ' + $z.Budget + ' s 内开工)') 'Yellow' }
+            return $null
+        }
+        throw
+    }
+    finally { $z.PlanOn = $false; $z.PlanMs = [int]$sw.ElapsedMilliseconds }
+}
+# same request as the engine's CU-Chat1, but it is cut at the deadline and at Stop; outside the planner the engine's own function runs
+function CU-Chat1([string]$system, [string]$user, [int]$maxTok = 1800) {
+    $z = $script:C64
+    if (-not $z.On -or -not $z.PlanOn) { return (& $script:C64O['CU-Chat1'] $system $user $maxTok) }
+    $o = [ordered]@{ model = $script:Model; messages = @(@{ role = 'system'; content = $system }, @{ role = 'user'; content = $user }); temperature = 0; max_tokens = $maxTok; response_format = @{ type = 'json_object' } }
+    if ($script:Api -like '*deepseek.com*') { $o['thinking'] = @{ type = 'disabled' } }
+    $body = $o | ConvertTo-Json -Depth 10 -Compress
+    $left = ($z.PlanEnd - [DateTime]::UtcNow).TotalMilliseconds
+    if ($left -lt 300) { throw 'CU64-PLAN-TIMEOUT' }
+    $url = "$($script:Api)/chat/completions"
+    $cts = [Threading.CancellationTokenSource]::new([int]$left)
+    try {
+        $req = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, $url)
+        if ($url -like 'https:*') { $req.Version = [Version]'2.0'; $req.VersionPolicy = [Net.Http.HttpVersionPolicy]::RequestVersionOrLower }
+        [void]$req.Headers.TryAddWithoutValidation('Authorization', "Bearer $($script:Key)")
+        $req.Content = [Net.Http.StringContent]::new($body, [Text.Encoding]::UTF8, 'application/json')
+        $task = $script:LlmHttp.SendAsync($req, [Net.Http.HttpCompletionOption]::ResponseContentRead, $cts.Token)
+        $b = $null; try { $b = $script:C44.Br } catch { }
+        while (-not $task.IsCompleted) {
+            if ($b -and $b.StopFlag) { $cts.Cancel(); throw 'CU64-PLAN-STOP' }
+            Start-Sleep -Milliseconds 15
+        }
+        if ($task.IsCanceled) { throw 'CU64-PLAN-TIMEOUT' }
+        if ($task.IsFaulted) {
+            $ex = $task.Exception; while ($ex.InnerException) { $ex = $ex.InnerException }
+            if ($cts.IsCancellationRequested) { throw 'CU64-PLAN-TIMEOUT' }
+            throw ('summary model failed (0): ' + (CU-Cut ([string]$ex.Message) 160))
+        }
+        $resp = $task.Result; $code = [int]$resp.StatusCode; $txt = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult(); $resp.Dispose(); $req.Dispose()
+        if ($code -ne 200) { throw "summary model failed ($code): $(CU-Cut $txt 160)" }
+        return [string](($txt | ConvertFrom-Json -Depth 20).choices[0].message.content)
+    }
+    finally { $cts.Dispose() }
+}
+
+# ---------------------------------------------------------------- (3) hub timing: public fields of the engine's own hub, set from outside
+function CU64-Tune($hub) {
+    $z = $script:C64
+    $hub.DeadMs = [int]$z.DeadMs; $hub.StartMs = [int]$z.StartMs
+}
+function CU45-StartMaster {
+    & $script:C64O['CU45-StartMaster']
+    try {
+        $z = $script:C64; $h = $script:C45.Hub
+        if ($z.On -and $h) { CU64-Tune $h; CU-Say ('  CU 64.0 master: every slave must start within ' + $z.Budget + ' s of a command  (planner deadline ' + $z.PlanSec + ' s, lost-slave check ' + [int]($z.DeadMs / 1000) + ' s, no-start check ' + [int]($z.StartMs / 1000) + ' s, fan-out ' + $z.Fan + ')   /cu64') 'Cyan' }
+    } catch { }
+}
+
+# ---------------------------------------------------------------- (4) the stop-watch: command -> every slave's first line
+function CU58-Drain($q) {
+    $z = $script:C64
+    if (-not $z.On) { & $script:C64O['CU58-Drain'] $q; return }
+    try {
+        $tmp = [Collections.Generic.List[string]]::new(); $e = ''
+        while ($q.TryDequeue([ref]$e)) { $tmp.Add([string]$e) }
+        foreach ($x in $tmp) {
+            $m = [regex]::Match($x, '^[A-Za-z]+\|\[([^\]]+)\]\s+\[cluster\]\s+working on a step')
+            if ($m.Success -and -not $z.StartAt.ContainsKey($m.Groups[1].Value)) { $z.StartAt[$m.Groups[1].Value] = [DateTime]::UtcNow }
+        }
+        foreach ($x in $tmp) { $q.Enqueue($x) }
+    } catch { }
+    & $script:C64O['CU58-Drain'] $q
+}
+function CU58-BoardTick($hub, [string]$grp) {
+    try { if ($script:C64.On) { CU64-Watch $hub $grp $false } } catch { }
+    & $script:C64O['CU58-BoardTick'] $hub $grp
+}
+function CU64-Watch($hub, [string]$grp, [bool]$force) {
+    $z = $script:C64
+    if (-not $force -and $z.WatchSw.ElapsedMilliseconds -lt 200) { return }
+    $z.WatchSw.Restart()
+    $r = $z.Run
+    if (-not $r -or $r.Group -ne $grp) {
+        $sw = $z.T0; if (-not $sw) { $sw = [Diagnostics.Stopwatch]::StartNew() }
+        $r = @{ Group = $grp; Sw = $sw; Begin = [DateTime]::UtcNow.Subtract($sw.Elapsed); Leased = @{}; Start = @{}; Warned = $false; Done = $false; Plan = [int]$z.PlanMs }
+        $z.Run = $r; $z.T0 = $null; $z.Runs++
+    }
+    if ($r.Done) { return }
+    $jobs = @(($hub.Jobs($grp) | ConvertFrom-Json))
+    $sec = [Math]::Round($r.Sw.Elapsed.TotalSeconds, 1)
+    $ready = 0; $open = 0
+    foreach ($j in $jobs) {
+        $n = [string]$j.node
+        if ($j.state -eq 'ready') { $ready++ }
+        if ($j.state -in 'waiting', 'ready', 'leased') { $open++ }
+        if ($n -ne '' -and $j.state -in 'leased', 'done', 'failed') {
+            if (-not $r.Leased.ContainsKey($n)) { $r.Leased[$n] = $sec }
+            if (-not $r.Start.ContainsKey($n)) {
+                $t = $null
+                if ($z.StartAt.ContainsKey($n)) { $t = [Math]::Round(($z.StartAt[$n] - $r.Begin).TotalSeconds, 1) }
+                elseif ($j.state -in 'done', 'failed') { $t = $sec }
+                if ($null -ne $t) { $r.Start[$n] = [Math]::Max(0.0, $t); CU-Say ('  [64] 从机 ' + $n + ' 开工  +' + $r.Start[$n].ToString('0.0') + ' s') 'Green' }
+            }
+        }
+    }
+    $pend = @($r.Leased.Keys | Where-Object { -not $r.Start.ContainsKey($_) } | Sort-Object)
+    if ($sec -ge $z.Budget -and -not $r.Warned -and ($pend.Count -or $ready)) {
+        $r.Warned = $true
+        $why = @()
+        try {
+            $nodes = @(($hub.Nodes() | ConvertFrom-Json))
+            foreach ($p in $pend) {
+                $nd = @($nodes | Where-Object { [string]$_.name -eq $p } | Select-Object -First 1)
+                $why += ($p + ': ' + $(if ($nd.Count -and -not $nd[0].alive) { '离线(没有心跳)' } else { '任务已送到,但还没开工 (那台电脑的窗口在等输入,或网页桥没开)' }))
+            }
+        } catch { }
+        if ($ready) { $why += ([string]$ready + ' 个步骤在排队: 没有空闲从机') }
+        CU-Say ('  [64] 警告: ' + $z.Budget + ' s 已过,仍有从机没开工 - ' + ($why -join ' | ') + '   (' + [int]($z.StartMs / 1000) + ' s 没开工的步骤会被主机收回)') 'Yellow'
+    }
+    if ($r.Leased.Count -and $pend.Count -eq 0 -and $ready -eq 0) {
+        $r.Done = $true
+        $max = 0.0; foreach ($v in $r.Start.Values) { if ([double]$v -gt $max) { $max = [double]$v } }
+        $ok = ($max -le $z.Budget)
+        $z.Last = @{ Ok = $ok; Count = $r.Leased.Count; Max = $max; Plan = $r.Plan; Start = $r.Start.Clone() }
+        CU-Say ('  [64] ' + $(if ($ok) { '[OK] 全部 ' } else { '[慢] 全部 ' }) + $r.Leased.Count + ' 台从机已开工,最慢 +' + $max.ToString('0.0') + ' s (目标 ' + $z.Budget + ' s' + $(if ($r.Plan -gt 0) { ', 拆分器用时 ' + [Math]::Round($r.Plan / 1000.0, 1) + ' s' } else { '' }) + ')') $(if ($ok) { 'Green' } else { 'Yellow' })
+    }
+    elseif (-not $open) { $r.Done = $true }
+}
+
+# ---------------------------------------------------------------- (5) keep the model connection warm (DNS + TCP + TLS paid before the first step, not during it)
+function CU64-Warm {
+    $z = $script:C64
+    if ($env:CU64_WARM -eq 'off' -or -not $script:Key -or -not $script:Api -or -not $script:LlmHttp) { return }
+    if ([string]$script:C45.Role -notin 'master', 'slave') { return }
+    if ($z.WarmSw.IsRunning -and $z.WarmSw.Elapsed.TotalSeconds -lt 45) { return }
+    if ($z.WarmTask) {
+        if (-not $z.WarmTask.IsCompleted) { return }
+        try { if ($z.WarmTask.Status -eq 'RanToCompletion') { $z.WarmTask.Result.Dispose() } } catch { }
+        try { $z.WarmCts.Dispose() } catch { }
+        $z.WarmTask = $null
+    }
+    $z.WarmSw.Restart()
+    $url = "$($script:Api)/models"
+    $req = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $url)
+    if ($url -like 'https:*') { $req.Version = [Version]'2.0'; $req.VersionPolicy = [Net.Http.HttpVersionPolicy]::RequestVersionOrLower }
+    [void]$req.Headers.TryAddWithoutValidation('Authorization', "Bearer $($script:Key)")
+    $cts = [Threading.CancellationTokenSource]::new(); $cts.CancelAfter(8000); $z.WarmCts = $cts
+    $z.WarmTask = $script:LlmHttp.SendAsync($req, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cts.Token); $z.Warm++
+}
+function CU45-Tick {
+    & $script:C64O['CU45-Tick']
+    try { if ($script:C64.On) { CU64-Warm } } catch { }
+}
+
+# ---------------------------------------------------------------- /cu64  /test64
+function CU64-Status {
+    $z = $script:C64
+    CU-Say ('  CU {0} start layer: {1}   (CU64=off restores the exact 63.0 behaviour)' -f $z.Ver, $(if ($z.On) { 'ON' } else { 'OFF' })) 'Cyan'
+    CU-Say ('  goal: every slave starts within {0} s of a command   planner deadline {1} s   fan-out {2} (auto | all | one)   lost-slave check {3} s   no-start check {4} s' -f $z.Budget, $z.PlanSec, $z.Fan, [int]($z.DeadMs / 1000), [int]($z.StartMs / 1000)) 'Gray'
+    CU-Say ('  planner timeouts {0}   fan-out dispatches {1}   watched commands {2}   model warm-ups {3}' -f $z.Timeouts, $z.Fanned, $z.Runs, $z.Warm) 'Gray'
+    if ($z.Last) {
+        $s = ($z.Last.Start.GetEnumerator() | Sort-Object Name | ForEach-Object { $_.Name + ' +' + ([double]$_.Value).ToString('0.0') + 's' }) -join '  '
+        CU-Say ('  last command: {0} slaves, slowest +{1} s, {2}   {3}' -f $z.Last.Count, ([double]$z.Last.Max).ToString('0.0'), $(if ($z.Last.Ok) { 'within the goal' } else { 'OVER the goal' }), $s) $(if ($z.Last.Ok) { 'Green' } else { 'Yellow' })
+    } else { CU-Say '  last command: (none yet)' 'DarkGray' }
+}
+function CU64-Cmd([string]$line) {
+    if (($line.Trim() -split '\s+')[0] -eq '/test64') { [void](CU64-SelfTest); return }
+    CU64-Status
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C64O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu64|test64)(\s|$)') { try { CU64-Cmd $line } catch { CU-Say ('  cu64: ' + $_.Exception.Message) 'Red' }; continue }
+        if ($line -and $script:C64.On -and -not ([string]$line).TrimStart().StartsWith('/')) { $script:C64.T0 = [Diagnostics.Stopwatch]::StartNew(); $script:C64.StartAt = @{} }
+        return $line
+    }
+}
+
+# ---------------------------------------------------------------- self-test: pure logic + the REAL engine hub and agents on loopback (no desktop, no browser, no internet)
+function CU64-SelfTest {
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $script:C64T.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $script:C64T.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $script:C64T = @{ Ok = 0; Bad = 0 }; $z = $script:C64
+    CU-Say 'CU 64.0 self-test' 'Cyan'
+    $keep = @{ On = $z.On; Fan = $z.Fan; Hook = $z.NodesHook; Live = $z.TestLive; Api = $script:Api; Key = $script:Key; PO = $z.PlanOn; PE = $z.PlanEnd; Orig = $script:C64O['CU45-Decide']; OPl = $script:C64O['CU45-Plan']; PS = $z.PlanSec; Bu = $z.Budget }
+    $mk = { param($name, $alive, $key, $busy, $local) [pscustomobject]@{ name = $name; alive = $alive; hasKey = $key; busy = $busy; local = $local } }
+    try {
+        # --- who takes the request
+        $nodes = @((& $mk 'M' $true $true $false $true), (& $mk 'S2' $true $true $false $false), (& $mk 'S1' $true $true $false $false), (& $mk 'S3' $true $true $true $false), (& $mk 'S4' $false $true $false $false), (& $mk 'S5' $true $false $false $false))
+        $f = CU64-FanPlan '打开百度搜索天气' $nodes
+        & $t 'fan-out: every idle slave gets the request, never the master, never a busy / offline / key-less one' ($f.Plan -and @($f.Plan.tasks).Count -eq 2 -and (@($f.Plan.tasks | ForEach-Object { $_.node }) -join ',') -eq 'S1,S2') (@($f.Names) -join ',')
+        & $t 'fan-out: the plan is pinned by name and independent (no waiting steps)' (@($f.Plan.tasks | Where-Object { $_.needs.Count -or -not $_.node }).Count -eq 0 -and $f.Plan.tasks[0].task -eq '打开百度搜索天气')
+        & $t 'fan-out: the ones left out are named with the reason' (($f.Skipped -join ' ') -match 'S3\(正忙\)' -and ($f.Skipped -join ' ') -match 'S4\(离线\)' -and ($f.Skipped -join ' ') -match 'S5\(没有 API key\)')
+        $f1 = CU64-FanPlan 'x y z' @((& $mk 'M' $true $true $false $true), (& $mk 'S1' $true $true $false $false)); & $t 'fan-out: one idle slave = no plan (the engine sends it whole, exactly as before)' (-not $f1.Plan)
+        $f0 = CU64-FanPlan '/all hello there' $nodes; & $t 'fan-out: a leading slash is not copied into the step' ($f0.Plan.tasks[0].task -eq 'all hello there')
+        # --- the decision wrapper (the engine's decision is replaced by a stub)
+        $z.On = $true; $z.TestLive = $true; $z.NodesHook = { $nodes }.GetNewClosure(); $z.Fan = 'auto'
+        $script:C64O['CU45-Decide'] = { param($raw, $force) $null }
+        $p = CU45-Decide '随便做点事情吧不拆分' $null; & $t 'decide: the engine found nothing to split -> all idle slaves work (auto)' ($p -and @($p.tasks).Count -eq 2)
+        $p = CU45-Decide '在主机做A,在从机做B' $null; & $t 'decide: role-named requests are never fanned out (the engine rule split stays in charge)' (-not $p)
+        $p = CU45-Decide 'abc def ghi jkl' ([pscustomobject]@{ Mode = 'solo'; Node = '' }); & $t 'decide: /solo and /on are never fanned out' (-not $p)
+        $z.Fan = 'one'; $p = CU45-Decide 'abc def ghi jkl' $null; & $t 'decide: CU64_FANOUT=one keeps the old "one slave" behaviour' (-not $p)
+        $script:C64O['CU45-Decide'] = { param($raw, $force) @{ tasks = @(@{ id = 'x' }, @{ id = 'y' }); reason = 'engine' } }
+        $z.Fan = 'auto'; $p = CU45-Decide 'abc def ghi jkl' $null; & $t 'decide: a plan from the engine / planner is returned untouched' ($p.reason -eq 'engine')
+        $script:C64O['CU45-Decide'] = { param($raw, $force) @{ tasks = @(, @{ id = 'm1'; title = 't'; task = 'x'; needs = @(); node = ''; tags = @(); weight = 2 }); reason = 'the master only dispatches' } }
+        $p = CU45-Decide 'abc def ghi jkl' $null; & $t 'decide: the dispatch-only "whole request to one slave" plan (m1) is turned into all idle slaves' ($p -and @($p.tasks).Count -eq 2 -and $p.reason -match 'CU 64.0')
+        $z.Fan = 'one'; $p = CU45-Decide 'abc def ghi jkl' $null; & $t 'decide: CU64_FANOUT=one leaves the m1 plan alone' ($p -and @($p.tasks).Count -eq 1)
+        $script:C64O['CU45-Decide'] = { param($raw, $force) @{ tasks = @(@{ id = 'x' }, @{ id = 'y' }); reason = 'engine' } }
+        $z.Fan = 'auto'
+        $z.Fan = 'all'; $p = CU45-Decide 'abc def ghi jkl' $null; & $t 'decide: CU64_FANOUT=all dispatches at once without asking the planner' ($p.reason -match 'CU 64.0')
+        $z.TestLive = $false; $z.On = $false; $p = CU45-Decide 'abc def ghi jkl' $null; & $t 'off: CU64=off hands everything to the previous layer' ($p.reason -eq 'engine')
+        $z.On = $true; $z.TestLive = $true; $z.Fan = 'auto'
+        # --- the planner deadline: a server that accepts and never answers, then a fast one
+        $script:C64O['CU45-Plan'] = { param($raw) CU-Chat1 'sys' 'usr' 100; return @{ tasks = @() } }
+        $dead = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $dead.Start(); $dp = $dead.LocalEndpoint.Port
+        $script:Api = "http://127.0.0.1:$dp"; $script:Key = 'sk-test'; $z.PlanSec = 2
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $p = CU45-Plan 'x'; $ms = $sw.ElapsedMilliseconds
+        & $t 'planner: a model that never answers is cut at the deadline and the request is dispatched (about 2 s, not minutes)' (-not $p -and $ms -ge 1500 -and $ms -lt 3500 -and $z.Timeouts -ge 1) ("ms=$ms")
+        $dead.Stop(); $z.PlanOn = $false
+        $ok = [Net.HttpListener]::new(); $fp = Get-Random -Minimum 41000 -Maximum 47000; $ok.Prefixes.Add("http://127.0.0.1:$fp/"); $ok.Start()
+        $job = Start-ThreadJob { param($l) try { $c = $l.GetContext(); $b = [Text.Encoding]::UTF8.GetBytes('{"choices":[{"message":{"content":"{\"split\":false}"}}]}'); $c.Response.ContentType = 'application/json'; $c.Response.Close($b, $false) } catch { } } -ArgumentList $ok
+        $script:Api = "http://127.0.0.1:$fp"; $z.PlanEnd = [DateTime]::UtcNow.AddSeconds(5); $z.PlanOn = $true
+        $sw.Restart(); $r = ''; try { $r = CU-Chat1 'sys' 'usr' 100 } catch { $r = 'ERR ' + $_.Exception.Message }; $z.PlanOn = $false
+        & $t 'planner: a model that answers in time is read exactly like the engine reads it' ($r -eq '{"split":false}' -and $sw.ElapsedMilliseconds -lt 2500) ($r + ' ms=' + $sw.ElapsedMilliseconds)
+        try { $ok.Stop(); Remove-Job $job -Force -ErrorAction SilentlyContinue } catch { }
+        $z.PlanOn = $false; $keepOrig = $script:C64O['CU-Chat1']; $script:C64O['CU-Chat1'] = { param($s, $u, $m) 'ENGINE' }
+        & $t 'planner: outside planning the engine CU-Chat1 is called unchanged' ((CU-Chat1 'a' 'b' 5) -eq 'ENGINE'); $script:C64O['CU-Chat1'] = $keepOrig
+        # --- real engine hub + three real agents: command -> first line on every slave
+        if (-not ('CU45.Hub' -as [type])) { [void](CU43-Compile $script:C45Cs 'CU45.Hub') }
+        $hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T64-MASTER'); $hub.SetLocal('T64-MASTER', 'Test', 4, 8, $false, [string[]]@('local')); $hub.MasterIdle = $true
+        $hp = $hub.Start(0); CU64-Tune $hub
+        & $t 'hub: lost-slave check 15 s and no-start check 10 s are set on the real engine hub' ($hub.DeadMs -eq $z.DeadMs -and $hub.StartMs -eq $z.StartMs -and $hub.DeadMs -lt 30000 -and $hub.StartMs -lt 60000)
+        $ags = @(); $sinks = @()
+        try {
+            foreach ($i in 1..3) {
+                $info = '{"name":"T64-S' + $i + '","os":"Test","cores":2,"mem":4,"win":false,"hasKey":true,"tags":["gui"]}'
+                $ag = [CU45.Agent]::new('ABCD-EFGH-JKMN', 'xy64-' + $i, $info, [string[]]@("127.0.0.1:$hp")); $ag.AutoDiscover = $false
+                $sk = [Collections.Concurrent.BlockingCollection[string]]::new(); $ag.Sink = $sk; $ag.Start(); $ags += $ag; $sinks += , $sk
+            }
+            $dl = [DateTime]::Now.AddSeconds(15); while (@($ags | Where-Object { $_.Connected }).Count -lt 3 -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+            & $t 'hub: three real agents are connected' (@($ags | Where-Object { $_.Connected }).Count -eq 3)
+            $nodesJ = @(($hub.Nodes() | ConvertFrom-Json) | Where-Object { -not $_.local }); $fp3 = CU64-FanPlan 'do the thing everywhere' $nodesJ
+            & $t 'fan-out: the plan is made from the real hub node list' ($fp3.Plan -and @($fp3.Plan.tasks).Count -eq 3)
+            $grp = 'g64'; $sw = [Diagnostics.Stopwatch]::StartNew(); $z.T0 = $sw; $z.StartAt = @{}; $z.Run = $null
+            foreach ($s in $fp3.Plan.tasks) { $hub.AddJob($grp, ($grp + '.' + $s.id), [string]$s.title, [string]$s.task, [string[]]@(), [string]$s.node, [string[]]@(), 2) }
+            $hub.Schedule()
+            $got = @{}; $dl = [DateTime]::Now.AddSeconds(15)
+            while ($got.Count -lt 3 -and [DateTime]::Now -lt $dl) {
+                for ($i = 0; $i -lt 3; $i++) {
+                    if ($got.ContainsKey($i)) { continue }
+                    $item = ''; if ($sinks[$i].TryTake([ref]$item, 5)) { $got[$i] = $sw.ElapsedMilliseconds; $ags[$i].MarkStarted(); $ags[$i].Lines.Enqueue('[cluster] working on a step from the master: test') }
+                }
+            }
+            $worst = 0; foreach ($v in $got.Values) { if ($v -gt $worst) { $worst = $v } }
+            & $t ('hub: all 3 real slaves receive their step after the command (slowest ' + $worst + ' ms, goal ' + ($z.Budget * 1000) + ' ms)') ($got.Count -eq 3 -and $worst -lt ($z.Budget * 1000)) ('got ' + $got.Count)
+            & $t 'hub: all 3 were leased at once (no slave waits for another)' (@(($hub.Jobs($grp) | ConvertFrom-Json) | Where-Object { $_.state -eq 'leased' }).Count -eq 3)
+            # the lines arrive on the master the way the engine delivers them: through the Hub events
+            $q = $hub.Events; $dl = [DateTime]::Now.AddSeconds(6); $seenLines = 0
+            $tmp = [Collections.Generic.List[string]]::new()
+            while ($seenLines -lt 3 -and [DateTime]::Now -lt $dl) { $e = ''; while ($q.TryDequeue([ref]$e)) { $tmp.Add($e); if ($e -match 'working on a step') { $seenLines++ } }; Start-Sleep -Milliseconds 50 }
+            & $t 'watch: the master sees "working on a step" from every real slave' ($seenLines -eq 3) ('seen ' + $seenLines)
+            $qq = [Collections.Concurrent.ConcurrentQueue[string]]::new(); foreach ($e in $tmp) { $qq.Enqueue($e) }
+            CU58-Drain $qq
+            & $t 'watch: the start time of every slave is recorded by the drain hook' ($z.StartAt.Count -eq 3)
+            CU64-Watch $hub $grp $true
+            & $t 'watch: summary - all 3 started within the goal' ($z.Last -and $z.Last.Ok -and $z.Last.Count -eq 3 -and $z.Last.Max -lt $z.Budget) (($z.Last | ConvertTo-Json -Compress -Depth 3))
+            foreach ($i in 0..2) { $ags[$i].Finish('done', 'ok', 10) }
+            $dl = [DateTime]::Now.AddSeconds(8); while (-not $hub.GroupDone($grp) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+            & $t 'hub: the group finishes (reports arrive)' ($hub.GroupDone($grp))
+        } finally {
+            foreach ($a in $ags) { try { $a.Stop() } catch { } }
+            try { $hub.Stop() } catch { }
+        }
+        # --- watch: a slave that never starts is named after the budget
+        $fh = [pscustomobject]@{}
+        $fh | Add-Member -MemberType ScriptMethod -Name Jobs -Value { param($g) '[{"id":"g.a1","title":"on S1","state":"leased","result":"","error":"","node":"S1","ms":0,"attempts":1},{"id":"g.a2","title":"on S2","state":"ready","result":"","error":"","node":"","ms":0,"attempts":0}]' }
+        $fh | Add-Member -MemberType ScriptMethod -Name Nodes -Value { '[{"name":"S1","alive":true,"local":false}]' }
+        $z.Run = $null; $z.StartAt = @{}; $z.T0 = [Diagnostics.Stopwatch]::StartNew(); $z.Budget = 0; CU64-Watch $fh 'gx' $true
+        & $t 'watch: after the budget a slave that did not start and a queued step are reported (once)' ($z.Run -and $z.Run.Warned -and -not $z.Run.Done)
+    } finally {
+        $z.Budget = $keep.Bu; $z.PlanSec = $keep.PS; $z.On = $keep.On; $z.Fan = $keep.Fan; $z.NodesHook = $keep.Hook; $z.TestLive = $keep.Live; $script:Api = $keep.Api; $script:Key = $keep.Key; $z.PlanOn = $keep.PO; $z.PlanEnd = $keep.PE
+        $script:C64O['CU45-Decide'] = $keep.Orig; $script:C64O['CU45-Plan'] = $keep.OPl; $z.Run = $null; $z.T0 = $null; $z.Last = $null; $z.StartAt = @{}
+    }
+    CU-Say ('CU 64.0 self-test: {0} passed, {1} failed' -f $script:C64T.Ok, $script:C64T.Bad) $(if ($script:C64T.Bad) { 'Red' } else { 'Green' })
+    return ($script:C64T.Bad -eq 0)
+}
+try { Write-Host '  CU 64.0 start layer: every slave starts within 10 s of a command (planner deadline, all idle slaves at once, faster lost / not-started checks, per-slave stop-watch, warm model connection)   (/cu64, /test64, CU64=off, CU64_FANOUT=auto|all|one)' -ForegroundColor Cyan } catch { }
+'@
+if ($env:CU64 -ne 'off') {
+    try { . ([scriptblock]::Create($xyL64.Replace("`r`n", "`n"))) }
+    catch {
+        if ($script:C64) { $script:C64.On = $false }
+        Write-Host ('  CU 64.0 层没有启用，已退回 63.0：' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
 $xy63 = [bool]($script:C63 -and $script:C63.On -and ('Xy.Link' -as [type]))
+# 自检模式：$env:CU64_TEST=1 → 只跑 CU 64.0 的自检（本机回环：真实的引擎主机 + 3 台真实从机，不碰桌面、不开浏览器），然后退出
+if ($env:CU64_TEST -eq '1') {
+    if ($script:C64 -and $script:C64.On) { $xyOk64 = @(CU64-SelfTest)[-1]; exit $(if ($xyOk64) { 0 } else { 1 }) }
+    Write-Host '  CU 64.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
 # 自检模式：$env:CU63_TEST=1 → 只跑 CU 63.0 的自检（本机回环，不碰桌面、不开浏览器），然后退出
 if ($env:CU63_TEST -eq '1') {
     if ($xy63) { $xyOk63 = @(XY63-SelfTest)[-1]; exit $(if ($xyOk63) { 0 } else { 1 }) }
@@ -1337,7 +1733,7 @@ $xyNonce = CU44-Hex 32
 $xyPage = @'
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>星驿 · 集群配置</title>
 <style>body{background:#080f1e;color:#eef5ff;font:16px/1.65 system-ui;margin:6vh auto;max-width:560px;padding:20px}form{padding:30px;background:#101c31;border:1px solid #263859;border-radius:20px}small,p{color:#a3b7d4}b{color:#64dffd}input:not([type=checkbox]),button{box-sizing:border-box;width:100%;padding:14px;margin:9px 0 18px;border:1px solid #355074;border-radius:10px;background:#081222;color:white;font-size:16px}button{background:#2563eb;cursor:pointer}button:disabled{opacity:.5}#roles{display:flex;gap:12px}#roles button{background:#172641}#roles .on{background:#163566;border-color:#4892ff}output{color:#78eecc;display:block;white-space:pre-line}.box{margin:10px 0 14px;padding:10px 14px;border:1px solid #263859;border-radius:12px;background:#0b172b;font-size:14px;line-height:1.8}.box div{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.k{color:#78eecc;font-size:12px}.warn{color:#ffd37a;font-size:13px}.row{display:flex;gap:8px}.row button{margin:4px 0 12px;padding:10px 6px;font-size:14px;background:#172641}#copy,#test{background:#163566;border-color:#4892ff}</style>
-<form id="setup" autocomplete="off"><b>星驿 / XINGYI　·　CU 63.0</b><h1>配置这台电脑</h1>
+<form id="setup" autocomplete="off"><b>星驿 / XINGYI　·　CU 64.0</b><h1>配置这台电脑</h1>
 <div id="roles"><button type="button" class="on">主机 · 分配任务</button><button type="button">从机 · 执行任务</button></div>
 <section id="primary"><span id="oldips" hidden>主机地址　<b>__IPS__</b></span><p>本次配对码　<b id="secret">读取中…</b><br>请私下交给从机用户，启动后再加入。每次启动生成新码。</p>
 <div id="netbox" hidden><div id="addrs" class="box">正在读取本机网络…</div>
