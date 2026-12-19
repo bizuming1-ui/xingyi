@@ -1,8 +1,8 @@
 #requires -Version 7.4
-# Xingyi 启动器 (CU 57.0)。双击/运行:  pwsh -NoProfile -ExecutionPolicy Bypass -File .\Start-Xingyi.ps1
-#   - 没装 / 版本低于 57.0 时,先用同目录的 "computer use" 安装(不需要联网)
-#   - 然后启动 CU;CU 57.0 的"页面锁"保证网页就是内置的 build 57(有 从机 / 主机 两张卡片),
-#     旧缓存、旧文件、被墙的 github.io 都不会让这台电脑显示旧页面。
+# Xingyi 启动器 (CU 58.0)。双击/运行:  pwsh -NoProfile -ExecutionPolicy Bypass -File .\Start-Xingyi.ps1
+#   - 没装 / 版本低于 58.0 时,先用同目录的 "computer use" 安装(不需要联网)
+#   - 然后启动 CU。CU 58.0 = 页面锁 57(每台电脑都是同一个有 从机 / 主机 卡片的页面)
+#                         + 主机只分配任务和监控从机、自己不执行任务(58)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw '需要 Windows 和 PowerShell 7.4+。' }
 $pw = Join-Path $PSHOME 'pwsh.exe'
@@ -11,10 +11,10 @@ $installer = Join-Path $PSScriptRoot 'computer use'
 $page = Join-Path $PSScriptRoot 'web/index.html'
 
 $ok = $false
-if (Test-Path -LiteralPath $cu -PathType Leaf) { $ok = [IO.File]::ReadAllText($cu).Contains('CU57-Page') }
+if (Test-Path -LiteralPath $cu -PathType Leaf) { $t = [IO.File]::ReadAllText($cu); $ok = $t.Contains('CU57-Page') -and $t.Contains('CU58-Active') }
 if (-not $ok) {
-    if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw '未安装 CU 57.0,且同目录没有 "computer use" 文件。请把仓库根目录的 "computer use" 放到本脚本旁边。' }
-    Write-Host '安装 CU 57.0 …' -ForegroundColor Cyan
+    if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw '未安装 CU 58.0,且同目录没有 "computer use" 文件。请把仓库根目录的 "computer use" 放到本脚本旁边。' }
+    Write-Host '安装 CU 58.0 …' -ForegroundColor Cyan
     $env:CU_INSTALL_ONLY = '1'
     try { & $pw -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installer } finally { Remove-Item Env:CU_INSTALL_ONLY -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $cu -PathType Leaf)) { throw '安装失败,请查看上面的输出。' }
