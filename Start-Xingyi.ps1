@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 66.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 67.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -2483,6 +2483,94 @@ namespace Xy65
         }
     }
 
+    // ------------------------------------------------------------------ 67.0: is this really a WHOLE Office file?
+    // docx / pptx / xlsx are zip packages. A model that saves a half-written, plain-text or password-protected file under such a name hands the NEXT slave something it cannot continue with.
+    // Check() reads the package (all entries when it is not huge), looks for [Content_Types].xml and the main part, and checks that the main part is a closed XML document. "" = fine.
+    public static class Office
+    {
+        public static volatile bool On = true;
+        static readonly HashSet<string> Ext = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".docx", ".docm", ".dotx", ".pptx", ".pptm", ".potx", ".ppsx", ".xlsx", ".xlsm", ".xltx" };
+        public static bool Is(string name) { return !string.IsNullOrEmpty(name) && Ext.Contains(Path.GetExtension(name)); }
+        static bool Whole(string xml, string local)
+        {
+            if (xml == null) return false;
+            string t = xml.Trim().TrimStart('\uFEFF').Trim();
+            if (t.Length < 8 || t[0] != '<' || t[t.Length - 1] != '>') return false;
+            int i = t.LastIndexOf("</", StringComparison.Ordinal); if (i < 0) return false;
+            string tag = t.Substring(i + 2, t.Length - i - 3).Trim(); if (tag.IndexOf('<') >= 0) return false;
+            int c = tag.IndexOf(':'); string loc = c >= 0 ? tag.Substring(c + 1) : tag;
+            return string.Equals(loc, local, StringComparison.Ordinal);
+        }
+        // the .NET zip reader does NOT verify the CRC-32 of an entry (measured: a flipped byte inside an incompressible entry reads without any error), so it is checked here
+        static readonly uint[] CrcT = MakeCrc();
+        static uint[] MakeCrc() { var t = new uint[256]; for (uint n = 0; n < 256; n++) { uint c = n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1; t[n] = c; } return t; }
+        static int Count(string s, string needle) { int n = 0, i = 0; while ((i = s.IndexOf(needle, i, StringComparison.Ordinal)) >= 0) { n++; i += needle.Length; } return n; }
+        static string ReadText(ZipArchiveEntry e, long max)
+        {
+            if (e.Length > max) return null;
+            using (var s = e.Open()) using (var r = new StreamReader(s, new UTF8Encoding(false), true)) return r.ReadToEnd();
+        }
+        public static string Check(string path, out string info)
+        {
+            info = "";
+            try
+            {
+                string ext = Path.GetExtension(path).ToLowerInvariant();
+                string kind = ext.StartsWith(".d") ? "docx" : ext.StartsWith(".p") ? "pptx" : "xlsx";
+                string main = kind == "docx" ? "word/document.xml" : kind == "pptx" ? "ppt/presentation.xml" : "xl/workbook.xml";
+                string root = kind == "docx" ? "document" : kind == "pptx" ? "presentation" : "workbook";
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    long len = fs.Length;
+                    if (len == 0) return "文件是空的";
+                    var sig = new byte[4]; int got = 0; while (got < 4) { int k = fs.Read(sig, got, 4 - got); if (k <= 0) break; got += k; }
+                    if (got < 4) return "文件太小,可能还没有写完";
+                    fs.Position = 0;
+                    if (sig[0] == 0xD0 && sig[1] == 0xCF && sig[2] == 0x11 && sig[3] == 0xE0) return "这是旧格式或带密码加密的文件,下一台电脑无法直接读取";
+                    if (sig[0] != (byte)'P' || sig[1] != (byte)'K') return "内容不是 Office 压缩包(可能是纯文字,或者还没写完)";
+                    using (var za = new ZipArchive(fs, ZipArchiveMode.Read, true))
+                    {
+                        ZipArchiveEntry ct = null, mp = null; int slides = 0;
+                        foreach (var e in za.Entries)
+                        {
+                            string n = e.FullName;
+                            if (n == "[Content_Types].xml") ct = e;
+                            else if (n == main) mp = e;
+                            else if (kind == "pptx" && n.StartsWith("ppt/slides/slide", StringComparison.Ordinal) && n.EndsWith(".xml", StringComparison.Ordinal)) slides++;
+                        }
+                        if (ct == null) return "缺少 [Content_Types].xml,不是完整的 Office 文件";
+                        if (mp == null) return "缺少主文档部分 " + main;
+                        if (len <= (64L << 20))
+                        {
+                            var buf = new byte[81920]; long all = 0;
+                            foreach (var e in za.Entries)
+                            {
+                                if (e.FullName.EndsWith("/", StringComparison.Ordinal)) continue;
+                                long tot = 0; uint crc = 0xFFFFFFFFu;
+                                using (var s = e.Open()) { int k; while ((k = s.Read(buf, 0, buf.Length)) > 0) { tot += k; if (tot > (1L << 30)) return "解压后异常巨大,已拒绝"; for (int i = 0; i < k; i++) crc = CrcT[(crc ^ buf[i]) & 0xFF] ^ (crc >> 8); } }
+                                if (tot != e.Length) return "压缩包里的 " + e.FullName + " 数据被截断";
+                                if ((crc ^ 0xFFFFFFFFu) != e.Crc32) return "压缩包里的 " + e.FullName + " 内容已损坏(CRC 校验不符)";
+                                all += tot; if (all > (3L << 30)) return "解压后异常巨大,已拒绝";
+                            }
+                        }
+                        string cts = ReadText(ct, 8L << 20);
+                        if (cts != null && !Whole(cts, "Types")) return "[Content_Types].xml 没有写完整";
+                        string mt = ReadText(mp, 256L << 20);
+                        if (mt != null && !Whole(mt, root)) return main + " 没有写完整(XML 没有正确结束)";
+                        if (kind == "pptx") info = "pptx · " + slides + " 张幻灯片";
+                        else if (kind == "docx") { int p = mt == null ? 0 : Count(mt, "<w:p>") + Count(mt, "<w:p "); info = p > 0 ? "docx · " + p + " 个段落" : "docx · 结构完整"; }
+                        else { int sh = mt == null ? 0 : Count(mt, "<sheet ") + Count(mt, ":sheet "); info = sh > 0 ? "xlsx · " + sh + " 个工作表" : "xlsx · 结构完整"; }
+                        return "";
+                    }
+                }
+            }
+            catch (InvalidDataException) { return "压缩包不完整或已损坏(文件可能还没写完)"; }
+            catch (IOException e) { return "读取失败(可能正被其它程序占用): " + e.Message; }
+            catch (UnauthorizedAccessException) { return "没有权限读取这个文件"; }
+            catch (Exception e) { return "检查失败: " + e.Message; }
+        }
+    }
+
     // ------------------------------------------------------------------ 66.0 pump (runs on a slave WHILE a step works): a file that is finished and quiet goes to the depot at once,
     // so the end of the step only has to send what is left. Everything here is best effort: the normal delivery at the end of the step checks every file again.
     public sealed class Pump
@@ -2491,6 +2579,7 @@ namespace Xy65
         Thread th; volatile bool stop, busy; Courier cr; readonly object gate = new object();
         readonly Dictionary<string, string> sent = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, string> seenSig = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, string> badSig = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public volatile bool DidReset, Dead; public int Pushed, Fails; public long PushedBytes; public string Why = ""; public bool Zip = true; public int Win = 6;
         public Pump(byte[] keys, string[] hosts, int[] ports, string g, string s, string dir) { this.keys = keys; this.hosts = hosts; this.ports = ports; this.g = g; this.s = s; this.dir = dir; }
         public void Start() { th = new Thread(Loop) { IsBackground = true, Name = "xy66-pump" }; th.Start(); }
@@ -2545,6 +2634,7 @@ namespace Xy65
                 string tag = n + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
                 lock (gate) { string v; if (sent.TryGetValue(key, out v) && v == tag) continue; }
                 try { using (File.Open(key, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { } } catch { continue; }
+                if (Office.On && Office.Is(n)) { string bs; if (badSig.TryGetValue(key, out bs) && bs == sig) continue; string oi; if (Office.Check(key, out oi).Length > 0) { badSig[key] = sig; continue; } }
                 EnsureLine();
                 busy = true;
                 try { cr.PutB(g, s, n, key); } finally { busy = false; }
@@ -3206,13 +3296,13 @@ function CU65-SelfTest {
         $cf.Dispose()
         $po = Join-Path $tmp 'pump-out'; [void][IO.Directory]::CreateDirectory($po); $pdir = Join-Path (Join-Path $env:XY_DEPOT_DIR 'g66t') 'p1'
         $pm = [Xy65.Pump]::new($k1, [string[]]@('127.0.0.1'), [int[]]@([int]$z.DepotPort), 'g66t', 'p1', $po); $pm.Start()
-        $pf = Join-Path $po 'early.docx'; $sbp = [IO.File]::Create($pf); $sbp.Write($rb, 0, 300000); $sbp.Flush()
+        $pf = Join-Path $po 'early.dat'; $sbp = [IO.File]::Create($pf); $sbp.Write($rb, 0, 300000); $sbp.Flush()
         $dl = [DateTime]::Now.AddSeconds(2.2); while ([DateTime]::Now -lt $dl) { $sbp.Write($rb, 0, 1000); $sbp.Flush(); Start-Sleep -Milliseconds 250 }
-        $notYet = -not (Test-Path (Join-Path $pdir 'early.docx')); $sbp.Close(); $t0 = [DateTime]::Now; $dl = $t0.AddSeconds(12); while (-not (Test-Path (Join-Path $pdir 'early.docx')) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        $notYet = -not (Test-Path (Join-Path $pdir 'early.dat')); $sbp.Close(); $t0 = [DateTime]::Now; $dl = $t0.AddSeconds(12); while (-not (Test-Path (Join-Path $pdir 'early.dat')) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
         $fiP = [IO.FileInfo]$pf; Start-Sleep -Milliseconds 300
-        & $t ('pump: a file that is still being written is left alone; once it is quiet it is on the master by itself (' + [Math]::Round(([DateTime]::Now - $t0).TotalSeconds, 1) + ' s later), while the step would still be working') ($notYet -and (Test-Path (Join-Path $pdir 'early.docx')) -and $pm.Covers($pf, 'early.docx', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and $pm.Pushed -ge 1)
-        [IO.File]::AppendAllText($pf, 'changed later'); $fiP = [IO.FileInfo]$pf; $dl = [DateTime]::Now.AddSeconds(12); while (-not $pm.Covers($pf, 'early.docx', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
-        & $t 'pump: a file changed after it was sent is sent again, and delivery can tell the difference (Covers is exact on size and time)' ($pm.Covers($pf, 'early.docx', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and -not $pm.Covers($pf, 'early.docx', 1, 1) -and ([IO.FileInfo](Join-Path $pdir 'early.docx')).Length -eq $fiP.Length)
+        & $t ('pump: a file that is still being written is left alone; once it is quiet it is on the master by itself (' + [Math]::Round(([DateTime]::Now - $t0).TotalSeconds, 1) + ' s later), while the step would still be working') ($notYet -and (Test-Path (Join-Path $pdir 'early.dat')) -and $pm.Covers($pf, 'early.dat', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and $pm.Pushed -ge 1)
+        [IO.File]::AppendAllText($pf, 'changed later'); $fiP = [IO.FileInfo]$pf; $dl = [DateTime]::Now.AddSeconds(12); while (-not $pm.Covers($pf, 'early.dat', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        & $t 'pump: a file changed after it was sent is sent again, and delivery can tell the difference (Covers is exact on size and time)' ($pm.Covers($pf, 'early.dat', [long]$fiP.Length, [long]$fiP.LastWriteTimeUtc.Ticks) -and -not $pm.Covers($pf, 'early.dat', 1, 1) -and ([IO.FileInfo](Join-Path $pdir 'early.dat')).Length -eq $fiP.Length)
         $pm.Stop(5000); $n0 = $pm.Pushed; [IO.File]::WriteAllText((Join-Path $po 'late.txt'), 'x' * 5000); Start-Sleep -Milliseconds 2600
         & $t 'pump: after Stop nothing more is sent' ($pm.Pushed -eq $n0 -and -not (Test-Path (Join-Path $pdir 'late.txt')))
         $pd = [Xy65.Pump]::new($k1, [string[]]@('127.0.0.1'), [int[]]@(1), 'g66t', 'p2', $po); $pd.Start(); $swp = [Diagnostics.Stopwatch]::StartNew(); $pd.Stop(30000)
@@ -3284,6 +3374,465 @@ if ($env:CU65 -ne 'off') {
 }
 
 $xy63 = [bool]($script:C63 -and $script:C63.On -and ('Xy.Link' -as [type]))
+# CU 67.0 层（交接验证）：Office 文件完整性检查 + /verify67；任何一步失败 → 自动退回 66.0（引擎与 62.0–66.0 各层都不受影响）；CU67=off 即精确的 66.0
+$xyL67 = @'
+# CU 67.0 = the 66.0 handoff VERIFIED (not bigger: one more thin layer, same exit - CU67=off = exactly 66.0).
+# Engine, web/, src/, cu45/, cu57/, the 62.0 - 66.0 layers and the file channel's wire protocol: not one byte changed. The fast lane is untouched on purpose (measured 5-11x faster than 65.0).
+# What 66.0 could not tell you (read in its source, nothing guessed):
+#   1. a file called report.pptx that the model saved half-written / as plain text / password-protected travelled perfectly (SHA-256 only proves the bytes arrived) and the NEXT slave then failed on it
+#   2. nobody could PROVE "what slave A had on its disk is what slave B got on its disk" without paying for two model steps (and hoping the model saves a file)
+# 67.0 adds: (1) Xy65.Office (C#): every docx / pptx / xlsx is checked before it is handed on, after it is received, and the 66.0 pump no longer sends a half-written one;
+# (2) the slave prints / reports evidence (kind, slides / paragraphs / sheets, SHA-256 prefix, master-verified hash) and tells the next step's model when a file is not whole;
+# (3) /verify67 [A] [B] [file="path on A"]: a model-free probe through the REAL network path slave A -> master depot -> slave B (one slave = it plays A and B), compared with A's own manifest;
+# (4) /test67 self-test.
+
+$script:C67O = @{
+    'XY65-Collect' = ${function:XY65-Collect}; 'XY65-ResultFile' = ${function:XY65-ResultFile}; 'XY65-Deliver' = ${function:XY65-Deliver}
+    'XY65-Prepare' = ${function:XY65-Prepare}; 'XY65-Note' = ${function:XY65-Note}; 'CU45-SlaveRun' = ${function:CU45-SlaveRun}; 'CUV-ReadTask' = ${function:CUV-ReadTask}
+}
+$script:C67 = @{
+    On = $true; Ver = '67.0'; Checked = 0; Bad = 0; Verified = 0; Probes = 0; ProbeOk = 0; ProbeBad = 0; Log = [Collections.Generic.List[string]]::new(); LastReport = ''
+}
+
+function XY67-Log([string]$t) { $l = $script:C67.Log; $l.Add((Get-Date).ToString('HH:mm:ss') + '  ' + $t); while ($l.Count -gt 30) { $l.RemoveAt(0) } }
+function XY67-Sha([string]$p) { try { return [string][Xy65.Safe]::Sha($p) } catch { return '' } }
+function XY67-Sha12([string]$s) { if ($s -and $s.Length -ge 12) { return $s.Substring(0, 12) } return $s }
+# what is this file? Office = $false for anything that is not docx / pptx / xlsx (then Ok is always $true: such files are never judged)
+function XY67-Inspect([string]$path, [string]$name) {
+    if (-not [Xy65.Office]::Is($name)) { return [pscustomobject]@{ Office = $false; Ok = $true; Info = ''; Why = '' } }
+    $info = ''; $why = [string][Xy65.Office]::Check($path, [ref]$info)
+    return [pscustomobject]@{ Office = $true; Ok = ($why -eq ''); Info = $info; Why = $why }
+}
+
+# ---------------------------------------------------------------- slave: files that are handed on are checked first
+function XY65-Collect($cur) {
+    $list = @(& $script:C67O['XY65-Collect'] $cur)
+    $y = $script:C67; if (-not $y.On) { return $list }
+    try {
+        $chk = [Collections.Generic.List[object]]::new()
+        foreach ($f in $list) {
+            $r = XY67-Inspect $f.Path $f.Name; if (-not $r.Office) { continue }
+            $y.Checked++
+            if ($r.Ok) { XY65-Tell ('  [验证] ' + $f.Name + ' · ' + $r.Info + ' · 结构完整') 'Green' }
+            else { $y.Bad++; XY65-Tell ('  [验证] 注意: ' + $f.Name + ' 不是完整有效的 Office 文件 - ' + $r.Why + '  (仍会交出,并在结果里标明)') 'Yellow' }
+            $chk.Add([pscustomobject]@{ Name = $f.Name; Ok = $r.Ok; Info = $r.Info; Why = $r.Why })
+        }
+        $cur.Checks = @($chk)
+    } catch { }
+    return $list
+}
+function XY65-ResultFile($cur, $cap, $r) {
+    $p = & $script:C67O['XY65-ResultFile'] $cur $cap $r
+    try {
+        $ck = @($cur.Checks)
+        if ($script:C67.On -and $ck.Count -and $ck[0]) {
+            $t = @('', '--- 文件检查 (CU 67.0) ---'); foreach ($k in $ck) { $t += ($(if ($k.Ok) { 'OK    ' } else { 'WARN  ' }) + $k.Name + '  ' + $(if ($k.Ok) { $k.Info } else { $k.Why })) }
+            [IO.File]::AppendAllText([string]$p, ("`r`n" + ($t -join "`r`n")), [Text.UTF8Encoding]::new($false))
+        }
+    } catch { }
+    return $p
+}
+# after the 66.0 delivery: ask the master what it verified (its own SHA-256 of what arrived) and say it; a file that is not whole is named at the front of the report
+function XY65-Deliver($cur, $cap, $r) {
+    $o = & $script:C67O['XY65-Deliver'] $cur $cap $r
+    $y = $script:C67; if (-not $y.On) { return $o }
+    try {
+        $cr = XY65-Open $cur.Port $cur.Ext
+        try { $rows = @(($cr.List($cur.Grp, $cur.Stp) | ConvertFrom-Json)) } finally { try { $cr.Dispose() } catch { } }
+        foreach ($f in $rows) { if ([string]$f.name -ne 'RESULT.txt' -and ([string]$f.sha).Length -ge 12) { XY65-Tell ('  [验证] 主机已核对 ' + $f.name + '  SHA-256 ' + (XY67-Sha12 ([string]$f.sha)) + '…') 'DarkGray' } }
+    } catch { }
+    try {
+        $bad = @(@($cur.Checks) | Where-Object { $_ -and -not $_.Ok })
+        if ($bad.Count) { $o = @{ state = [string]$o.state; result = ('[警告: ' + (($bad | ForEach-Object { $_.Name }) -join ', ') + ' 不是完整有效的 Office 文件] ' + [string]$o.result) } }
+    } catch { }
+    return $o
+}
+
+# ---------------------------------------------------------------- slave: files that arrive are checked, and the model is told what they are
+function XY65-Prepare($m, [string]$id) {
+    $prep = & $script:C67O['XY65-Prepare'] $m $id
+    $y = $script:C67; if (-not $y.On) { return $prep }
+    try {
+        foreach ($f in @($prep.Files)) {
+            $r = XY67-Inspect $f.Path $f.Name; $sha = ''; if ([long]$f.Size -le 64MB) { $sha = XY67-Sha $f.Path }
+            $f | Add-Member -NotePropertyName Info -NotePropertyValue $(if ($r.Office -and $r.Ok) { $r.Info } else { '' }) -Force
+            $f | Add-Member -NotePropertyName Warn -NotePropertyValue $(if ($r.Office -and -not $r.Ok) { $r.Why } else { '' }) -Force
+            $y.Verified++
+            if ($r.Office -and -not $r.Ok) { $y.Bad++; XY65-Tell ('  [验证] 注意: 收到的 ' + $f.Name + ' 不是完整有效的 Office 文件 - ' + $r.Why) 'Yellow' }
+            elseif ($sha) { XY65-Tell ('  [验证] 已收到 ' + $f.Name + $(if ($r.Info) { ' · ' + $r.Info } else { '' }) + '  SHA-256 ' + (XY67-Sha12 $sha) + '…  (字节核对一致)') 'Green' }
+        }
+    } catch { }
+    return $prep
+}
+function XY65-Note($m, $prep) {
+    $s = [string](& $script:C67O['XY65-Note'] $m $prep)
+    if (-not $script:C67.On) { return $s }
+    try {
+        foreach ($f in @($prep.Files)) {
+            if ($f.PSObject.Properties['Info'] -and $f.Info) { $a = '  ' + $f.Path + '  (' + (XY65-Size $f.Size) + ')'; $s = $s.Replace($a, '  ' + $f.Path + '  (' + (XY65-Size $f.Size) + ' · ' + $f.Info + ' · 字节已核对)') }
+        }
+        $w = @($prep.Files | Where-Object { $_.PSObject.Properties['Warn'] -and $_.Warn })
+        if ($w.Count) { $s += "`n" + '[文件检查] 下面的文件经检查不是完整有效的 Office 文件。先如实告诉用户并说明原因,不要假装读取了它的内容: ' + (($w | ForEach-Object { $_.Name + ' (' + $_.Warn + ')' }) -join '; ') }
+    } catch { }
+    return $s
+}
+
+# ---------------------------------------------------------------- /verify67  (master) : slave A makes files -> master depot -> slave B takes them and compares with A's own manifest. No model is used.
+function XY67-Hex([string]$s) { return [Convert]::ToHexString([Text.Encoding]::UTF8.GetBytes($s)).ToLowerInvariant() }
+function XY67-ParseProbe([string]$text) {
+    if (-not $text) { return $null }
+    $mm = [regex]::Match($text, '\[XY67 probe=(make|take)(?: f=([0-9a-f]{2,1200}))?\]'); if (-not $mm.Success) { return $null }
+    $f = ''; if ($mm.Groups[2].Success -and ($mm.Groups[2].Value.Length % 2) -eq 0) { try { $f = [Text.Encoding]::UTF8.GetString([Convert]::FromHexString($mm.Groups[2].Value)) } catch { $f = '' } }
+    return [pscustomobject]@{ Kind = $mm.Groups[1].Value; File = $f }
+}
+function XY67-Plan([string]$line, $nodes) {
+    $ex = '示例:/verify67    或    /verify67 PC-A PC-B    或    /verify67 PC-A file="D:\工作\汇报.pptx"   (file= 是 A 那台从机上的真实文件)'
+    $arg = ([string]$line -replace '^\s*/verify67', '').Trim(); $file = ''
+    $fm = [regex]::Match($arg, '(?i)\bfile=(?:"([^"]{1,300})"|(\S{1,300}))')
+    if ($fm.Success) { $file = $(if ($fm.Groups[1].Success) { $fm.Groups[1].Value } else { $fm.Groups[2].Value }); $arg = $arg.Remove($fm.Index, $fm.Length).Trim() }
+    $want = @($arg -split '\s+' | Where-Object { $_ })
+    if ($want.Count -gt 2) { throw $ex }
+    $all = @($nodes | Where-Object { -not $_.local }); $pick = @()
+    if ($want.Count) {
+        foreach ($w in $want) {
+            $f = @($all | Where-Object { $_.name -eq $w })
+            if ($f.Count -ne 1 -or -not $f[0].alive -or -not $f[0].hasKey -or $f[0].busy) { throw "$w 不唯一、离线、忙碌或未设置模型密钥" }
+            $pick += [string]$f[0].name
+        }
+    } else {
+        $pick = @($all | Where-Object { $_.alive -and $_.hasKey -and -not $_.busy } | Group-Object { [string]$_.name } | Where-Object { $_.Count -eq 1 } | ForEach-Object { $_.Name } | Sort-Object | Select-Object -First 2)
+        if (-not $pick.Count) { throw '没有在线、空闲、并已设置模型密钥的从机(主机只调度,从机要先连上)' }
+    }
+    $a = $pick[0]; $b = $(if ($pick.Count -gt 1) { $pick[1] } else { $pick[0] })
+    $fq = ''; if ($file) { $fq = ' f=' + (XY67-Hex $file) }
+    $nb = '(这是启动器的“交接验证”步骤,不需要任何桌面操作。如果你是模型并看到这句话,直接回复 DONE: 无需操作。)'
+    $steps = @(
+        @{ id = 'xy67a'; title = 'verify-make'; node = $a; needs = @(); tags = @(); weight = 1; task = ('交接验证 · 第 1 步: ' + $a + ' 生成并交出文件' + "`n" + $nb + "`n[XY67 probe=make$fq]") }
+        @{ id = 'xy67b'; title = 'verify-take'; node = $b; needs = @('xy67a'); tags = @(); weight = 1; task = ('交接验证 · 第 2 步: ' + $b + ' 取回文件并核对' + "`n" + $nb + "`n[XY67 probe=take]") }
+    )
+    return @{ tasks = $steps; reason = ('交接验证: ' + $a + ' -> 主机 -> ' + $b + $(if ($a -eq $b) { '(只有一台从机:它同时扮演 A 和 B,走的仍是真实网络路径)' } else { '' }) + $(if ($file) { '   真实文件: ' + $file } else { '' })) }
+}
+function XY67-Report([string]$group) {
+    $z = $script:C65; $y = $script:C67
+    if (-not $group -or -not $z.Root) { return }
+    $rp = Join-Path (Join-Path (Join-Path $z.Root ([Xy65.Safe]::MakeKey($group))) 'xy67b') 'VERIFY67.txt'
+    if (-not [IO.File]::Exists($rp)) { CU-Say '  [验证] 没有收到 B 的验证报告: 交接没有走完(见上面每一步的原因)。' 'Red'; $y.LastReport = ''; return }
+    $txt = [IO.File]::ReadAllText($rp); $y.LastReport = $txt
+    $good = ($txt -match '\[验证通过\]')
+    CU-Say '  ================ 交接验证报告 ================' 'Cyan'
+    foreach ($l in ($txt -split "`r?`n")) { if ($l.Trim()) { CU-Say ('  ' + $l) $(if ($l -match '\[验证通过\]') { 'Green' } elseif ($l -match '\[验证未通过\]|不一致|缺失|WARN') { 'Red' } else { 'Gray' }) } }
+    CU-Say ('  报告已保存在主机: ' + $rp) 'DarkGray'
+}
+function XY67-Verify([string]$line) {
+    $c = $script:C45
+    if ($c.Role -ne 'master' -or -not $c.Hub) { throw '请在调度主机上使用 /verify67' }
+    if (-not (XY65-Can)) { throw '交接验证需要主机"只调度不执行"(默认模式),并且 CU65 没有关闭' }
+    $plan = XY67-Plan $line ($c.Hub.Nodes() | ConvertFrom-Json)
+    CU-Say ('  [67] ' + $plan.reason) 'Cyan'
+    CU45-Orchestrate $plan $line
+    XY67-Report ([string]$c.Last.group)
+}
+
+# ---------------------------------------------------------------- slave: the two probe steps (no model)
+function XY67-Zip([string]$path, $parts) {
+    $fs = [IO.File]::Create($path)
+    try {
+        $za = [IO.Compression.ZipArchive]::new($fs, [IO.Compression.ZipArchiveMode]::Create, $true)
+        try { foreach ($k in $parts.Keys) { $e = $za.CreateEntry([string]$k, [IO.Compression.CompressionLevel]::Optimal); $s = $e.Open(); try { $b = [Text.Encoding]::UTF8.GetBytes([string]$parts[$k]); $s.Write($b, 0, $b.Length) } finally { $s.Dispose() } } }
+        finally { $za.Dispose() }
+    } finally { $fs.Dispose() }
+}
+function XY67-MakeDocx([string]$path, [int]$paras = 5) {
+    $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    $body = ''; for ($i = 1; $i -le $paras; $i++) { $body += '<w:p><w:r><w:t>Xingyi handoff probe ' + $i + ' 交接验证</w:t></w:r></w:p>' }
+    XY67-Zip $path ([ordered]@{
+        '[Content_Types].xml' = $x + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+        '_rels/.rels' = $x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
+        'word/document.xml' = $x + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + $body + '</w:body></w:document>'
+    })
+}
+function XY67-MakeXlsx([string]$path) {
+    $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    XY67-Zip $path ([ordered]@{
+        '[Content_Types].xml' = $x + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
+        '_rels/.rels' = $x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
+        'xl/workbook.xml' = $x + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        'xl/_rels/workbook.xml.rels' = $x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
+        'xl/worksheets/sheet1.xml' = $x + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Xingyi 交接验证</t></is></c></row></sheetData></worksheet>'
+    })
+}
+function XY67-ProbeFail($a, [string]$id, [string]$why, $sw) {
+    $script:C67.ProbeBad++; XY65-Tell ('  [验证] 这一步失败: ' + $why) 'Red'
+    if ([string]$a.CurId -eq $id) { try { $a.Finish('error', ('交接验证失败: ' + $why), $sw.ElapsedMilliseconds) } catch { } }
+}
+function XY67-ProbeRun($pr, $a) {
+    $z = $script:C65; $y = $script:C67; $id = [string]$a.CurId; $sw = [Diagnostics.Stopwatch]::StartNew(); $y.Probes++
+    $m = $null; try { $m = XY65-ParseMarker ([string]$a.CurTask) } catch { }
+    if (-not $m) { XY67-ProbeFail $a $id '步骤里没有文件接力标记(主机需要用 CU 66.0 或更新的启动器)' $sw; return }
+    try { $a.MarkStarted() } catch { }
+    $prep = $null
+    try { $prep = XY65-Prepare $m $id } catch { XY67-ProbeFail $a $id ('取不到 A 交来的文件: ' + (XY65-Err $_)) $sw; return }
+    if ([string]$a.CurId -ne $id) { return }
+    $cur = @{ Id = $id; Grp = $prep.Grp; Stp = $prep.Stp; Out = $prep.Out; Role = $m.Role; Port = $m.Depot; Ext = $m.Ext; T0 = $prep.T0; Done = $true; Pump = $null }
+    $good = $true; $text = ''
+    try {
+        if ($pr.Kind -eq 'make') {
+            $names = [Collections.Generic.List[string]]::new()
+            if ($pr.File) {
+                if (-not [IO.File]::Exists($pr.File)) { throw ('这台从机上找不到文件: ' + $pr.File) }
+                $fi = [IO.FileInfo]::new($pr.File); $nm = [Xy65.Safe]::Name($fi.Name); if (-not $nm) { throw '文件名不可用' }
+                if ($fi.Length -gt 512MB) { throw '文件超过 512 MB' }
+                $in = [IO.File]::Open($pr.File, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+                try { $o = [IO.File]::Create((Join-Path $prep.Out $nm)); try { $in.CopyTo($o, 1MB) } finally { $o.Dispose() } } finally { $in.Dispose() }
+                $names.Add($nm)
+            } else {
+                XY67-MakeDocx (Join-Path $prep.Out 'xingyi-probe.docx') 5; $names.Add('xingyi-probe.docx')
+                XY67-MakeXlsx (Join-Path $prep.Out 'xingyi-probe.xlsx'); $names.Add('xingyi-probe.xlsx')
+                $sb = [Text.StringBuilder]::new(); for ($i = 0; $i -lt 40000; $i++) { [void]$sb.Append("row$i,alpha,beta,gamma,2024-01-01,0.5`n") }
+                [IO.File]::WriteAllText((Join-Path $prep.Out 'xingyi-probe.csv'), $sb.ToString(), [Text.UTF8Encoding]::new($false)); $names.Add('xingyi-probe.csv')
+                $rb = [byte[]]::new(3145729); [Random]::new().NextBytes($rb); [IO.File]::WriteAllBytes((Join-Path $prep.Out 'xingyi-probe.bin'), $rb); $names.Add('xingyi-probe.bin')
+            }
+            $rows = @(foreach ($n in $names) { $p = Join-Path $prep.Out $n; $r = XY67-Inspect $p $n; [ordered]@{ name = $n; size = [long]([IO.FileInfo]::new($p).Length); sha = (XY67-Sha $p); info = $r.Info } })
+            $mf = [ordered]@{ machine = [Environment]::MachineName; made = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'); files = $rows }
+            [IO.File]::WriteAllText((Join-Path $prep.Out 'MANIFEST67.json'), (ConvertTo-Json -InputObject $mf -Depth 5), [Text.UTF8Encoding]::new($false))
+            XY65-Tell ('  [验证] A 已生成 ' + $names.Count + ' 个文件和清单,SHA-256 已记录: ' + (($rows | ForEach-Object { $_.name + ' ' + (XY67-Sha12 $_.sha) + '…' }) -join ', ')) 'Cyan'
+            $text = '[验证] A 已交出 ' + $names.Count + ' 个文件和清单'
+        } else {
+            $mfile = @($prep.Files | Where-Object { $_.Name -eq 'MANIFEST67.json' })[0]
+            if (-not $mfile) { throw 'A 没有交来清单 MANIFEST67.json(A 那台需要用 CU 67.0 的启动器)' }
+            $man = [IO.File]::ReadAllText($mfile.Path) | ConvertFrom-Json
+            $lines = [Collections.Generic.List[string]]::new(); $bad = 0; $nOk = 0
+            foreach ($e in @($man.files)) {
+                $f = @($prep.Files | Where-Object { $_.Name -eq [string]$e.name })[0]
+                if (-not $f) { $bad++; $lines.Add(('  缺失   ' + $e.name + '   (A 清单里有,B 没收到)')); continue }
+                $sha = XY67-Sha $f.Path; $same = ($sha -eq [string]$e.sha) -and ([long]$f.Size -eq [long]$e.size)
+                $r = XY67-Inspect $f.Path $f.Name
+                if ($same -and $r.Ok) { $nOk++; $lines.Add(('  一致   ' + ([string]$e.name).PadRight(24) + (XY65-Size $f.Size).PadLeft(9) + '   SHA-256 ' + (XY67-Sha12 $sha) + '…   A 盘 = B 盘' + $(if ($r.Info) { '   ' + $r.Info } else { '' }))) }
+                else { $bad++; $lines.Add(('  不一致 ' + ([string]$e.name).PadRight(24) + (XY65-Size $f.Size).PadLeft(9) + '   A: ' + (XY67-Sha12 ([string]$e.sha)) + '…  B: ' + (XY67-Sha12 $sha) + '…' + $(if (-not $r.Ok) { '   WARN ' + $r.Why } else { '' }))) }
+            }
+            $good = ($bad -eq 0 -and $nOk -gt 0)
+            $rep = [Collections.Generic.List[string]]::new()
+            $rep.Add('Xingyi 交接验证 (CU 67.0)    时间: ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))
+            $rep.Add('A: ' + [string]$man.machine + '  (' + [string]$man.made + ')   ->   主机仓库   ->   B: ' + [Environment]::MachineName + $(if ([string]$man.machine -eq [Environment]::MachineName) { '    (同一台从机同时扮演 A 和 B)' } else { '' }))
+            $rep.Add('B 取回用时: ' + $prep.Ms + ' ms')
+            foreach ($l in $lines) { $rep.Add($l) }
+            if ($good) { $rep.Add('结论: [验证通过] ' + $nOk + ' 个文件从 A 的磁盘经主机到 B 的磁盘,逐字节一致(SHA-256),Office 文件结构完整。') }
+            else { $rep.Add('结论: [验证未通过] ' + $bad + ' 个文件有问题,见上面标记。') }
+            [IO.File]::WriteAllText((Join-Path $prep.Out 'VERIFY67.txt'), ($rep -join "`r`n"), [Text.UTF8Encoding]::new($false))
+            $text = $(if ($good) { '[验证通过] ' + $nOk + ' 个文件逐字节一致' } else { '[验证未通过] ' + $bad + ' 个文件有问题' })
+            foreach ($l in $rep) { XY65-Tell ('  ' + $l) $(if ($l -match '\[验证通过\]') { 'Green' } elseif ($l -match '未通过|不一致|缺失') { 'Red' } else { 'Gray' }) }
+        }
+    } catch { XY67-ProbeFail $a $id (XY65-Err $_) $sw; return }
+    $cap = [pscustomobject]@{ Done = $text; Lines = @() }
+    try { $res = XY65-Deliver $cur $cap @{ state = 'done'; result = $text } }
+    catch { XY67-ProbeFail $a $id ('文件没能交到主机: ' + (XY65-Err $_)) $sw; return }
+    if ($pr.Kind -eq 'take') { if ($good) { $y.ProbeOk++ } else { $y.ProbeBad++ } }
+    if ([string]$a.CurId -eq $id) { try { $a.Finish($(if ($good) { 'done' } else { 'error' }), [string]$res.result, $sw.ElapsedMilliseconds) } catch { } }
+}
+function CU45-SlaveRun([string]$task, $resume) {
+    $y = $script:C67; $o = $script:C67O['CU45-SlaveRun']
+    if (-not $y.On) { & $o $task $resume; return }
+    $c = $script:C45; $a = $c.Agent; $pr = $null
+    try { if ($a -and $a.CurId -and [string]$script:C44.LastFrom -eq 'cluster') { $pr = XY67-ParseProbe ([string]$a.CurTask) } } catch { $pr = $null }
+    if (-not $pr) { & $o $task $resume; return }
+    XY67-ProbeRun $pr $a
+}
+
+# ---------------------------------------------------------------- status + commands: /cu67  /test67  /verify67
+function CU67-Status {
+    $y = $script:C67
+    CU-Say ('  CU 67.0 交接验证: ' + $(if ($y.On) { '开启' } else { '关闭 (CU67=off,与 66.0 相同)' })) 'Cyan'
+    CU-Say ('    交出前 / 收到后检查过的 Office 文件 ' + $y.Checked + ' + ' + $y.Verified + ' 个,发现不完整 ' + $y.Bad + ' 个   |   验证探针: 做过 ' + $y.Probes + ' 步,通过 ' + $y.ProbeOk + ',未通过 ' + $y.ProbeBad) 'Gray'
+    foreach ($l in @($y.Log | Select-Object -Last 4)) { CU-Say ('    ' + $l) 'DarkGray' }
+    CU-Say '  命令: /verify67 [从机A] [从机B] [file="A 机器上的文件路径"]  (在主机)   /cu67   /test67   关闭: CU67=off' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C67O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu67|test67)(\s|$)') { try { if ($line -match '^/test67') { [void](CU67-SelfTest) } else { CU67-Status } } catch { CU-Say ('  cu67: ' + (XY65-Err $_)) 'Red' }; continue }
+        if ($line -and $line -match '^/verify67(\s|$)') {
+            if (-not $script:C67.On) { CU-Say '  /verify67 已关闭 (CU67=off)' 'Yellow'; continue }
+            try { XY67-Verify $line } catch { CU-Say ('验证失败:' + (XY65-Err $_)) 'Red' }; continue
+        }
+        return $line
+    }
+}
+
+# ================================================================ self-test: real Office files, the real Pump, the real hub + agents + depot on loopback (no desktop, no browser, no internet)
+function CU67-SelfTest {
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $script:C67T.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $script:C67T.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $script:C67T = @{ Ok = 0; Bad = 0 }; $z = $script:C65; $y = $script:C67; $c = $script:C45
+    CU-Say 'CU 67.0 self-test (handoff verification)' 'Cyan'
+    if (-not (XY65-Compile)) { CU-Say '  FAIL  the C# file channel does not compile' 'Red'; return $false }
+    if (-not ('CU45.Hub' -as [type])) { [void](CU43-Compile $script:C45Cs 'CU45.Hub') }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xy67t-' + [guid]::NewGuid().ToString('N')); [void][IO.Directory]::CreateDirectory($tmp)
+    $keep = @{ On = $z.On; Base = $z.Base; Force = $z.Force; Keys = $z.Keys; HO = $z.HostsOverride; SO = $z.SecretOverride; SR = $z.ScanRoots; Hub = $c.Hub; Agent = $c.Agent; Cap = $c.Cap; Last = $c.Last
+        OSR = $script:C67O['CU45-SlaveRun']; LF = $script:C44.LastFrom; Depot = $z.Depot; DP = $z.DepotPort; Ext = $z.Ext; Root = $z.Root; Cur = $z.Cur; Pruned = $z.Pruned
+        EH = $env:XY_HANDOFF_DIR; ED = $env:XY_DEPOT_DIR; EP = $env:CU65_PORT; Groups = @($z.Groups); YOn = $y.On; OOn = [Xy65.Office]::On }
+    $hub = $null; $ags = @(); $sinks = @()
+    try {
+        $y.On = $true; [Xy65.Office]::On = $true
+        $z.On = $true; $z.Force = $true; $z.Base = ''; $z.Pruned = $true; $z.Depot = $null; $z.DepotPort = 0; $z.Ext = 0; $z.Keys = $null; $z.Cur = $null
+        $env:XY_HANDOFF_DIR = Join-Path $tmp 'handoff'; $env:XY_DEPOT_DIR = Join-Path $tmp 'depot'; $env:CU65_PORT = [string](Get-Random -Minimum 41000 -Maximum 47000)
+        $z.Good = ''; $z.SecretOverride = 'ABCD-EFGH-JKMN'; $z.HostsOverride = @('203.0.113.9', '127.0.0.1'); $z.ScanRoots = @((Join-Path $tmp 'scan'))
+        # --- 1. the Office check (pure)
+        $od = Join-Path $tmp 'office'; [void][IO.Directory]::CreateDirectory($od)
+        $chk = { param([string]$p) $i = ''; $w = [string][Xy65.Office]::Check($p, [ref]$i); return @{ Why = $w; Info = $i } }
+        $d1 = Join-Path $od 'a.docx'; XY67-MakeDocx $d1 5; $r = & $chk $d1
+        & $t 'office: a whole docx passes and says what it holds (5 paragraphs)' ($r.Why -eq '' -and $r.Info -eq 'docx · 5 个段落') ($r.Why + '|' + $r.Info)
+        $x1 = Join-Path $od 'a.xlsx'; XY67-MakeXlsx $x1; $r = & $chk $x1
+        & $t 'office: a whole xlsx passes (1 sheet)' ($r.Why -eq '' -and $r.Info -eq 'xlsx · 1 个工作表') ($r.Why + '|' + $r.Info)
+        $px = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'; $p1 = Join-Path $od 'a.pptx'
+        XY67-Zip $p1 ([ordered]@{ '[Content_Types].xml' = $px + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>'; 'ppt/presentation.xml' = $px + '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:presentation>'; 'ppt/slides/slide1.xml' = '<p:sld xmlns:p="x"></p:sld>'; 'ppt/slides/slide2.xml' = '<p:sld xmlns:p="x"></p:sld>'; 'ppt/slides/slide3.xml' = '<p:sld xmlns:p="x"></p:sld>' })
+        $r = & $chk $p1; & $t 'office: a whole pptx passes and counts its slides (3)' ($r.Why -eq '' -and $r.Info -eq 'pptx · 3 张幻灯片') ($r.Why + '|' + $r.Info)
+        $bytes = [IO.File]::ReadAllBytes($d1); $tr = Join-Path $od 'trunc.docx'; [IO.File]::WriteAllBytes($tr, $bytes[0..([int]($bytes.Length / 2))])
+        $r = & $chk $tr; & $t 'office: a docx cut in half (still being written) is refused' ($r.Why -ne '') $r.Why
+        $pt = Join-Path $od 'text.docx'; [IO.File]::WriteAllText($pt, 'this is only text, the model never made a real Word file'); $r = & $chk $pt
+        & $t 'office: plain text saved as .docx is refused, in plain words' ($r.Why -like '*不是 Office 压缩包*') $r.Why
+        $ole = Join-Path $od 'old.pptx'; [IO.File]::WriteAllBytes($ole, [byte[]](0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0)); $r = & $chk $ole
+        & $t 'office: an old-format / password-protected file is recognised' ($r.Why -like '*旧格式或带密码*') $r.Why
+        $em = Join-Path $od 'empty.xlsx'; [IO.File]::WriteAllBytes($em, [byte[]]@()); $r = & $chk $em; & $t 'office: an empty file is refused' ($r.Why -eq '文件是空的') $r.Why
+        $nm = Join-Path $od 'nomain.docx'; XY67-Zip $nm ([ordered]@{ '[Content_Types].xml' = $px + '<Types></Types>'; 'readme.txt' = 'x' }); $r = & $chk $nm
+        & $t 'office: a package without its main part is refused' ($r.Why -like '*word/document.xml*') $r.Why
+        $op = Join-Path $od 'open.docx'; XY67-Zip $op ([ordered]@{ '[Content_Types].xml' = $px + '<Types></Types>'; 'word/document.xml' = $px + '<w:document xmlns:w="x"><w:body><w:p>' }); $r = & $chk $op
+        & $t 'office: a main part whose XML was never closed is refused' ($r.Why -like '*没有写完整*') $r.Why
+        $big = Join-Path $od 'big.docx'; $bp = ''; for ($i = 0; $i -lt 400; $i++) { $bp += ('<w:p><w:r><w:t>paragraph ' + $i + ' ' + ('lorem ipsum ' * 40) + '</w:t></w:r></w:p>') }
+        $rg = [Random]::new(7); $rs = [Text.StringBuilder]::new(); for ($i = 0; $i -lt 300000; $i++) { [void]$rs.Append([char](33 + $rg.Next(90))) }
+        XY67-Zip $big ([ordered]@{ '[Content_Types].xml' = $px + '<Types xmlns="x"></Types>'; 'word/document.xml' = $px + '<w:document xmlns:w="x"><w:body>' + $bp + '</w:body></w:document>'; 'word/media/blob.bin' = $rs.ToString() })
+        $bb = [IO.File]::ReadAllBytes($big); $mid = [int]($bb.Length * 0.6); for ($i = $mid; $i -lt $mid + 40; $i++) { $bb[$i] = [byte](($bb[$i] -bxor 0x5A) -band 0xFF) }; $cr = Join-Path $od 'corrupt.docx'; [IO.File]::WriteAllBytes($cr, $bb)
+        $r1 = & $chk $big; $r2 = & $chk $cr
+        & $t 'office: a larger docx passes, the same file with damaged bytes inside is refused' ($r1.Why -eq '' -and $r2.Why -ne '') ($r1.Why + ' | ' + $r2.Why)
+        & $t 'office: only docx / pptx / xlsx family names are judged (a .csv or .md is never refused)' ([Xy65.Office]::Is('x.PPTX') -and [Xy65.Office]::Is('a.xlsm') -and -not [Xy65.Office]::Is('a.csv') -and -not [Xy65.Office]::Is('a.doc') -and -not [Xy65.Office]::Is('report.md'))
+        $ip = XY67-Inspect (Join-Path $od 'text.docx') 'notes.txt'; & $t 'inspect: a file that is not an Office name is never judged' ((-not $ip.Office) -and $ip.Ok)
+        # --- 2. probe marker + plan
+        $hx = XY67-Hex 'D:\我的 工作\汇报 v2.pptx'; $pp = XY67-ParseProbe ("do`n[XY67 probe=make f=" + $hx + ']')
+        & $t 'marker: the file path (spaces, Chinese) survives the trip through the step text' ($pp -and $pp.Kind -eq 'make' -and $pp.File -eq 'D:\我的 工作\汇报 v2.pptx')
+        & $t 'marker: a broken probe marker is ignored (the step then runs as any other step)' (-not (XY67-ParseProbe '[XY67 probe=hack]') -and -not (XY67-ParseProbe 'plain') -and -not (XY67-ParseProbe '[XY67 probe=make f=zz]') -and (XY67-ParseProbe '[XY67 probe=take f=abc]').File -eq '')
+        $N = { param($n, $alive, $key, $busy) [pscustomobject]@{ name = $n; local = $false; alive = $alive; hasKey = $key; busy = $busy } }
+        $two = @((& $N 'PC-B' $true $true $false), (& $N 'PC-A' $true $true $false), [pscustomobject]@{ name = 'HOST'; local = $true; alive = $true; hasKey = $true; busy = $false })
+        $pl = XY67-Plan '/verify67' $two
+        & $t 'plan: two idle slaves -> A makes, B takes (needs A), no model involved' ($pl.tasks.Count -eq 2 -and $pl.tasks[0].node -eq 'PC-A' -and $pl.tasks[1].node -eq 'PC-B' -and $pl.tasks[1].needs[0] -eq 'xy67a' -and $pl.tasks[0].task -match 'probe=make' -and $pl.tasks[1].task -match 'probe=take')
+        $pl = XY67-Plan '/verify67' @((& $N 'ONLY' $true $true $false), [pscustomobject]@{ name = 'HOST'; local = $true; alive = $true; hasKey = $true; busy = $false })
+        & $t 'plan: ONE slave (your two-PC setup) -> it plays A and B, and the plan says so' ($pl.tasks[0].node -eq 'ONLY' -and $pl.tasks[1].node -eq 'ONLY' -and $pl.reason -match '只有一台从机')
+        $pl = XY67-Plan '/verify67 PC-A file="D:\我的 工作\汇报 v2.pptx"' $two
+        & $t 'plan: file="..." (a real file on A, quoted path with spaces) is carried to slave A' ((XY67-ParseProbe $pl.tasks[0].task).File -eq 'D:\我的 工作\汇报 v2.pptx' -and $pl.tasks[1].node -eq 'PC-A')
+        $e1 = ''; try { [void](XY67-Plan '/verify67 PC-X' $two) } catch { $e1 = $_.Exception.Message }
+        $e2 = ''; try { [void](XY67-Plan '/verify67' @((& $N 'OFF' $false $true $false), (& $N 'BUSY' $true $true $true), (& $N 'NOKEY' $true $false $false))) } catch { $e2 = $_.Exception.Message }
+        & $t 'plan: an unknown / offline / busy / key-less slave is refused with a reason' ($e1 -match '不唯一' -and $e2 -match '没有在线')
+        $e3 = ''; try { XY67-Verify '/verify67' } catch { $e3 = $_.Exception.Message }
+        & $t 'verify: /verify67 on a PC that is not the scheduling master says so, and does nothing' ($e3 -match '调度主机')
+        # --- 3. the 66.0 pump no longer sends a half-written Office file
+        $dm = Join-Path $tmp 'depot-pump'; [void][IO.Directory]::CreateDirectory($dm)
+        $hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T67-MASTER'); $hub.SetLocal('T67-MASTER', 'Test', 4, 8, $false, [string[]]@('local')); $hp = $hub.Start(0); $c.Hub = $hub
+        $dep = XY65-DepotStart; $k1 = [Xy65.Safe]::Keys('ABCD-EFGH-JKMN')
+        $runPump = {
+            param([string]$sub)
+            $pd = Join-Path $tmp $sub; [void][IO.Directory]::CreateDirectory($pd); Copy-Item $d1 (Join-Path $pd 'good.docx'); Copy-Item $tr (Join-Path $pd 'half.pptx'); [IO.File]::WriteAllText((Join-Path $pd 'notes.txt'), 'hello')
+            (Get-Item (Join-Path $pd 'good.docx')).LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-5); (Get-Item (Join-Path $pd 'half.pptx')).LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-5); (Get-Item (Join-Path $pd 'notes.txt')).LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-5)
+            $pm = [Xy65.Pump]::new($k1, [string[]]@('127.0.0.1'), [int[]]@([int]$z.DepotPort), 'g67p', $sub, $pd); $pm.Start()
+            $dl = [DateTime]::Now.AddSeconds(12); $pdir = Join-Path (Join-Path $env:XY_DEPOT_DIR 'g67p') $sub
+            while ([DateTime]::Now -lt $dl) { if ((Test-Path (Join-Path $pdir 'good.docx')) -and (Test-Path (Join-Path $pdir 'notes.txt'))) { Start-Sleep -Seconds 3; break }; Start-Sleep -Milliseconds 200 }
+            $pm.Stop(5000); return @{ Dir = $pdir; Pushed = $pm.Pushed }
+        }
+        $pr1 = & $runPump 'on'
+        & $t 'pump: a finished docx and a text file are sent while the step works; the half-written pptx is NOT' ((Test-Path (Join-Path $pr1.Dir 'good.docx')) -and (Test-Path (Join-Path $pr1.Dir 'notes.txt')) -and -not (Test-Path (Join-Path $pr1.Dir 'half.pptx')) -and $pr1.Pushed -eq 2) ('pushed ' + $pr1.Pushed)
+        [Xy65.Office]::On = $false; $pr0 = & $runPump 'off'; [Xy65.Office]::On = $true
+        & $t 'pump: with CU67=off it behaves exactly like 66.0 (the half-written file is sent too)' ((Test-Path (Join-Path $pr0.Dir 'half.pptx')) -and $pr0.Pushed -eq 3) ('pushed ' + $pr0.Pushed)
+        # --- 4. a slave's delivery is checked and reported
+        $base = XY65-Base; $o1 = XY65-Fresh (Join-Path (Join-Path $base 'out') 'sx'); Copy-Item $d1 (Join-Path $o1 'ok.docx'); Copy-Item $pt (Join-Path $o1 'fake.docx'); [IO.File]::WriteAllText((Join-Path $o1 'n.md'), 'x')
+        $cur = @{ Id = 'g.sx'; Grp = 'g'; Stp = 'sx'; Out = $o1; Role = 'last'; T0 = [DateTime]::UtcNow }
+        $lst = @(XY65-Collect $cur); $ck = @($cur.Checks)
+        & $t 'collect: every Office file of a step is checked, the fake docx is flagged, a markdown file is not judged' ($lst.Count -eq 3 -and $ck.Count -eq 2 -and @($ck | Where-Object { -not $_.Ok }).Count -eq 1 -and (@($ck | Where-Object { -not $_.Ok })[0].Name -eq 'fake.docx'))
+        $rf = XY65-ResultFile $cur ([pscustomobject]@{ Done = 'x'; Lines = @() }) @{ state = 'done' }; $rt = [IO.File]::ReadAllText($rf)
+        & $t 'RESULT.txt: carries a "file check" section with OK / WARN lines' ($rt -match '文件检查' -and $rt -match 'OK\s+ok\.docx' -and $rt -match 'WARN\s+fake\.docx')
+        $y.On = $false; $cur2 = @{ Id = 'g.sx'; Grp = 'g'; Stp = 'sx'; Out = $o1; Role = 'last'; T0 = [DateTime]::UtcNow }; $l2 = @(XY65-Collect $cur2); $y.On = $true
+        & $t 'CU67=off: collect returns the same files and judges nothing' (@($l2 | Where-Object { $_.Name -ne 'RESULT.txt' }).Count -eq 3 -and -not $cur2.ContainsKey('Checks'))
+        $note = XY65-Note ([pscustomobject]@{ Role = 'last' }) ([pscustomobject]@{ Out = 'C:\A$B\out\s2'; Empty = @(); Files = @([pscustomobject]@{ From = 's1'; Path = 'C:\A$B\in\s2\from-s1\ok.docx'; Size = 2048; Name = 'ok.docx'; Info = 'docx · 5 个段落'; Warn = '' }, [pscustomobject]@{ From = 's1'; Path = 'C:\A$B\in\s2\from-s1\fake.docx'; Size = 55; Name = 'fake.docx'; Info = ''; Warn = '内容不是 Office 压缩包' }) })
+        & $t 'note: the next model is told what each file is, and that a broken one must be reported, not pretended' ($note -match 'docx · 5 个段落 · 字节已核对' -and $note -match '不要假装读取' -and $note -match 'fake\.docx \(内容不是 Office 压缩包\)')
+        # --- 5. /verify67 for real: hub + 2 agents + depot, no model
+        foreach ($nm in 'T67-A', 'T67-B') {
+            $info = '{"name":"' + $nm + '","os":"Test","cores":2,"mem":4,"win":false,"hasKey":true,"tags":["gui"]}'
+            $ag = [CU45.Agent]::new('ABCD-EFGH-JKMN', 'xy67-' + $nm, $info, [string[]]@("127.0.0.1:$hp")); $ag.AutoDiscover = $false
+            $sk = [Collections.Concurrent.BlockingCollection[string]]::new(); $ag.Sink = $sk; $ag.Start(); $ags += $ag; $sinks += , $sk
+        }
+        $dl = [DateTime]::Now.AddSeconds(15); while (@($ags | Where-Object { $_.Connected }).Count -lt 2 -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+        & $t 'hub: two real agents are connected' (@($ags | Where-Object { $_.Connected }).Count -eq 2)
+        $runSlave = {
+            param($i)
+            $item = ''; if (-not $sinks[$i].TryTake([ref]$item, 15000)) { return $null }
+            $j = $item | ConvertFrom-Json; $c.Agent = $ags[$i]; $script:C44.LastFrom = 'cluster'
+            CU45-SlaveRun ([string]$j.text) $null; return [string]$j.text
+        }
+        $addPlan = { param($grp, $plan) [void](XY65-Annotate $plan); foreach ($s in $plan.tasks) { $hub.AddJob($grp, ($grp + '.' + $s.id), [string]$s.title, [string]$s.task, [string[]]@($s.needs | ForEach-Object { $grp + '.' + $_ }), [string]$s.node, [string[]]@(), 1) }; $hub.Schedule() }
+        $state = { param($grp, $id) (@(($hub.Jobs($grp) | ConvertFrom-Json)) | Where-Object { $_.id -eq ($grp + '.' + $id) }) }
+        $twoNodes = @((& $N 'T67-A' $true $true $false), (& $N 'T67-B' $true $true $false))
+        $grp = 'g67a'; & $addPlan $grp (XY67-Plan '/verify67' $twoNodes)
+        $ta = & $runSlave 0
+        & $t 'verify: slave A got the "make" step with the handoff marker' ($ta -and $ta -match 'probe=make' -and $ta -match 'role=first')
+        $dl = [DateTime]::Now.AddSeconds(10); $ja = $null; while ([DateTime]::Now -lt $dl) { $ja = & $state $grp 'xy67a'; if ($ja.state -eq 'done') { break }; Start-Sleep -Milliseconds 50 }
+        $dpa = Join-Path (Join-Path $env:XY_DEPOT_DIR $grp) 'xy67a'
+        & $t 'verify: A reported done and its files + manifest are in the master depot' ($ja.state -eq 'done' -and (Test-Path (Join-Path $dpa 'MANIFEST67.json')) -and (Test-Path (Join-Path $dpa 'xingyi-probe.docx')) -and (Test-Path (Join-Path $dpa 'xingyi-probe.bin')) -and ([IO.FileInfo](Join-Path $dpa 'xingyi-probe.bin')).Length -eq 3145729) ([string]$ja.state)
+        $tb = & $runSlave 1
+        $dl = [DateTime]::Now.AddSeconds(10); while (-not $hub.GroupDone($grp) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+        $jb = & $state $grp 'xy67b'; $rep = Join-Path (Join-Path (Join-Path $env:XY_DEPOT_DIR $grp) 'xy67b') 'VERIFY67.txt'; $rt = ''; if (Test-Path $rep) { $rt = [IO.File]::ReadAllText($rep) }
+        & $t 'verify: B (the other slave) took the files, compared them with A''s manifest -> [验证通过], step done' ($tb -and $tb -match 'probe=take' -and $jb.state -eq 'done' -and $rt -match '\[验证通过\] 4 个文件' -and $jb.result -match '验证通过') ($rt + '|' + $jb.state)
+        & $t 'verify: the report lists every file with its SHA-256 and "A 盘 = B 盘", and the Office files say what they are' ($rt -match 'xingyi-probe\.docx.*A 盘 = B 盘.*docx · 5 个段落' -and $rt -match 'xingyi-probe\.xlsx.*xlsx · 1 个工作表' -and $rt -match 'xingyi-probe\.bin' -and $rt -match 'xingyi-probe\.csv')
+        $shaBin = (Get-FileHash -Algorithm SHA256 (Join-Path $dpa 'xingyi-probe.bin')).Hash.ToLowerInvariant()
+        & $t 'verify: the SHA-256 in the report is the real SHA-256 of the file in the depot' ($rt -match [regex]::Escape($shaBin.Substring(0, 12)))
+        $z.Groups.Clear(); XY67-Report $grp; & $t 'verify: the master prints the report and keeps it' ($y.LastReport -match '\[验证通过\]')
+        # one slave plays A and B, with a REAL file chosen on A (a path with spaces and Chinese)
+        $rd = Join-Path $tmp '我的 工作'; [void][IO.Directory]::CreateDirectory($rd); $rw = Join-Path $rd '汇报 v2.docx'; XY67-MakeDocx $rw 9; $rwSha = (Get-FileHash -Algorithm SHA256 $rw).Hash.ToLowerInvariant()
+        $grp2 = 'g67b'; & $addPlan $grp2 (XY67-Plan ('/verify67 T67-A file="' + $rw + '"') $twoNodes)
+        $ta2 = & $runSlave 0; $tb2 = & $runSlave 0
+        $dl = [DateTime]::Now.AddSeconds(10); while (-not $hub.GroupDone($grp2) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+        $rep2 = Join-Path (Join-Path (Join-Path $env:XY_DEPOT_DIR $grp2) 'xy67b') 'VERIFY67.txt'; $rt2 = ''; if (Test-Path $rep2) { $rt2 = [IO.File]::ReadAllText($rep2) }
+        & $t 'verify: ONE slave plays A and B with a real file picked on A -> same bytes, docx structure confirmed, report says "同一台从机"' ($ta2 -and $tb2 -and $rt2 -match '\[验证通过\] 1 个文件' -and $rt2 -match '汇报 v2\.docx' -and $rt2 -match 'docx · 9 个段落' -and $rt2 -match '同一台从机' -and $rt2 -match [regex]::Escape($rwSha.Substring(0, 12))) $rt2
+        $inB = @(Get-ChildItem -LiteralPath (Join-Path (Join-Path $base 'in') 'xy67b') -Recurse -Filter '汇报 v2.docx' -File)
+        & $t 'verify: the file really exists on "B" under in\xy67b\from-xy67a and equals the original byte for byte' ($inB.Count -eq 1 -and (Get-FileHash -Algorithm SHA256 $inB[0].FullName).Hash.ToLowerInvariant() -eq $rwSha)
+        # --- 6. it must NEVER pass when something is wrong
+        $grp3 = 'g67c'; & $addPlan $grp3 (XY67-Plan '/verify67' $twoNodes)
+        $null = & $runSlave 0
+        $dl = [DateTime]::Now.AddSeconds(10); while ([DateTime]::Now -lt $dl) { $ja = & $state $grp3 'xy67a'; if ($ja.state -eq 'done') { break }; Start-Sleep -Milliseconds 50 }
+        $dpc = Join-Path (Join-Path $env:XY_DEPOT_DIR $grp3) 'xy67a'; $tb3 = [IO.File]::ReadAllBytes((Join-Path $dpc 'xingyi-probe.bin')); $tb3[1000] = [byte](($tb3[1000] -bxor 0xFF) -band 0xFF); [IO.File]::WriteAllBytes((Join-Path $dpc 'xingyi-probe.bin'), $tb3)
+        $bad0 = $y.ProbeBad; $f0 = $z.Fail; $null = & $runSlave 1; Start-Sleep -Milliseconds 800
+        $jb3 = & $state $grp3 'xy67b'; $rep3 = Join-Path (Join-Path (Join-Path $env:XY_DEPOT_DIR $grp3) 'xy67b') 'VERIFY67.txt'; $rt3 = ''; if (Test-Path $rep3) { $rt3 = [IO.File]::ReadAllText($rep3) }
+        & $t 'verify: a file damaged in the depot is NOT passed (the step fails, nothing says 验证通过)' ($jb3.state -ne 'done' -and $rt3 -notmatch '\[验证通过\]' -and ($y.ProbeBad -gt $bad0 -or $z.Fail -gt $f0)) ([string]$jb3.state + '|' + $rt3)
+        $grp4 = 'g67d'; & $addPlan $grp4 (XY67-Plan '/verify67 T67-A file="C:\no\such\file.pptx"' $twoNodes); $null = & $runSlave 0; Start-Sleep -Milliseconds 800
+        $ja4 = & $state $grp4 'xy67a'; & $t 'verify: a file that does not exist on A fails step 1 with the reason (no false pass)' ($ja4.state -ne 'done') ([string]$ja4.state)
+        # --- 7. every other step passes straight through to the 66.0 layer
+        $script:C67T.Seen = ''; $script:C67O['CU45-SlaveRun'] = { param([string]$task, $resume) $script:C67T.Seen = $task }
+        $c.Agent = $ags[0]; $script:C44.LastFrom = 'cluster'; CU45-SlaveRun 'an ordinary step' $null
+        & $t 'passthrough: an ordinary step (no probe marker) goes to the 66.0 layer untouched' ($script:C67T.Seen -eq 'an ordinary step')
+        $script:C67O['CU45-SlaveRun'] = $keep.OSR
+    } catch { & $t ('self-test aborted: ' + $_.Exception.Message + ' @ ' + $_.InvocationInfo.ScriptLineNumber) $false }
+    finally {
+        $script:C67O['CU45-SlaveRun'] = $keep.OSR
+        foreach ($ag in $ags) { try { $ag.Stop() } catch { } }
+        try { XY65-DepotStop } catch { }
+        try { if ($hub) { $hub.Stop() } } catch { }
+        $z.On = $keep.On; $z.Base = $keep.Base; $z.Force = $keep.Force; $z.Keys = $keep.Keys; $z.HostsOverride = $keep.HO; $z.SecretOverride = $keep.SO; $z.ScanRoots = $keep.SR; $z.Depot = $keep.Depot; $z.DepotPort = $keep.DP; $z.Ext = $keep.Ext; $z.Root = $keep.Root; $z.Cur = $keep.Cur; $z.Pruned = $keep.Pruned
+        $c.Hub = $keep.Hub; $c.Agent = $keep.Agent; $c.Cap = $keep.Cap; $c.Last = $keep.Last; $script:C44.LastFrom = $keep.LF; $y.On = $keep.YOn; [Xy65.Office]::On = $keep.OOn
+        $env:XY_HANDOFF_DIR = $keep.EH; $env:XY_DEPOT_DIR = $keep.ED; $env:CU65_PORT = $keep.EP; $z.Groups.Clear(); foreach ($g in $keep.Groups) { $z.Groups.Add($g) }
+        try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+    }
+    $T = $script:C67T; CU-Say ('CU 67.0 self-test: ' + $T.Ok + ' passed, ' + $T.Bad + ' failed') $(if ($T.Bad) { 'Red' } else { 'Green' })
+    return ($T.Bad -eq 0)
+}
+try { Write-Host '  CU 67.0 verification layer: docx / pptx / xlsx are checked before and after a handoff, the pump never sends a half-written one, and /verify67 proves slave A -> master -> slave B byte for byte without a model   (/verify67, /cu67, /test67, CU67=off)' -ForegroundColor DarkCyan } catch { }
+'@
+if ('Xy65.Office' -as [type]) { try { [Xy65.Office]::On = ($env:CU67 -ne 'off') } catch { } }
+if ($env:CU67 -ne 'off' -and $script:C65 -and $script:C65.On -and ('Xy65.Office' -as [type])) {
+    try { . ([scriptblock]::Create($xyL67.Replace("`r`n", "`n"))) }
+    catch {
+        if ($script:C67) { $script:C67.On = $false }; try { [Xy65.Office]::On = $false } catch { }
+        Write-Host ('  CU 67.0 层没有启用，已退回 66.0：' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
+# 自检模式：$env:CU67_TEST=1 → 只跑 CU 67.0 的自检（本机回环：真实的引擎主机 + 真实从机 + 真实文件通道，不碰桌面、不开浏览器），然后退出
+if ($env:CU67_TEST -eq '1') {
+    if ($script:C67 -and $script:C67.On) { $xyOk67 = @(CU67-SelfTest)[-1]; exit $(if ($xyOk67) { 0 } else { 1 }) }
+    Write-Host '  CU 67.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
 # 自检模式：$env:CU65_TEST=1 → 只跑 CU 65.0 的自检（本机回环：真实的引擎主机 + 真实从机 + 真实文件通道，不碰桌面、不开浏览器），然后退出
 if ($env:CU65_TEST -eq '1' -or $env:CU66_TEST -eq '1') {
     if ($script:C65 -and $script:C65.On) { $xyOk65 = @(CU65-SelfTest)[-1]; exit $(if ($xyOk65) { 0 } else { 1 }) }
