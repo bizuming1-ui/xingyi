@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 68.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 69.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -606,16 +606,41 @@ namespace Xy
     {
         readonly List<string> cands = new List<string>(); TcpListener lsn; Thread th; volatile bool stop;
         public int Port; public volatile string Good = "", Last = "", LastErr = ""; public int LastMs = -1;
-        public long Conns, Ok, Fail, BytesUp, BytesDown; public int DialMs = 6000, StepMs = 1200, Active;
+        public long Conns, Ok, Fail, BytesUp, BytesDown, Cuts; public int DialMs = 6000, StepMs = 1200, Active;
+        // 69.0: a line whose request has not been answered for SilentMs is dead (a poll is answered within 6 s): cut it so the engine redials at once. 0 = off (68.0 behaviour)
+        public static int DefaultSilentMs = 0; public int SilentMs = DefaultSilentMs;
+        sealed class Live { public TcpClient C; public Socket Up; public volatile bool Wait; public long Since; }
+        readonly ConcurrentDictionary<Live, bool> live = new ConcurrentDictionary<Live, bool>();
         public readonly ConcurrentQueue<string> Events = new ConcurrentQueue<string>();
         public Link(IEnumerable<string> c) { cands.AddRange(c.Where(x => !string.IsNullOrWhiteSpace(x))); }
         public string[] Cands() { lock (cands) return cands.ToArray(); }
+        void Watch()
+        {
+            while (!stop)
+            {
+                Thread.Sleep(500);
+                int lim = SilentMs; if (lim <= 0) continue;
+                long now = Environment.TickCount64;
+                foreach (var kv in live)
+                {
+                    var lv = kv.Key;
+                    if (lv.Wait && now - lv.Since > lim)
+                    {
+                        lv.Wait = false; Interlocked.Increment(ref Cuts);
+                        LastErr = "the master did not answer for " + (lim / 1000) + " s - the path is dead, reconnecting";
+                        Ev("no answer for " + ((now - lv.Since) / 1000) + " s - line cut, the engine reconnects at once");
+                        Kill(lv.C, lv.Up);
+                    }
+                }
+            }
+        }
         void Ev(string t) { Events.Enqueue(t); if (Events.Count > 100) { string x; Events.TryDequeue(out x); } }
         public int Start()
         {
             lsn = new TcpListener(IPAddress.Loopback, 0); lsn.Start(32);
             Port = ((IPEndPoint)lsn.LocalEndpoint).Port;
             th = new Thread(AcceptLoop) { IsBackground = true, Name = "xy-link" }; th.Start();
+            new Thread(Watch) { IsBackground = true, Name = "xy-link-watch" }.Start();
             return Port;
         }
         public void Stop() { stop = true; try { lsn.Stop(); } catch { } }
@@ -686,12 +711,13 @@ namespace Xy
         void Pump(TcpClient c, Socket up)
         {
             var a = c.GetStream(); var b = new NetworkStream(up, false);
-            var t = new Thread(() => { Copy(b, a, true); Kill(c, up); }) { IsBackground = true }; t.Start();
-            Copy(a, b, false); Kill(c, up);
+            var lv = new Live { C = c, Up = up }; live[lv] = true;
+            var t = new Thread(() => { Copy(b, a, true, lv); Kill(c, up); }) { IsBackground = true }; t.Start();
+            try { Copy(a, b, false, lv); Kill(c, up); } finally { bool rm; live.TryRemove(lv, out rm); }
             t.Join(3000);
         }
         static void Kill(TcpClient c, Socket up) { try { c.Close(); } catch { } try { up.Close(); } catch { } }
-        void Copy(Stream src, Stream dst, bool down)
+        void Copy(Stream src, Stream dst, bool down, Live lv)
         {
             var buf = new byte[16384];
             try
@@ -699,6 +725,7 @@ namespace Xy
                 int n;
                 while ((n = src.Read(buf, 0, buf.Length)) > 0)
                 {
+                    if (down) lv.Wait = false; else if (!lv.Wait) { lv.Since = Environment.TickCount64; lv.Wait = true; }
                     dst.Write(buf, 0, n); dst.Flush();
                     if (down) Interlocked.Add(ref BytesDown, n); else Interlocked.Add(ref BytesUp, n);
                 }
@@ -3983,6 +4010,298 @@ if ($env:CU68 -ne 'off' -and $script:C67 -and $script:C67.On) {
         if ($script:C68) { $script:C68.On = $false }
         Write-Host ('  CU 68.0 层没有启用，已退回 67.0：' + $_.Exception.Message) -ForegroundColor Yellow
     }
+}
+# CU 69.0 层（断线续跑）：任何一步失败 → 自动退回 68.0；CU69=off 即精确的 68.0（引擎文件、62.0–68.0 各层、文件通道线路协议、所有界面文字一个字节没动）
+$xy69Cs = @'
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+namespace Xy69
+{
+    public sealed class Chaos
+    {
+        readonly string host; readonly int port; TcpListener l; volatile bool stop; readonly List<Socket> socks = new List<Socket>();
+        public int Port; public volatile bool Hole; public volatile int DelayMs; public long Conns;
+        public Chaos(string h, int p) { host = h; port = p; }
+        public int Start() { l = new TcpListener(IPAddress.Loopback, 0); l.Start(32); Port = ((IPEndPoint)l.LocalEndpoint).Port; new Thread(Loop) { IsBackground = true }.Start(); return Port; }
+        public void Stop() { stop = true; try { l.Stop(); } catch { } Cut(); }
+        void Loop() { while (!stop) { try { var c = l.AcceptSocket(); new Thread(() => Serve(c)) { IsBackground = true }.Start(); } catch { if (stop) break; Thread.Sleep(20); } } }
+        void Serve(Socket a)
+        {
+            Socket b = null;
+            try
+            {
+                b = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); a.NoDelay = true; b.NoDelay = true; b.Connect(host, port);
+                lock (socks) { socks.Add(a); socks.Add(b); }
+                Interlocked.Increment(ref Conns);
+                var t = new Thread(() => Pipe(b, a)) { IsBackground = true }; t.Start(); Pipe(a, b);
+            }
+            catch { }
+            finally { try { a.Close(); } catch { } try { if (b != null) b.Close(); } catch { } }
+        }
+        void Pipe(Socket s, Socket d)
+        {
+            var buf = new byte[8192];
+            try
+            {
+                while (!stop)
+                {
+                    int n = s.Receive(buf); if (n <= 0) break;
+                    if (Hole) continue;
+                    int dl = DelayMs; if (dl > 0) Thread.Sleep(dl);
+                    d.Send(buf, 0, n, SocketFlags.None);
+                }
+            }
+            catch { }
+            try { s.Close(); } catch { } try { d.Close(); } catch { }
+        }
+        // reset every line at once (what a NAT that forgot the line, a roaming Wi-Fi or a VPN re-key looks like)
+        public void Cut() { lock (socks) { foreach (var s in socks) { try { s.LingerState = new LingerOption(true, 0); s.Close(); } catch { } } socks.Clear(); } }
+    }
+}
+'@
+$xyL69 = @'
+# CU 69.0 = 68.0 + "session resume": a dropped connection no longer kills the step that is running (not bigger: one thin layer, same exit - CU69=off = exactly 68.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 68.0 layers, the file channel's wire protocol and every message text: not one byte changed.
+# What was measured in the engine's own source (cu45.cs; Hub.Dispatch "hello", Hub.Schedule, Agent.Loop):
+#   (1) a slave that reconnects while it holds a step is answered with Requeue(.., "node reconnected"): the running step is thrown away, the slave's late report
+#       is then ignored (Hub.Report wants j.State == leased and j.Assigned == that node). On ONE slave the step simply fails. Across networks a TCP line breaks all the time
+#       (Wi-Fi roaming, 4G <-> Wi-Fi, a VPN re-key, a NAT table that forgot the line), so "a drop = a lost step" is the real cross-network instability;
+#   (2) a node silent for DeadMs (15 s since 64.0) loses its step to somebody else although it is still working: duplicate work on the desktop;
+#   (3) a path that dies WITHOUT a reset (no RST: roaming, a dropped route) is noticed by the engine only at its 25 s read time-out.
+# 69.0: (a) the slave tells the hub which step it still holds when it says hello ("cur"); the hub keeps the lease when that is the step it gave it (otherwise exactly as before);
+#       (b) a node that runs a step and goes quiet keeps that step for ResumeMs (default 45 s) after DeadMs before it is given away; an idle or not-yet-started lease is still taken back at once (64.0's 10 s start is untouched);
+#       (c) the slave's relay cuts a line that has not answered for SilentMs (default 14 s; a poll is answered within 6 s) so the engine reconnects at once; the slave waits 0.4 s instead of 1 s before it redials,
+#           and its back-off between failed redials is capped at 3 s instead of 10 s (measured: with 10 s a short window of connectivity is missed and the grace runs out).
+# Safety: the engine C# text is edited in memory with exact matches that must hit exactly ONCE each (else nothing is changed at all), compiled before use (else the original text is put back).
+# Old slave + new hub, new slave + old hub: the extra "cur" field is ignored / absent -> the old behaviour. Commands: /cu69 (state)  /test69 (self-test)   env: CU69=off, CU69_RESUME_S=0..600 (0 = off), CU69_SILENT_S=0..120 (0 = off)
+
+$script:C69O = @{ 'CU45-StartMaster' = ${function:CU45-StartMaster}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+$script:C69 = @{ On = $true; Ver = '69.0'; Patched = $false; Why = ''; ResumeMs = 45000; SilentMs = 14000; Hits = [ordered]@{} }
+$xy69v = 0; if ([int]::TryParse([string]$env:CU69_RESUME_S, [ref]$xy69v) -and $xy69v -ge 0 -and $xy69v -le 600) { $script:C69.ResumeMs = $xy69v * 1000 }
+$xy69v = 0; if ([int]::TryParse([string]$env:CU69_SILENT_S, [ref]$xy69v) -and $xy69v -ge 0 -and $xy69v -le 120) { $script:C69.SilentMs = $xy69v * 1000 }
+
+# the edits of the engine's C# text. Every Old is one single line of the engine and must occur exactly once.
+function XY69-Edits {
+    return @(
+        @{ Name = 'hub: ResumeMs field'
+           Old = 'public int StartMs = 60000, StallMs = 600000, GraceMs = 90000;'
+           New = 'public int StartMs = 60000, StallMs = 600000, GraceMs = 90000, ResumeMs = 0;' },
+        @{ Name = 'slave: hello says which step it still holds'
+           Old = 'ni["hasKey"] = HasKey; hello["node"] = ni;'
+           New = 'ni["hasKey"] = HasKey; ni["cur"] = CurId; hello["node"] = ni;' },
+        @{ Name = 'hub: hello keeps the lease the slave still holds'
+           Old = 'if (n.Leased) { var j = jobs.ContainsKey(n.LeaseJob) ? jobs[n.LeaseJob] : null; n.Leased = false; if (j != null && j.State == "leased") Requeue(j, n, "node reconnected"); }'
+           New = 'if (n.Leased) { var j = jobs.ContainsKey(n.LeaseJob) ? jobs[n.LeaseJob] : null; if (ResumeMs > 0 && j != null && j.State == "leased" && j.Assigned == n.Id && n.LeaseJob != "" && Wire.Str(inf, "cur") == n.LeaseJob) { n.LastProgress = Environment.TickCount64; Ev("Cyan", "node resumed its running step: " + j.Title + " (" + n.Name + ")"); } else { n.Leased = false; if (j != null && j.State == "leased") Requeue(j, n, "node reconnected"); } }' },
+        @{ Name = 'hub: a quiet node keeps its running step for ResumeMs (1/3: the test)'
+           Old = 'if (!n.Local && n.Alive && now - n.LastSeen > DeadMs)'
+           New = 'if (!n.Local && ((n.Alive && now - n.LastSeen > DeadMs) || (!n.Alive && ResumeMs > 0 && n.Leased && n.Started && now - n.LastSeen > DeadMs + ResumeMs)))' },
+        @{ Name = 'hub: a quiet node keeps its running step for ResumeMs (2/3: the notice)'
+           Old = 'n.Alive = false; Ev("Yellow", "node lost (no heartbeat): " + n.Name);'
+           New = 'bool wasAlive = n.Alive; n.Alive = false; Ev("Yellow", wasAlive ? ("node lost (no heartbeat): " + n.Name + (ResumeMs > 0 && n.Leased && n.Started ? " - its running step is kept for " + (ResumeMs / 1000) + " s in case it comes back" : "")) : ("node did not come back: " + n.Name));' },
+        @{ Name = 'hub: a quiet node keeps its running step for ResumeMs (3/3: given away only after that)'
+           Old = 'if (n.Leased && jobs.ContainsKey(n.LeaseJob)) { var j = jobs[n.LeaseJob]; n.Leased = false; if (j.State == "leased") Requeue(j, n, "node lost"); }'
+           New = 'if (n.Leased && jobs.ContainsKey(n.LeaseJob) && !(wasAlive && ResumeMs > 0 && n.Started)) { var j = jobs[n.LeaseJob]; n.Leased = false; if (j.State == "leased") Requeue(j, n, "node lost"); }' },
+        @{ Name = 'slave: redial back-off capped at 3 s instead of 10 s (a short window of connectivity is used)'
+           Old = 'back = Math.Min(back * 2, 10000);'
+           New = 'back = Math.Min(back * 2, 3000);' },
+        @{ Name = 'slave: redial after 0.4 s instead of 1 s'
+           Old = 'Thread.Sleep(1000);'
+           New = 'Thread.Sleep(400);' }
+    )
+}
+# pure: all edits or none. Ok = every Old matched exactly once; New = the edited text (= the original text when not Ok)
+function XY69-Edit([string]$src, $edits) {
+    $hits = [ordered]@{}; $bad = ''
+    foreach ($e in $edits) {
+        $n = 0; $i = 0; $len = ([string]$e.Old).Length
+        while (($i = $src.IndexOf([string]$e.Old, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $len }
+        $hits[[string]$e.Name] = $n
+        if ($n -ne 1 -and -not $bad) { $bad = [string]$e.Name + ' (found ' + $n + ' times, expected 1)' }
+    }
+    if ($bad) { return @{ Ok = $false; New = $src; Why = $bad; Hits = $hits } }
+    $out = $src
+    foreach ($e in $edits) { $k = $out.IndexOf([string]$e.Old, [StringComparison]::Ordinal); $out = $out.Substring(0, $k) + [string]$e.New + $out.Substring($k + ([string]$e.Old).Length) }
+    return @{ Ok = $true; New = $out; Why = ''; Hits = $hits }
+}
+function XY69-Apply {
+    $c = $script:C69
+    if ('CU45.Hub' -as [type]) { $c.Why = 'the engine core was already compiled in this session'; return $false }
+    $orig = [string]$script:C45Cs
+    $r = XY69-Edit $orig (XY69-Edits); $c.Hits = $r.Hits
+    if (-not $r.Ok) { $c.Why = 'engine text is not the expected one: ' + $r.Why; return $false }
+    $script:C45Cs = $r.New
+    $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -or -not ([CU45.Hub].GetField('ResumeMs'))) { $script:C45Cs = $orig; $c.Why = 'the edited engine text did not compile'; return $false }
+    return $true
+}
+
+# the master: switch the grace on the real hub (a public field of the engine's hub, set from outside like 64.0 does)
+function CU45-StartMaster {
+    & $script:C69O['CU45-StartMaster']
+    try {
+        $c = $script:C69; $h = $script:C45.Hub
+        if ($c.On -and $c.Patched -and $h -and $c.ResumeMs -gt 0) { $h.ResumeMs = [int]$c.ResumeMs; CU-Say ('  CU 69.0 master: a slave that is running a step and drops out keeps that step for ' + [int]($c.ResumeMs / 1000) + ' s after the ' + [int]($h.DeadMs / 1000) + ' s lost-slave check (it can come back and finish)') 'DarkCyan' }
+    } catch { }
+}
+
+function CU69-Status {
+    $c = $script:C69
+    CU-Say ('  CU 69.0 断线续跑: ' + $(if (-not $c.On) { '关闭 (CU69=off,与 68.0 相同)' } elseif ($c.Patched) { '已启用' } else { '未启用 - ' + $c.Why + ',行为与 68.0 完全相同' })) 'Cyan'
+    if ($c.Patched) {
+        CU-Say ('    主机: 正在执行步骤的从机掉线后,步骤保留 ' + $(if ($c.ResumeMs -gt 0) { [string][int]($c.ResumeMs / 1000) + ' s(在失联判定之后)' } else { '0 s(关闭)' }) + '   从机重连时报告自己还在做的步骤,主机对得上就继续,不再作废') 'Gray'
+        $l = $script:C63.Link
+        CU-Say ('    从机中继: ' + $(if ($c.SilentMs -gt 0) { '主机 ' + [string][int]($c.SilentMs / 1000) + ' s 没有回应就判定线路已死并立即重连' } else { '静默看门狗关闭' }) + $(if ($l) { '   已切断 ' + $l.Cuts + ' 次' } else { '' })) 'Gray'
+        $ev = @(); try { if ($script:C45.Hub) { $ev = @($script:C45.Hub.Events.ToArray() | Where-Object { $_ -match 'resumed its running step|did not come back|kept for' } | Select-Object -Last 3) } } catch { }
+        foreach ($x in $ev) { CU-Say ('    最近: ' + ($x -replace '^[^|]*\|', '')) 'DarkGray' }
+    }
+    CU-Say '  命令: /cu69   /test69   关闭: CU69=off   续跑时长: CU69_RESUME_S=<秒>   静默判死: CU69_SILENT_S=<秒>' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C69O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu69|test69)(\s|$)') { try { if ($line -match '^/test69') { [void](CU69-SelfTest) } else { CU69-Status } } catch { CU-Say ('  cu69: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ a tiny hostile network (loopback): forwards bytes, can RESET every line, can BLACK-HOLE (drop silently), can delay
+
+# ================================================================ self-test (loopback only: real engine hub + real engine agent + real relay + a hostile network)   /test69   or   $env:CU69_TEST = '1'
+function CU69-SelfTest {
+    $c = $script:C69; $tally = @{ Ok = 0; Bad = 0 }
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    CU-Say 'CU 69.0 self-test (session resume: real engine hub + real engine agent + real relay, over a network that resets, black-holes and delays)' 'Cyan'
+    # --- pure: the edit function is all-or-nothing
+    $ed = XY69-Edits
+    if ($c.Patched) { & $t 'engine: every edit matched exactly once in the real engine text' ($c.Hits.Count -eq $ed.Count -and @($c.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0) (($c.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ') }
+    $probe = 'AAA ' + $ed[0].Old + ' BBB ' + $ed[1].Old
+    $few = XY69-Edit $probe $ed; & $t 'edit: a missing anchor changes NOTHING (all or none)' (-not $few.Ok -and $few.New -ceq $probe)
+    $one = XY69-Edit ('x ' + $ed[1].Old + ' y') @($ed[1]); & $t 'edit: an anchor found once is replaced exactly there' ($one.Ok -and $one.New -ceq ('x ' + $ed[1].New + ' y'))
+    $dup = XY69-Edit ('x ' + $ed[1].Old + ' y ' + $ed[1].Old) @($ed[1]); & $t 'edit: an anchor found twice changes NOTHING' (-not $dup.Ok -and $dup.Hits[$ed[1].Name] -eq 2 -and $dup.New -ceq ('x ' + $ed[1].Old + ' y ' + $ed[1].Old))
+    if (-not $c.Patched) { CU-Say ('  SKIP  the engine core is not patched (' + $c.Why + ') - the scenarios below need it. That state is exactly 68.0.') 'Yellow'; CU-Say ('CU 69.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    if (-not ('Xy.Link' -as [type])) { CU-Say '  SKIP  the relay (63.0) is not loaded' 'Yellow'; CU-Say ('CU 69.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    if (-not ('Xy69.Chaos' -as [type])) { if (-not (CU43-Compile $xy69Cs 'Xy69.Chaos')) { & $t 'hostile network helper compiles' $false; CU-Say ('CU 69.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') 'Red'; return $false } }
+    $keepSilent = [Xy.Link]::DefaultSilentMs
+    $info = '{"name":"T69-SLAVE","os":"Test","cores":2,"mem":4,"win":false,"hasKey":true,"tags":["gui"]}'
+    $wait = { param([scriptblock]$cond, [int]$ms) $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not (& $cond) -and $sw.ElapsedMilliseconds -lt $ms) { Start-Sleep -Milliseconds 40 }; return [bool](& $cond) }
+    # one rig = hub + hostile network + relay + agent; the step is taken by the agent and (optionally) started
+    $rig = {
+        param([string]$tag, [int]$resume, [int]$dead, [int]$silent, [bool]$start = $true)
+        $r = @{ Tag = $tag; G = 'g69' + $tag }
+        $r.Hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T69-M-' + $tag); $r.Hub.SetLocal('T69-M-' + $tag, 'Test', 4, 8, $false, [string[]]@('local')); $r.HP = $r.Hub.Start(0)
+        $r.Hub.DeadMs = $dead; $r.Hub.StartMs = 60000; $r.Hub.ResumeMs = $resume
+        $r.Net = [Xy69.Chaos]::new('127.0.0.1', $r.HP); [void]$r.Net.Start()
+        [Xy.Link]::DefaultSilentMs = $silent
+        $r.Link = [Xy.Link]::new([string[]]@('127.0.0.1:' + $r.Net.Port)); [void]$r.Link.Start()
+        $r.Agent = [CU45.Agent]::new('ABCD-EFGH-JKMN', 'xy69-' + $tag, $info, [string[]]@('127.0.0.1:' + $r.Link.Port)); $r.Agent.AutoDiscover = $false; $r.Agent.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $r.Agent.Start()
+        $r.Up = & $wait { $r.Agent.Connected } 15000
+        if ($r.Up) {
+            $r.Hub.AddJob($r.G, $r.G + '.1', 'step one', 'do the work', [string[]]@(), 'T69-SLAVE', [string[]]@(), 2); $r.Hub.Schedule()
+            $item = $null; $r.Got = $r.Agent.Sink.TryTake([ref]$item, 8000)
+            if ($r.Got -and $start) { $r.Agent.MarkStarted(); Start-Sleep -Milliseconds 1500 }
+        }
+        return $r
+    }
+    $state = { param($r) $j = @($r.Hub.Jobs($r.G) | ConvertFrom-Json); if ($j.Count) { return $j[0] } return $null }
+    $evs = { param($r) @($r.Hub.Events.ToArray()) -join "`n" }
+    $down = { param($r) try { $r.Agent.Stop() } catch { }; try { $r.Link.Stop() } catch { }; try { $r.Net.Stop() } catch { }; try { $r.Hub.Stop() } catch { } }
+    try {
+        # ---- 1. the failure of 68.0 (the grace switched off): one dropped line = the running step is lost   (proves the scenario can fail)
+        $r = & $rig 'a' 0 4000 0
+        & $t 'rig: slave joined through the relay and the hostile network, step leased and started' ($r.Up -and $r.Got -and (& $state $r).state -eq 'leased') ('up=' + $r.Up + ' got=' + $r.Got)
+        $r.Net.Cut(); [void](& $wait { (& $state $r).state -ne 'leased' } 12000)
+        $s = & $state $r; & $t 'without the grace (ResumeMs=0, the 68.0 behaviour): one reset line throws the running step away' ($s.state -eq 'failed' -and $s.error -match 'node reconnected') ($s.state + ' / ' + $s.error)
+        & $down $r
+
+        # ---- 2. 69.0: the same reset, the step survives and the late result is accepted
+        $r = & $rig 'b' 30000 4000 0
+        $n0 = $r.Net.Conns; $r.Net.Cut()
+        $back = & $wait { $r.Net.Conns -gt $n0 -and $r.Agent.Connected } 12000
+        Start-Sleep -Milliseconds 1200
+        $s = & $state $r; & $t 'a reset line: the slave redials by itself and the hub still holds the SAME step for it (no requeue, no failure)' ($back -and $s.state -eq 'leased' -and $s.node -eq 'T69-SLAVE' -and $s.attempts -eq 1) ($s.state + ' / ' + $s.node + ' / attempts=' + $s.attempts + ' / ' + $s.error)
+        & $t 'the hub says the node resumed its step' ((& $evs $r) -match 'node resumed its running step: step one')
+        & $t 'no "node reconnected" requeue happened' ((& $evs $r) -notmatch 'step re-queued')
+        $r.Agent.Finish('done', 'finished after the drop', 25)
+        $fin = & $wait { (& $state $r).state -eq 'done' } 8000; $s = & $state $r
+        & $t 'the result reported AFTER the reconnect is accepted: step done, result kept' ($fin -and $s.result -match 'finished after the drop') ($s.state + ' / ' + $s.result)
+        & $t 'the slave forgot the step only after the hub accepted the report' ($r.Agent.CurId -eq '')
+        & $down $r
+
+        # ---- 3. three resets in a row during one step
+        $r = & $rig 'c' 30000 4000 0
+        for ($i = 0; $i -lt 3; $i++) { $n0 = $r.Net.Conns; $r.Net.Cut(); [void](& $wait { $r.Net.Conns -gt $n0 -and $r.Agent.Connected } 12000); Start-Sleep -Milliseconds 700 }
+        $r.Agent.Finish('done', 'three drops', 5); $fin = & $wait { (& $state $r).state -eq 'done' } 8000
+        $s = & $state $r; & $t 'three resets in a row: still one step, finished once, never leased a second time' ($fin -and (@($r.Hub.Jobs($r.G) | ConvertFrom-Json)).Count -eq 1 -and $s.attempts -eq 1 -and (& $evs $r) -notmatch 'step re-queued') ('attempts=' + $s.attempts)
+        & $down $r
+
+        # ---- 4. black hole (no reset at all): the relay notices the silence, the slave redials, the step survives
+        $r = & $rig 'd' 30000 2000 3000
+        $cuts0 = $r.Link.Cuts; $n0 = $r.Net.Conns; $sw = [Diagnostics.Stopwatch]::StartNew(); $r.Net.Hole = $true
+        $noticed = & $wait { $r.Link.Cuts -gt $cuts0 } 9000; $tCut = $sw.ElapsedMilliseconds
+        & $t 'black hole: the relay cuts a line that has not been answered for SilentMs (3 s here), long before the engine would (25 s)' ($noticed -and $tCut -lt 7500) ('cuts=' + $r.Link.Cuts + ' after ' + $tCut + ' ms')
+        $r.Net.Hole = $false
+        $back = & $wait { $r.Net.Conns -gt $n0 -and $r.Agent.Connected } 12000; Start-Sleep -Milliseconds 1200
+        $s = & $state $r; & $t 'black hole: the node was declared quiet (2 s) but its running step was KEPT; it came back and still holds it' ($back -and $s.state -eq 'leased' -and ((& $evs $r) -match 'kept for') -and ((& $evs $r) -match 'node resumed')) ($s.state + ' / ' + $s.error)
+        $r.Agent.Finish('done', 'after a black hole', 5); $fin = & $wait { (& $state $r).state -eq 'done' } 8000
+        & $t 'black hole: and the step finishes' $fin
+        & $down $r
+
+        # ---- 5. the grace is not for ever: a node that never comes back loses its step after DeadMs + ResumeMs
+        $r = & $rig 'e' 3000 1500 0
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $r.Net.Hole = $true
+        $gone = & $wait { (& $state $r).state -ne 'leased' } 15000; $tGone = $sw.ElapsedMilliseconds; $s = & $state $r
+        & $t 'a node that stays away is replaced only after DeadMs + ResumeMs (1.5 s + 3 s), with the real reason' ($gone -and $tGone -gt 4000 -and $tGone -lt 11000 -and $s.error -match 'node lost') ('after ' + $tGone + ' ms: ' + $s.state + ' / ' + $s.error)
+        & $t 'it said so when it kept the step and when it gave up' (((& $evs $r) -match 'kept for') -and ((& $evs $r) -match 'node did not come back'))
+        & $down $r
+
+        # ---- 6. a step that was never started is still taken back at DeadMs (64.0's quick start is untouched)
+        $r = & $rig 'f' 30000 1500 0 $false
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $r.Net.Hole = $true
+        $gone = & $wait { (& $state $r).state -ne 'leased' } 12000; $tGone = $sw.ElapsedMilliseconds; $s = & $state $r
+        & $t 'a leased step that never started is still given back after DeadMs alone (no grace)' ($gone -and $tGone -lt 6500 -and $s.error -match 'node lost') ('after ' + $tGone + ' ms: ' + $s.state + ' / ' + $s.error)
+        & $down $r
+
+        # ---- 7. never a ghost: if the slave no longer holds the step, a reconnect still gives it back
+        $r = & $rig 'g' 30000 4000 0
+        $r.Agent.CurId = ''; $r.Net.Cut()
+        $gone = & $wait { (& $state $r).state -ne 'leased' } 12000; $s = & $state $r
+        & $t 'a slave that no longer holds the step (cur differs): the hub does NOT resume it, the step is given back as before' ($gone -and $s.error -match 'node reconnected') ($s.state + ' / ' + $s.error)
+        & $down $r
+
+        # ---- 8. no false alarms: a healthy but slow path is never cut; a wrong pair code is still refused
+        $r = & $rig 'h' 30000 4000 3000 $false
+        $r.Net.DelayMs = 400; Start-Sleep -Seconds 8; $r.Net.DelayMs = 0
+        & $t 'a slow path (0.4 s per packet) with SilentMs = 3 s: nothing is cut, the slave stays connected' ($r.Link.Cuts -eq 0 -and $r.Agent.Connected) ('cuts=' + $r.Link.Cuts)
+        $bad = [CU45.Agent]::new('QQQQ-QQQQ-QQQQ', 'xy69-bad', $info, [string[]]@('127.0.0.1:' + $r.Link.Port)); $bad.AutoDiscover = $false; $bad.Start(); Start-Sleep -Milliseconds 2500
+        & $t 'security: a wrong pair code is still refused (nothing in 69.0 touches the sealed lines)' (-not $bad.Connected); try { $bad.Stop() } catch { }
+        & $down $r
+    }
+    finally { [Xy.Link]::DefaultSilentMs = $keepSilent }
+    CU-Say ('CU 69.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---- load: edit + compile the engine text (all or nothing), then switch the relay watchdog on
+$script:C69.Patched = XY69-Apply
+if ($script:C69.Patched) {
+    try { if ('Xy.Link' -as [type]) { [Xy.Link]::DefaultSilentMs = [int]$script:C69.SilentMs } } catch { }
+}
+Write-Host ('  CU 69.0 session resume: ' + $(if ($script:C69.Patched) { 'on - a dropped line no longer kills a running step (hub grace ' + [int]($script:C69.ResumeMs / 1000) + ' s, relay silence cut ' + [int]($script:C69.SilentMs / 1000) + ' s)' } else { 'off (' + $script:C69.Why + ') - exactly 68.0' }) + '   (/cu69, /test69, CU69=off)') -ForegroundColor DarkCyan
+'@
+if ($env:CU69 -ne 'off' -and $script:C45Cs) {
+    try { . ([scriptblock]::Create($xyL69.Replace("`r`n", "`n"))) }
+    catch {
+        if ($script:C69) { $script:C69.On = $false; $script:C69.Patched = $false }
+        Write-Host ('  CU 69.0 层没有启用，已退回 68.0：' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
+# 自检模式：$env:CU69_TEST=1 → 只跑 CU 69.0 的自检（本机回环：真实的引擎主机 + 真实从机 + 真实中继 + 会断线/黑洞/延迟的模拟网络，不碰桌面、不开浏览器），然后退出
+if ($env:CU69_TEST -eq '1') {
+    if ($script:C69 -and $script:C69.On) { $xyOk69 = @(CU69-SelfTest)[-1]; exit $(if ($xyOk69) { 0 } else { 1 }) }
+    Write-Host '  CU 69.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU68_TEST=1 → 只跑 CU 68.0 的自检（对比 Rust 核心与 67.0 的 C# 检查，不碰桌面、不开浏览器），然后退出
 if ($env:CU68_TEST -eq '1') {
