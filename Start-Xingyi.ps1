@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 73.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 74.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（74.0 = 73.0 + 稳定出板：PCB 阶段掉线后原地续做、版图合格就不再重画、旧铜皮先清再排、内置布线器不再用更差的结果替换好的铜皮；引擎一个字节没动，CU74=off 即精确的 73.0；73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -5547,6 +5547,446 @@ function CU73-SelfTest {
 }
 Write-Host ('  CU 73.0 EDA screen fallback: ' + $(if (-not $script:C73.On) { 'off (CU73=off, same as 72.0)' } elseif (@($script:C73.Patched).Count) { 'on - if the editor link is not up the screen agent takes over; waits poll every 200 ms; no more 150 s of waiting for an extension that never knocked' } else { 'off (' + $(if ($script:C73.Why) { $script:C73.Why } else { 'both parts switched off' }) + ', same as 72.0)' }) + '   (/cu73, /test73, CU73=off)') -ForegroundColor DarkCyan
 '@
+$xyL74 = @'
+# CU 74.0 = 73.0 + "steady PCB" (not bigger: one thin, isolated layer, same exit - CU74=off = exactly 73.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 73.0 layers, the wire protocol, the C# core and every message text: not one byte changed.
+# What was found (reading the engine's EDA layer, core 52.x, and re-running its own fake editor in Node):
+#   (1) The PCB stage (EDA-PcbStage52) never waits for the editor to be stable and never repeats a step. Opening the PCB document (p52Import) can reload the web editor
+#       (the link drops for 3~30 s): the very first "disconnected" answer ends the stage -> "PCB import failed" -> the free-running model loop starts (up to 60 turns)
+#       and draws the board again from the beginning. The schematic builder already waits for the editor (EDA-Settle); the PCB stage did not.
+#   (2) H.pcbLayout is not idempotent: every call moves ALL parts again (and redraws the outline) but leaves the old tracks / vias where they were. Measured on the
+#       engine's own 20-part fake board: a second call moved 20 parts and left 234 of 234 old tracks behind = shorts and a DRC that can never pass. The model loop
+#       (and the 52 stage when it is repeated) calls it again and again -> "the system keeps redrawing and the PCB keeps failing".
+#   (3) When the editor's auto-router finished but the check was not clean, the 52 stage let the built-in router REPLACE all copper (up to 3 times, clearance 0 / 13 / 16),
+#       even when the built-in router was worse - good copper was thrown away for a worse board.
+#   (4) EDA-Exec re-sends the same code when the HTTP call was cancelled by its own timeout: a step that was still running in the page can run twice.
+# 74.0:
+#   A. JavaScript guard in front of the model's / the stage's code (only for calls that use H.pcbLayout / H.pcbRoute / H.pcbAuto / H.p52Route; plain calls get exactly the old text):
+#      H.pcbLayout - a board whose parts are all inside the outline and do not overlap is KEPT (nothing moves, nothing is redrawn; {force:true} overrides); when a new layout
+#      is really needed the stale copper is cleared first. H.pcbRoute / H.pcbAuto - an already routed, clean board is kept; the built-in router replaces existing copper only
+#      when its in-memory plan routes EVERY connection (a dry run first), otherwise the existing copper is kept and said so. The state is read from the editor itself, not from a flag.
+#   B. EDA-PcbStage74 (the 52 stage, step for step) where every editor call that fails because the LINK dropped is repeated after EDA-Settle (editor stable, project re-opened),
+#      the import is not repeated when the parts are already on the board, a clean board is not routed again, and the built-in router can no longer destroy a better result.
+#      If the new stage itself crashes, the old 52 stage runs - with the guard of A, so even that repeat is harmless.
+#   C. EDA-Exec: a call cancelled by its OWN timeout is not sent a second time (text edit, exact match, must hit once; else the function stays as it is).
+#   D. One rule added to the model's prompt: layout / import are idempotent, never redo the layout to fix routing.
+# Switches: CU74=off (nothing is loaded = exactly 73.0) | CU74_PCB=off (old stage) | CU74_GUARD=off (no JavaScript guard) | CU74_EXEC=off (no EDA-Exec edit).   Commands: /cu74  /test74
+# Languages, said plainly: PowerShell (the stage, the wiring) + JavaScript (the guard runs INSIDE the editor page; tested in Node against the engine's own fake editor).
+
+$script:C74 = @{ On = ($env:CU74 -ne 'off'); Ver = '74.0'; Stages = 0; Recovered = 0; Reused = 0; Kept = 0; Last = ''; Applied = [ordered]@{}; Why = ''; Patched = @(); Guard = $false }
+$script:C74O = @{ 'EDA-Helpers' = ${function:EDA-Helpers}; 'EDA-PcbStage' = ${function:EDA-PcbStage}; 'EDA-Exec' = ${function:EDA-Exec}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+
+# the JavaScript guard (no dollar sign and no back-tick in it; no // comments, every statement ends with ';' because the bridge may flatten the code to one line)
+$script:C74J = @"
+(function(){
+if(H.__cu74){return;}
+H.__cu74=1;
+var MM=39.3701;
+var em=function(e){return String(e&&e.message||e).slice(0,100);};
+var outline=async function(){
+var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,i,n;
+try{var pls=(await eda.pcb_PrimitivePolyline.getAll('',11))||[];
+for(var a=0;a<pls.length;a++){var nums=pls[a].getState_Polygon().getSource().filter(function(v){return typeof v==='number';});
+for(i=0;i+1<nums.length;i+=2){x0=Math.min(x0,nums[i]);x1=Math.max(x1,nums[i]);y0=Math.min(y0,nums[i+1]);y1=Math.max(y1,nums[i+1]);}}
+if(x1>x0&&y1>y0){return {x0:x0,y0:y0,x1:x1,y1:y1};}}catch(e){}
+try{var ls=(await eda.pcb_PrimitiveLine.getAll('',11))||[];
+for(var b=0;b<ls.length;b++){var q=[[ls[b].getState_StartX(),ls[b].getState_StartY()],[ls[b].getState_EndX(),ls[b].getState_EndY()]];
+for(n=0;n<2;n++){x0=Math.min(x0,q[n][0]);x1=Math.max(x1,q[n][0]);y0=Math.min(y0,q[n][1]);y1=Math.max(y1,q[n][1]);}}
+if(x1>x0&&y1>y0){return {x0:x0,y0:y0,x1:x1,y1:y1};}}catch(e){}
+return null;};
+var copper=async function(){
+var lines=0,vias=0;
+for(var L=1;L<=2;L++){try{lines+=((await eda.pcb_PrimitiveLine.getAll('',L,false))||[]).length;}catch(e){}}
+try{vias=((await eda.pcb_PrimitiveVia.getAll('',false))||[]).length;}catch(e){}
+return {lines:lines,vias:vias};};
+var boxes=function(cs){return cs.map(function(c){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+for(var k=0;k<c.pads.length;k++){var p=c.pads[k];x0=Math.min(x0,p.x-p.w/2);y0=Math.min(y0,p.y-p.h/2);x1=Math.max(x1,p.x+p.w/2);y1=Math.max(y1,p.y+p.h/2);}
+return {ref:c.ref,x0:x0,y0:y0,x1:x1,y1:y1};});};
+var state=async function(){
+var cs=await H.pcbPads();var ol=await outline();
+var R={parts:cs.length,outline:!!ol,inside:0,overlap:0,valid:false};
+if(!cs.length||!ol){return R;}
+var bx=boxes(cs);var T=2;var i,j;
+for(i=0;i<bx.length;i++){var b=bx[i];if(b.x0>=ol.x0-T&&b.x1<=ol.x1+T&&b.y0>=ol.y0-T&&b.y1<=ol.y1+T){R.inside++;}}
+for(i=0;i<bx.length;i++){for(j=i+1;j<bx.length;j++){var A=bx[i],B=bx[j];if(A.x0<B.x1&&A.x1>B.x0&&A.y0<B.y1&&A.y1>B.y0){R.overlap++;}}}
+R.w=ol.x1-ol.x0;R.h=ol.y1-ol.y0;
+R.wmm=Math.round(R.w/MM*10)/10;R.hmm=Math.round(R.h/MM*10)/10;
+R.valid=(R.inside===R.parts&&R.overlap===0);
+return R;};
+H.p74State=state;
+var oL=H.pcbLayout;
+if(typeof oL==='function'){
+H.pcbLayout=async function(o){
+o=o||{};
+var st=null;
+try{st=await state();}catch(e){st=null;}
+if(st&&st.valid&&!o.force&&!o.relayout&&st.wmm>=(o.w||0)-1&&st.hmm>=(o.h||0)-1){
+return {wmm:st.wmm,hmm:st.hmm,w:st.w,h:st.h,gap:o.gap||0,parts:st.parts,moved:0,errors:[],outline:'kept',reused:true,
+note:'the parts are already laid out inside the board outline - kept as they are (pass {force:true} only if the board really must be laid out again)'};}
+var cl=null;
+try{cl=await H.pcbClear();}catch(e){cl=null;}
+var R=await oL(o);
+if(R&&typeof R==='object'&&cl){R.staleCopperCleared=cl.lines+'/'+cl.vias;}
+return R;};}
+var oR=H.pcbRoute;
+if(typeof oR==='function'){
+H.pcbRoute=async function(o){
+o=o||{};
+if(o.dry||o.force||o.replace){return oR(o);}
+var cu=await copper();
+if(!cu.lines&&!cu.vias){return oR(o);}
+var cur=null;
+try{cur=await H.pcbCheck();}catch(e){cur=null;}
+if(!cur||!Array.isArray(cur.open)){return oR(o);}
+if(!cur.open.length&&!cur.violations){
+return {routed:cur.tracks||0,total:cur.tracks||0,unrouted:[],tracks:cur.tracks||0,vias:cur.vias||0,top:cur.top||0,bottom:cur.bottom||0,errors:[],kept:true,ok:true,
+note:'the board is already routed without open nets or violations - the copper is kept'};}
+var dry=await oR(Object.assign({},o,{dry:true,budgetMs:Math.min(o.budgetMs||70000,40000)}));
+if(dry&&dry.error){return dry;}
+if(dry&&Array.isArray(dry.unrouted)&&!dry.unrouted.length){return oR(o);}
+return {routed:(dry&&dry.routed)||0,total:(dry&&dry.total)||0,unrouted:cur.open.slice(0,14),tracks:cur.tracks||0,vias:cur.vias||0,top:cur.top||0,bottom:cur.bottom||0,errors:[],kept:true,ok:false,
+note:'the built-in router cannot route every connection ('+((dry&&dry.unrouted&&dry.unrouted.length)||'?')+' left) - the existing copper ('+(cur.tracks||0)+' tracks, '+cur.open.length+' open net(s)) is KEPT, not replaced by a worse result; use {force:true} to replace it anyway'};};}
+var oA=H.pcbAuto;
+if(typeof oA==='function'){
+H.pcbAuto=async function(o){
+o=o||{};
+if(o.dry||o.force||o.replace){return oA(o);}
+var cu=await copper();
+if(cu.lines||cu.vias){
+var st=null,cur=null;
+try{st=await state();cur=await H.pcbCheck();}catch(e){st=null;cur=null;}
+if(st&&st.valid&&cur&&Array.isArray(cur.open)&&!cur.open.length&&!cur.violations){
+return {kept:true,ok:true,moved:0,errors:[],routed:cur.tracks||0,total:cur.tracks||0,unrouted:[],wmm:st.wmm,hmm:st.hmm,
+note:'the board is already laid out and routed cleanly - nothing is redrawn (pass {force:true} to draw it again)'};}}
+return oA(o);};}
+})();
+"@
+# its Node test body (run by /test74 against the engine's own fake editor when Node.js exists)
+$script:C74T = @"
+const SHIM=fs.readFileSync(process.argv[3],'utf8');
+global.H=global.H||{};
+(async()=>{
+let fail=0;const ck=(n,ok,i)=>{console.log((ok?'[PASS] ':'[FAIL] ')+n+(i?' - '+i:''));if(!ok)fail++};
+(new Function('H','eda',fs.readFileSync(process.argv[2],'utf8')))(H,eda);
+const rawLayout=H.pcbLayout, rawRoute=H.pcbRoute;
+(new Function('H','eda',SHIM))(H,eda);
+(new Function('H','eda',SHIM))(H,eda);
+const pos=()=>JSON.stringify(store.comps.map(c=>[c.id,c.x,c.y]));
+const lay1=await H.pcbLayout({w:60,h:45,gap:200});
+ck('first layout really lays out (parts piled up, no outline yet)',!lay1.reused&&lay1.moved===store.comps.length,JSON.stringify({moved:lay1.moved,wmm:lay1.wmm}));
+const p1=pos();
+const st=await H.p74State();ck('state: valid after layout',st.valid&&st.parts===store.comps.length&&st.overlap===0,JSON.stringify(st));
+const rt=await H.pcbRoute({budgetMs:60000,passes:8});
+ck('route draws copper on the fresh board',rt.routed===rt.total&&store.lines.length>0,rt.routed+'/'+rt.total);
+const ids1=store.lines.map(l=>l.id).join(),nv=store.vias.length;
+const lay2=await H.pcbLayout({w:60,h:45,gap:200});
+ck('2nd layout call is REUSED: nothing moved, no redraw',lay2.reused===true&&lay2.moved===0&&pos()===p1);
+ck('2nd layout call keeps the copper untouched',store.lines.map(l=>l.id).join()===ids1&&store.vias.length===nv);
+ck('layout result keeps the fields the PowerShell stage reads (wmm,hmm,parts,gap)',lay2.wmm>0&&lay2.hmm>0&&lay2.parts===store.comps.length&&lay2.gap===200);
+const lay3=await H.pcbLayout({w:60,h:45,gap:200,force:true});
+ck('force:true lays out again, stale copper is cleared first',!lay3.reused&&store.lines.length===0&&store.vias.length===0,'lines '+store.lines.length+' cleared '+lay3.staleCopperCleared);
+await H.pcbRoute({budgetMs:60000,passes:8});
+const ids2=store.lines.map(l=>l.id).join();
+const rk=await H.pcbRoute({});
+ck('route on a clean routed board: kept, copper ids unchanged, no redraw',rk.kept===true&&rk.ok===true&&store.lines.map(l=>l.id).join()===ids2);
+const victim=store.lines.filter(l=>l.net&&l.net!=='GND')[0];store.lines=store.lines.filter(l=>l.net!==victim.net||l.id===victim.id?l.id!==victim.id:false);
+const open0=(await H.pcbCheck()).open.length;
+const rr=await H.pcbRoute({budgetMs:60000,passes:8});const ch=await H.pcbCheck();
+ck('damaged board (open net): the router that completes every connection DOES replace it',open0>0&&!rr.kept&&ch.open.length===0&&ch.violations===0,'open before '+open0+' after '+ch.open.length);
+store.comps[3].x=-5000;store.comps[3].y=-5000;
+const stBad=await H.p74State();
+ck('a part outside the outline makes the layout invalid',!stBad.valid&&stBad.inside===stBad.parts-1);
+const lay4=await H.pcbLayout({w:60,h:45,gap:200});
+ck('invalid layout is laid out again and the old copper is cleared (no stale tracks)',!lay4.reused&&store.lines.length===0&&(await H.p74State()).valid,'moved '+lay4.moved);
+const lay5=await H.pcbLayout({w:150,h:110,gap:200});
+ck('a request for a bigger board than the existing one lays out again',!lay5.reused&&lay5.wmm>=149);
+
+{const Hb={};(new Function('H','eda',fs.readFileSync(process.argv[2],'utf8')))(Hb,eda);
+await Hb.pcbLayout({w:60,h:45});await Hb.pcbRoute({budgetMs:60000,passes:8});
+const before=store.lines.length,pb=pos();const rl=await Hb.pcbLayout({w:60,h:45,seed:7});
+console.log('[info] UNPATCHED engine: 2nd pcbLayout call moved '+rl.moved+' parts ('+(pos()!==pb?'positions CHANGED':'same positions')+') and left '+store.lines.length+'/'+before+' old tracks behind');}
+// keep-best: a router stub that cannot complete must not destroy existing copper
+let realCalls=0,dryCalls=0;
+const eda2={pcb_PrimitiveLine:{getAll:async()=>[1,2,3,4,5].map(()=>({}))},pcb_PrimitiveVia:{getAll:async()=>[]},pcb_PrimitivePolyline:{getAll:async()=>[]}};
+const H2={pcbPads:async()=>[],pcbCheck:async()=>({open:['SDA','SCL'],violations:0,tracks:5,vias:0,top:5,bottom:0}),pcbClear:async()=>({lines:5,vias:0}),
+ pcbRoute:async(o)=>{if(o.dry){dryCalls++;return {routed:7,total:9,unrouted:['x','y']}}realCalls++;return {routed:7,total:9,unrouted:['x','y']}},
+ pcbLayout:async()=>({}),pcbAuto:async()=>({})};
+(new Function('H','eda',SHIM))(H2,eda2);
+const k=await H2.pcbRoute({});
+ck('keep-best: an incomplete built-in plan does NOT replace the existing copper',k.kept===true&&k.ok===false&&realCalls===0&&dryCalls===1&&k.unrouted.length===2,k.note.slice(0,80));
+const k2=await H2.pcbRoute({force:true});
+ck('force:true still replaces',realCalls===1);
+H2.pcbRoute=null;
+console.log('total; '+(fail?fail+' FAILED':'ALL PASS'));process.exit(fail?1:0)})().catch(e=>{console.log('CRASH '+(e&&e.stack||e));process.exit(2)});
+"@
+
+function XY74-Edit([string]$src, $edits) {
+    $hits = [ordered]@{}; $bad = ''
+    foreach ($e in $edits) {
+        $n = 0; $i = 0; $len = ([string]$e.Old).Length
+        while (($i = $src.IndexOf([string]$e.Old, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $len }
+        $hits[[string]$e.Name] = $n
+        if ($n -ne 1 -and -not $bad) { $bad = [string]$e.Name + ' (found ' + $n + ' times, expected 1)' }
+    }
+    if ($bad) { return @{ Ok = $false; New = $src; Why = $bad; Hits = $hits } }
+    $out = $src
+    foreach ($e in $edits) { $k = $out.IndexOf([string]$e.Old, [StringComparison]::Ordinal); $out = $out.Substring(0, $k) + [string]$e.New + $out.Substring($k + ([string]$e.Old).Length) }
+    return @{ Ok = $true; New = $out; Why = ''; Hits = $hits }
+}
+function XY74-ExecEdits {
+    return @(@{ Name = 'EDA-Exec: a call cancelled by its own timeout is not sent a second time'; Old = '$err = $_.Exception.Message'; New = '$err = $_.Exception.Message; if ($_.Exception -is [Threading.Tasks.TaskCanceledException] -or $_.Exception.InnerException -is [Threading.Tasks.TaskCanceledException]) { break }' })
+}
+
+# ---- A: the JavaScript guard goes between the engine's helpers and the code of the call (EndsWith is checked: otherwise the text is returned untouched)
+function EDA-Helpers([string]$code) {
+    $base = & $script:C74O['EDA-Helpers'] $code
+    $z = $script:C74
+    if (-not $z.On -or $env:CU74_GUARD -eq 'off' -or $env:CU493 -eq 'off' -or -not $script:C74J) { return $base }   # CU493=off = the 49.2 helpers: they have none of the functions the guard wraps
+    if ($code -notmatch 'H\.(?:pcbLayout|pcbRoute|pcbAuto|p52Route)\b') { return $base }
+    if (-not $base.EndsWith($code, [StringComparison]::Ordinal)) { return $base }
+    return ($base.Substring(0, $base.Length - $code.Length) + $script:C74J + "`n" + $code)
+}
+
+function CU74-J($r) { if ($r -and $r.ok) { try { return (EDA-Json ([string]$r.result)) } catch { } }; return $null }
+# one editor call; when the LINK is the problem (not the drawing code) wait until the editor is stable and repeat the SAME step - never start over
+function CU74-Exec([string]$code, [int]$timeoutSec = 120, [int]$waitWin = 25, [int]$tries = 3) {
+    $c = $script:C46; $r = $null; $pu = ''; try { $pu = [string]$c.ProjUuid } catch { }
+    for ($i = 1; $i -le $tries; $i++) {
+        $r = EDA-Exec $code $timeoutSec $true $waitWin
+        if ($r.ok -or -not (EDA-IsTransport ([string]$r.error)) -or $c.Stop -or $i -ge $tries) { return $r }
+        $script:C74.Recovered++
+        CU-Say ('  [eda] CU74: the editor link dropped (' + (CU-Cut ([string]$r.error) 90) + ') - waiting until the editor is stable, then the SAME step is repeated (nothing is redrawn from scratch)') 'Yellow'
+        [void](EDA-Settle 'PCB stage: link dropped' 120 $pu 2)
+    }
+    return $r
+}
+
+# ---- B: the PCB stage. Same steps and the same helpers as the 52 stage, plus: recover after a dropped link, keep what is already good, never replace copper by a worse result
+function EDA-PcbStage74($plan) {
+    $c = $script:C46; $z = $script:C74; $z.Stages++
+    $pu = ''; try { $pu = [string]$c.ProjUuid } catch { }
+    $w = 70; $h = 55; try { $mm = [regex]::Match([string]$plan.spec, '(\d{2,3})\s*(?:x|X|×|\*)\s*(\d{2,3})\s*mm'); if ($mm.Success) { $w = [int]$mm.Groups[1].Value; $h = [int]$mm.Groups[2].Value } } catch { }
+    $n = [Math]::Max(1, @($plan.parts).Count); $rep = @()
+    $fail = { param($why) @{ ok = $false; note = [string]$why; routed = 0; unrouted = 99; router = 'none' } }
+    if (-not (EDA-Settle 'before the PCB stage' 90 $pu 2)) { CU-Say '  [eda] CU74: the editor is slow to settle - every PCB step repeats itself when the link drops.' 'Yellow' }
+    CU-Say '  [eda] PCB (CU 74): importing the schematic (forced, no dialog) and waiting until the parts are on the board ...' 'Cyan'
+    $r = CU74-Exec ('return await H.p52Import({expect:' + $n + '});') 170 25
+    $ij = CU74-J $r
+    if ($r.ok -and $ij -and [int]$ij.count -lt 1) {
+        CU-Say '  [eda] CU74: no part reached the PCB yet - waiting for the editor and importing once more.' 'Yellow'
+        [void](EDA-Settle 'PCB import returned no parts' 60 $pu 2)
+        $r = CU74-Exec ('return await H.p52Import({expect:' + $n + '});') 170 25; $ij = CU74-J $r
+    }
+    if (-not $r.ok -or -not $ij) { return (& $fail ('PCB import failed: ' + (CU-Cut ([string]$r.error) 200))) }
+    $rep += ('import: ' + (CU-Cut ([string]$r.result) 220))
+    if ([int]$ij.count -lt 1) { return (& $fail (($rep -join ' | ') + ' | the PCB has no parts after 3 imports')) }
+    if (-not $ij.ok) { CU-Say ('  [eda] only ' + $ij.count + ' of ' + $n + ' parts reached the PCB - continuing with those.') 'Yellow' }
+
+    $r = CU74-Exec ('return await H.pcbLayout({w:' + $w + ',h:' + $h + ',gap:200});') 150 30
+    $lj = CU74-J $r
+    if (-not $lj -or $lj.error) { return (& $fail (($rep -join ' | ') + ' | layout failed: ' + $(if ($lj) { CU-Cut ([string]$lj.error) 200 } else { CU-Cut ([string]$r.error) 200 }))) }
+    $rep += ('layout: ' + (CU-Cut ([string]$r.result) 260))
+    if ($lj.reused) { $z.Reused++; CU-Say ('  [eda] CU74: the ' + $lj.parts + ' parts are already laid out inside the board (' + $lj.wmm + ' x ' + $lj.hmm + ' mm) - kept, nothing is moved or redrawn') 'Green' }
+    else { CU-Say ('  [eda] layout done (board ' + $lj.wmm + ' x ' + $lj.hmm + ' mm, ' + $lj.parts + ' parts, gap ' + $lj.gap + ' mil)') 'Green' }
+
+    $router = 'none'; $ck = $null; $builtUsed = $false
+    if ($lj.reused) {
+        $ck0 = CU74-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+        if ($ck0 -and $ck0.ok -and [int]$ck0.tracks -gt 0) { $ck = $ck0; $router = 'kept (the board was already routed and clean)'; $z.Kept++; $rep += 'kept: the existing copper is clean'; CU-Say '  [eda] CU74: the existing copper is complete and clean - kept, the router is not started again.' 'Green' }
+    }
+    if ($router -eq 'none' -and $env:CU52_ROUTER -ne 'builtin') {
+        CU-Say '  [eda] starting the editor auto-router (official job API, top + bottom layer) - progress is read until it completes ...' 'Cyan'
+        $o = CU74-J (CU74-Exec 'return await H.p52Official({timeoutMs:240000});' 330 30)
+        if ($o -and $o.ok) { $router = 'editor auto-router (job API)'; try { $script:C52.Official++ } catch { }; CU-Say ('  [eda] auto-router job ' + $o.state + ' (' + [int]([double]$o.ms / 1000) + ' s)') 'Green'; $rep += ('official router: ' + (CU-Cut ($o | ConvertTo-Json -Compress -Depth 3) 260)) }
+        else { $why = if ($o) { [string]$o.error } else { 'no answer' }; $rep += ('official router: ' + (CU-Cut $why 160)); CU-Say ('  [eda] the editor auto-router did not deliver (' + (CU-Cut $why 120) + ') - the built-in router takes over.') 'Yellow' }
+        if ($router -ne 'none') {
+            $ck = CU74-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+            if ($ck -and -not $ck.ok -and (@($ck.openNets).Count -gt 0 -or $ck.violations -eq 0)) {
+                CU-Say ('  [eda] after the auto-router: ' + @($ck.openNets).Count + ' open net(s) ' + (@($ck.openNets) -join ',') + ' - adding the ground pour (top + bottom) with stitching vias ...') 'Yellow'
+                $f = CU74-J (CU74-Exec 'return await H.p52Finish({});' 200 30); try { $script:C52.Pours++ } catch { }
+                $rep += ('pour: ' + $(if ($f) { CU-Cut ($f | ConvertTo-Json -Compress -Depth 3) 260 } else { 'failed' }))
+                $ck = CU74-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+            }
+        }
+    }
+    if (-not ($ck -and $ck.ok)) {
+        if ($router -ne 'none') { CU-Say '  [eda] the auto-router result is not clean - the built-in router may replace it ONLY if its plan routes every connection (otherwise the editor copper stays).' 'Yellow' }
+        foreach ($cl in @(0, 13, 16)) {
+            $opt = 'budgetMs:90000'; if ($cl -gt 0) { $opt += ',clearance:' + $cl }
+            $r = CU74-Exec ('return await H.p52Route({' + $opt + '});') 330 30
+            $rj = CU74-J $r
+            $rep += ('built-in route' + $(if ($cl) { ' (clearance ' + $cl + ')' }) + ': ' + $(if ($r.ok) { CU-Cut ([string]$r.result) 240 } else { 'failed: ' + (CU-Cut ([string]$r.error) 160) }))
+            if (-not $rj -or $rj.error) { continue }
+            if (-not $rj.kept) { $builtUsed = $true; try { $script:C52.Builtin++ } catch { } }
+            $f = CU74-J (CU74-Exec 'return await H.p52Finish({});' 200 30); try { $script:C52.Pours++ } catch { }
+            $rep += ('pour: ' + $(if ($f) { CU-Cut ($f | ConvertTo-Json -Compress -Depth 3) 260 } else { 'failed' }))
+            $ck = CU74-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+            if ($ck -and $ck.ok) { break }
+            if ($rj.kept) { CU-Say '  [eda] CU74: the built-in router cannot do better than the copper that is on the board - it is kept, not replaced.' 'Yellow'; break }
+        }
+        if ($builtUsed) { $router = 'built-in router + ground pour' }
+    }
+    $d = CU74-Exec 'return await H.pcbDrc();' 120 25
+    $rep += ('drc+save: ' + $(if ($d.ok) { CU-Cut ([string]$d.result) 200 } else { 'failed: ' + (CU-Cut ([string]$d.error) 120) }))
+    if ($ck) { $rep += ('check: ' + (CU-Cut ($ck | ConvertTo-Json -Compress -Depth 3) 420)) }
+    $open = 99; $tr = 0; $good = $false
+    if ($ck) { $open = @($ck.openNets).Count; $tr = [int]$ck.tracks; $good = [bool]$ck.ok }
+    $z.Last = $(if ($good) { 'clean via ' + $router } else { 'NOT clean via ' + $router })
+    return @{ ok = $good; note = ($rep -join ' | '); unrouted = $open; routed = $tr; drc = $good; router = $router }
+}
+function EDA-PcbStage($plan) {
+    $z = $script:C74
+    if (-not $z.On -or $env:CU74_PCB -eq 'off' -or -not $script:C52 -or -not $script:C52.On -or $env:CU52 -eq 'off' -or $env:CU52_PCB -eq 'off' -or $env:CU493 -eq 'off') { return (& $script:C74O['EDA-PcbStage'] $plan) }
+    try { return (EDA-PcbStage74 $plan) } catch {
+        CU-Say ('  [eda] CU74 PCB stage problem (' + (CU-Cut $_.Exception.Message 140) + ') - the 52 PCB stage takes over (its layout call is idempotent now, so nothing is drawn twice).') 'Yellow'
+        return (& $script:C74O['EDA-PcbStage'] $plan)
+    }
+}
+
+# ---- C + D: apply (EDA-Exec edit: all or none, must parse) and the prompt rule
+if ($script:C74.On -and (Get-Command EDA-Exec -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command EDA-PcbStage -CommandType Function -ErrorAction SilentlyContinue)) {
+    if ($env:CU74_EXEC -ne 'off') {
+        $txt74 = ''; try { $txt74 = [string]$script:C74O['EDA-Exec'].Ast.Extent.Text } catch { }
+        if ($txt74) {
+            $r74 = XY74-Edit $txt74 (XY74-ExecEdits)
+            foreach ($h in $r74.Hits.GetEnumerator()) { $script:C74.Applied[[string]$h.Key] = [int]$h.Value }
+            if ($r74.Ok) { try { [void][scriptblock]::Create($r74.New); . ([scriptblock]::Create($r74.New)); $script:C74.Patched = @('EDA-Exec') } catch { $script:C74.Why = 'EDA-Exec did not parse: ' + $_.Exception.Message } }
+            else { $script:C74.Why = 'EDA-Exec: ' + $r74.Why }
+        } else { $script:C74.Why = 'EDA-Exec text not found' }
+    }
+    try {
+        $rule74 = "`n`nCU 74.0 RULES: H.p52Import, H.pcbLayout and H.pcbRoute are IDEMPOTENT - calling them again never moves parts or redraws a board that is already laid out / routed (they answer kept:true / reused:true). Never redo the layout to fix routing; to repair routing use H.p52Official / H.p52Finish / H.p52Check. If a call fails because the editor link dropped, wait and repeat the SAME step. Use {force:true} only when the user asked to start the board over."
+        if ($script:C46Sys -is [string] -and -not $script:C46Sys.Contains('CU 74.0 RULES')) { $script:C46Sys = $script:C46Sys + $rule74 }
+    } catch { }
+    $script:C74.Guard = [bool]$script:C74J
+}
+
+function CU74-Status {
+    $z = $script:C74
+    CU-Say ('  CU 74.0 稳定出板(PCB): ' + $(if (-not $z.On) { '关闭 (CU74=off,与 73.0 相同)' } else { '已启用' })) 'Cyan'
+    if ($z.On) {
+        CU-Say ('    PCB 阶段 ' + $z.Stages + ' 次;掉线后原地续做 ' + $z.Recovered + ' 次;已有版图直接保留 ' + $z.Reused + ' 次;已布好的板直接保留 ' + $z.Kept + ' 次;最近: ' + $(if ($z.Last) { $z.Last } else { '-' })) 'Gray'
+        CU-Say ('    版图/布线守卫(在编辑器页面里运行): ' + $(if ($z.Guard -and $env:CU74_GUARD -ne 'off') { '开 - 版图已合格就不再移动,重新版图前先清掉旧铜皮,内置布线器只有“能布通全部连接”才会替换现有铜皮' } else { '关' })) 'Gray'
+        CU-Say ('    EDA-Exec: ' + $(if (@($z.Patched) -contains 'EDA-Exec') { '因自身超时被取消的调用不再重发第二遍' } else { '原样' })) 'Gray'
+        if ($z.Why) { CU-Say ('    注意: ' + $z.Why) 'Yellow' }
+    }
+    CU-Say '  命令: /cu74   /test74   关闭: CU74=off(= 精确的 73.0)   CU74_PCB=off   CU74_GUARD=off   CU74_EXEC=off' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C74O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu74|test74)(\s|$)') { try { if ($line -match '^/test74') { [void](CU74-SelfTest) } else { CU74-Status } } catch { CU-Say ('  cu74: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test74   or   $env:CU74_TEST = '1'   (no editor, no browser, no internet: scripted editor answers; the JavaScript part runs in Node when Node exists)
+function CU74-SelfTest {
+    $z = $script:C74; $c = $script:C46; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $fin = { & $sayR ('CU 74.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    & $sayR 'CU 74.0 self-test (steady PCB: scripted editor answers, the real PCB stage; the JavaScript guard in Node if Node is installed)' 'Cyan'
+    # --- the EDA-Exec edit: exact, once, parses, all or none
+    $ed = XY74-ExecEdits
+    $txtE = ''; try { $txtE = [string]$script:C74O['EDA-Exec'].Ast.Extent.Text } catch { }
+    if (-not $txtE) { & $sayR '  SKIP  the engine functions were not captured (CU74=off or no EDA layer): that state is exactly 73.0.' 'Yellow'; return (& $fin) }
+    $re = XY74-Edit $txtE $ed
+    & $t 'engine: EDA-Exec - the anchor matches exactly once' ($re.Ok -and @($re.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0) (($re.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ')
+    $parses = $false; try { [void][scriptblock]::Create($re.New); $parses = $true } catch { }
+    & $t 'engine: the edited EDA-Exec parses and the rest of the function is kept' ($parses -and $re.New.Length -gt $txtE.Length -and $re.New -match 'EDA-Ensure 0' -and $re.New -match 'bad bridge answer')
+    $few = XY74-Edit ('AAA ' + $ed[0].Old + ' ' + $ed[0].Old) $ed
+    & $t 'edit: an anchor found twice changes NOTHING' (-not $few.Ok -and $few.New -ceq ('AAA ' + $ed[0].Old + ' ' + $ed[0].Old))
+    & $t 'engine: the layer is live (EDA-Exec edited as configured)' ($z.On -and ($env:CU74_EXEC -eq 'off' -or @($z.Patched) -contains 'EDA-Exec')) $z.Why
+    # --- wiring of the JavaScript guard
+    $plain = 'return await H.where();'
+    & $t 'wiring: calls that do not touch layout / routing get EXACTLY the old helpers' ((EDA-Helpers $plain) -ceq (& $script:C74O['EDA-Helpers'] $plain))
+    $lc = 'return await H.pcbLayout({w:70,h:55});'; $hl = EDA-Helpers $lc; $old = & $script:C74O['EDA-Helpers'] $lc
+    & $t 'wiring: H.pcbLayout calls get the guard between the helpers and the code (code stays last, old text intact)' ($hl.EndsWith($lc) -and $hl.StartsWith($old.Substring(0, $old.Length - $lc.Length)) -and $hl -match 'H\.p74State' -and $hl.Length -eq $old.Length + $script:C74J.Length + 1)
+    & $t 'wiring: H.p52Route (it calls H.pcbRoute inside) gets the guard too' ((EDA-Helpers 'return await H.p52Route({});') -match 'H\.p74State')
+    $keepG = $env:CU74_GUARD; $env:CU74_GUARD = 'off'; $offG = ((EDA-Helpers $lc) -ceq $old); if ($keepG) { $env:CU74_GUARD = $keepG } else { Remove-Item Env:CU74_GUARD -ErrorAction SilentlyContinue }
+    & $t 'switch: CU74_GUARD=off gives exactly the old helpers' $offG
+    $z.On = $false; $offO = ((EDA-Helpers $lc) -ceq $old); $z.On = ($env:CU74 -ne 'off')
+    & $t 'switch: CU74=off gives exactly the old helpers' $offO
+    & $t 'guard text: no dollar sign / back-tick / // comment (the bridge may flatten the code to one line)' ($script:C74J -notmatch '[\$`]' -and $script:C74J -notmatch '(?m)^\s*//')
+    & $t 'prompt: the model is told that layout / import are idempotent' ($script:C46Sys -match 'CU 74\.0 RULES')
+    # --- the JavaScript guard against the engine's own fake editor (20 parts, 16 nets)
+    $node = Get-Command node -ErrorAction SilentlyContinue
+    if (-not $node) { & $sayR '  [skip] the JavaScript end-to-end test needs Node.js (node not found); everything else ran' 'Yellow' }
+    elseif (-not $script:C493P -or -not $script:C493T) { & $sayR '  [skip] the engine PCB test files are not in this engine' 'Yellow' }
+    else {
+        try {
+            $d = Join-Path ([IO.Path]::GetTempPath()) ('cu74-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); [void][IO.Directory]::CreateDirectory($d)
+            $t493 = [string]$script:C493T; $k = $t493.IndexOf('global.H={};'); $u8 = [Text.UTF8Encoding]::new($false)
+            [IO.File]::WriteAllText((Join-Path $d 'engine.js'), $script:C493P, $u8); [IO.File]::WriteAllText((Join-Path $d 'guard.js'), $script:C74J, $u8)
+            [IO.File]::WriteAllText((Join-Path $d 'test.js'), ($t493.Substring(0, $k + 12) + "`n" + $script:C74T), $u8)
+            $out = (& $node.Source (Join-Path $d 'test.js') (Join-Path $d 'engine.js') (Join-Path $d 'guard.js') 2>&1 | Out-String); $ec = $LASTEXITCODE
+            & $t 'guard in Node with a fake editor: 2nd layout reused (nothing moves, copper kept), stale copper cleared on a real re-layout, clean board kept, incomplete router plan never replaces copper' (($ec -eq 0) -and $out -match 'ALL PASS') ((($out -split "`n") | Where-Object { $_ } | Select-Object -Last 1))
+            if ($ec -ne 0) { & $sayR (CU-Cut $out 1200) 'Yellow' }
+            Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue
+        } catch { & $t ('guard test crashed: ' + $_.Exception.Message) $false }
+    }
+    # --- the real PCB stage with a scripted editor (functions defined here shadow the real ones only for the calls made from here)
+    $keepE = @{ Sm = $env:CU52_ROUTER }; $keep = @{ Stop = $c.Stop; ProjUuid = $c.ProjUuid }
+    try {
+        $script:C74F = @{ log = [Collections.Generic.List[string]]::new(); settles = 0; scen = ''; drop = @{}; checks = [Collections.Generic.Queue[string]]::new(); last = ''; imp = 17; off = 'ok'; kept = $false; hit = '' }
+        function Start-Sleep { param($Seconds, $Milliseconds) }
+        function CU-Say([string]$text, [string]$color = 'Gray') { }
+        function EDA-Settle([string]$why, [int]$maxSec = 90, [string]$projUuid = '', [int]$need = 2) { $script:C74F.settles++; return $true }
+        function EDA-Exec { param([string]$code, $tmo = 0, $hp = $true, $w = 0)
+            $T = $script:C74F; $k = ([regex]::Match($code, 'H\.(\w+)')).Groups[1].Value; $T.log.Add($k)
+            if ($T.drop.ContainsKey($k) -and $T.drop[$k] -gt 0) { $T.drop[$k]--; return @{ ok = $false; error = 'EDA window disconnected while the code was running'; result = '' } }
+            switch ($k) {
+                'p52Import' { return @{ ok = $true; error = ''; result = ('{"ok":' + $(if ($T.imp -ge 17) { 'true' } else { 'false' }) + ',"count":' + $T.imp + ',"tries":1}') } }
+                'pcbLayout' { return @{ ok = $true; error = ''; result = $(if ($T.scen -eq 'resume') { '{"wmm":96,"hmm":72,"parts":17,"gap":200,"moved":0,"reused":true}' } else { '{"wmm":96,"hmm":72,"parts":17,"gap":200,"moved":17}' }) } }
+                'p52Official' { if ($T.off -eq 'ok') { return @{ ok = $true; error = ''; result = '{"ok":true,"state":"completed","ms":9000}' } }; return @{ ok = $true; error = ''; result = '{"ok":false,"unsupported":true,"error":"startAutoRouting is not in this editor version"}' } }
+                'p52Check' { if ($T.checks.Count) { $T.last = $T.checks.Dequeue() }; return @{ ok = $true; error = ''; result = $T.last } }
+                'p52Finish' { return @{ ok = $true; error = ''; result = '{"ok":true,"poured":2,"stitched":6}' } }
+                'p52Route' { if ($T.kept) { return @{ ok = $true; error = ''; result = '{"routed":7,"total":9,"unrouted":["a","b"],"kept":true,"ok":false}' } }; return @{ ok = $true; error = ''; result = '{"routed":15,"total":15,"unrouted":[]}' } }
+                'pcbDrc' { return @{ ok = $true; error = ''; result = '{"pass":true}' } }
+                default { return @{ ok = $true; error = ''; result = 'null' } }
+            } }
+        $okC = '{"ok":true,"openNets":[],"tracks":120,"vias":20,"violations":0}'; $badC = '{"ok":false,"openNets":["GND"],"tracks":120,"vias":20,"violations":0}'; $worseC = '{"ok":false,"openNets":["SDA","SCL"],"tracks":90,"vias":10,"violations":2}'
+        $plan = [pscustomobject]@{ spec = '双层板 70x55mm'; parts = @(1..17 | ForEach-Object { [pscustomobject]@{ ref = 'R' + $_ } }) }
+        $env:CU52_ROUTER = $null
+        $run = { param([string]$scen, [string[]]$checks, [hashtable]$drop = @{}, [string]$off = 'ok', [bool]$kept = $false, [int]$imp = 17)
+            $T = $script:C74F; $T.log.Clear(); $T.settles = 0; $T.scen = $scen; $T.drop = $drop; $T.off = $off; $T.kept = $kept; $T.imp = $imp; $T.checks.Clear(); foreach ($q in $checks) { $T.checks.Enqueue($q) }; $T.last = ''
+            $script:C46.Stop = $false
+            return (EDA-PcbStage74 $plan) }
+        $cnt = { param([string]$k) @($script:C74F.log | Where-Object { $_ -eq $k }).Count }
+        $s = & $run 'first' @($okC)
+        & $t 'stage A (first run): import -> layout -> editor router -> clean -> done; layout and import exactly once, no built-in router' ($s.ok -and $s.router -match 'job API' -and (& $cnt 'p52Import') -eq 1 -and (& $cnt 'pcbLayout') -eq 1 -and (& $cnt 'p52Route') -eq 0) (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($okC) @{ pcbLayout = 1 }
+        & $t 'stage B (link drops during the layout): settle, the SAME layout call is repeated once, the import is NOT repeated, the job goes on and ends clean' ($s.ok -and (& $cnt 'pcbLayout') -eq 2 -and (& $cnt 'p52Import') -eq 1 -and $script:C74F.settles -ge 2) (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($okC) @{ p52Import = 1; p52Official = 1 }
+        & $t 'stage C (link drops during the import and during the router job): both repeated after a settle, the layout runs once' ($s.ok -and (& $cnt 'p52Import') -eq 2 -and (& $cnt 'p52Official') -eq 2 -and (& $cnt 'pcbLayout') -eq 1) (($script:C74F.log) -join ' ')
+        $s = & $run 'resume' @($okC)
+        & $t 'stage D (repeat on a finished board): the layout is reused, the clean copper is kept, the router and the built-in router are NOT started' ($s.ok -and $s.router -match 'kept' -and (& $cnt 'p52Official') -eq 0 -and (& $cnt 'p52Route') -eq 0) (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($badC, $okC)
+        & $t 'stage E (router leaves GND open): pour + stitching make it clean, the built-in router is NOT used (the editor copper is kept)' ($s.ok -and (& $cnt 'p52Finish') -eq 1 -and (& $cnt 'p52Route') -eq 0 -and $s.router -match 'job API') (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($worseC, $worseC, $worseC, $worseC, $worseC, $worseC) @{} 'ok' $true
+        & $t 'stage F (built-in router cannot beat the editor copper): ONE built-in attempt, copper kept, no loop of redraws, honest not-ok result' ((-not $s.ok) -and (& $cnt 'p52Route') -eq 1 -and (& $cnt 'pcbLayout') -eq 1 -and $s.router -match 'job API') (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($okC) @{} 'old'
+        & $t 'stage G (old editor, no router job): built-in router + pour, clean' ($s.ok -and $s.router -match 'built-in' -and (& $cnt 'p52Route') -eq 1) (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($okC) @{} 'ok' $false 0
+        & $t 'stage H (no parts on the PCB): one more import after a settle, then a clear failure, no layout, no routing' ((-not $s.ok) -and $s.note -match 'no parts' -and (& $cnt 'p52Import') -eq 2 -and (& $cnt 'pcbLayout') -eq 0) (($script:C74F.log) -join ' ')
+        $s = & $run 'first' @($okC) @{ pcbLayout = 9 }
+        & $t 'stage I (the link never comes back): 3 tries then a clear failure, nothing else is drawn' ((-not $s.ok) -and (& $cnt 'pcbLayout') -eq 3 -and (& $cnt 'p52Official') -eq 0 -and $s.note -match 'layout failed') (($script:C74F.log) -join ' ')
+        $z.On = $true; $env:CU74_PCB = 'off'
+        $sv = $script:C74O['EDA-PcbStage']; $script:C74O['EDA-PcbStage'] = { param($p) $script:C74F.hit += 'old;'; return @{ ok = $true; note = 'old' } }
+        [void](EDA-PcbStage $plan); Remove-Item Env:CU74_PCB -ErrorAction SilentlyContinue
+        function EDA-PcbStage74($plan) { throw 'boom' }
+        [void](EDA-PcbStage $plan)
+        $script:C74O['EDA-PcbStage'] = $sv
+        & $t 'dispatch: CU74_PCB=off -> the old stage; a crash of the new stage -> the old stage takes over' ($script:C74F.hit -ceq 'old;old;') $script:C74F.hit
+    } finally {
+        $env:CU52_ROUTER = $keepE.Sm; $z.On = ($env:CU74 -ne 'off'); Remove-Item Env:CU74_PCB -ErrorAction SilentlyContinue
+        $c.Stop = $keep.Stop; $c.ProjUuid = $keep.ProjUuid
+    }
+    return (& $fin)
+}
+Write-Host ('  CU 74.0 steady PCB: ' + $(if (-not $script:C74.On) { 'off (CU74=off, same as 73.0)' } else { 'on - the PCB stage repeats a step after a dropped link instead of starting over; a laid-out board is never laid out again; the built-in router can no longer replace better copper' + $(if ($script:C74.Why) { ' [' + $script:C74.Why + ']' } else { '' }) }) + '   (/cu74, /test74, CU74=off)') -ForegroundColor DarkCyan
+
+'@
 $xyL70 = @'
 # CU 70.0 (part 2): the relay itself + commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
 $script:C70O = @{
@@ -5806,6 +6246,16 @@ if ($script:C72 -and $script:C45Cs) {
 if ($env:CU73 -ne 'off') {
     try { . ([scriptblock]::Create($xyL73.Replace("`r`n", "`n"))) }
     catch { Write-Host ('  CU 73.0 层没有启用，已退回 72.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 74.0：稳定出板（PCB）层（纯 PowerShell + 在编辑器页面里运行的 JavaScript 守卫；引擎一个字节没动；任何一步失败 → 保持 73.0；CU74=off 即精确的 73.0）
+if ($env:CU74 -ne 'off') {
+    try { . ([scriptblock]::Create($xyL74.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 74.0 层没有启用，已退回 73.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU74_TEST=1 → 只跑 CU 74.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU74_TEST -eq '1') {
+    if ($script:C74 -and $script:C74.On -and (Get-Command CU74-SelfTest -ErrorAction SilentlyContinue)) { $xyOk74 = @(CU74-SelfTest)[-1]; exit $(if ($xyOk74) { 0 } else { 1 }) }
+    Write-Host '  CU 74.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU73_TEST=1 → 只跑 CU 73.0 的自检（本机回环：引擎自带的桥 + 自带的模拟编辑器，不碰桌面、不开浏览器），然后退出
 if ($env:CU73_TEST -eq '1') {
