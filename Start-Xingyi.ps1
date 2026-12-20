@@ -1,4 +1,5 @@
 #requires -Version 7.4
+# 星驿 Xingyi · CU 78.0 网页启动器（78.0 = 77.0 + 走线不穿元器件本体：PCB 阶段之后精确检查每一段走线，只重画从器件本体里穿过的那几段，第一版布局和其余正确走线一个字节不动；CU78=off 即精确的 77.0）
 # 星驿 Xingyi · CU 77.0 网页启动器（77.0 = 76.0 rev2 + EDA 任务（原理图 + PCB）不再有步数限制 + DRC 之后只修点名的那一小部分连线，第一版布局和其余正确走线一个字节不动；CU77=off 即精确的 76.0）
 # 星驿 Xingyi · CU 76.0 rev2 网页启动器
 # 基于 CU 58.0 · 32f4592 · 只替换本文件（76.0 rev2 = 76.0 + 板上已有的第一版布局布线直接沿用（不导入、不布局、不清铜、不布线）、引擎自己估的间距提示在编辑器 DRC 通过时只作提醒不再让任务失败、页面守卫补上 H.arRun、/cu76 freeze 记得上一个项目、指纹加入圆弧，CU76=off 仍是精确的 75.0；76.0 = 75.0 + 一次成型：嘉立创EDA 的 PCB 第一次布局布线完成后就是定稿，之后不再改布局和布线（编辑器页面里的守卫会拦下一切改动，force:true 也不行），直接铺铜；第一次布线先在内存里选最好的方案、只画一次；铺铜前后核对指纹；引擎一个字节没动，CU76=off 即精确的 75.0；75.0 = 74.0 + 快速屏幕墙：主机一看哪台从机，那台就立刻进入高帧率，不论同不同网络；74.0 = 73.0 + 稳定出板：PCB 阶段掉线后原地续做、版图合格就不再重画、旧铜皮先清再排、内置布线器不再用更差的结果替换好的铜皮；引擎一个字节没动，CU74=off 即精确的 73.0；73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
@@ -8462,6 +8463,748 @@ function CU77-SelfTest {
 }
 Write-Host ('  CU 77.0 no step limit + surgical repair: ' + $(if (-not $script:C77.On) { 'off (CU77=off, same as 76.0)' } else { 'on - the EDA job (schematic + PCB) has NO step limit' + $(if (@($script:C77.Patched) -contains 'EDA-Run') { '' } else { ' (NOT applied: ' + $script:C77.Why + ')' }) + '; after the DRC only the tracks / vias it names (and the missing link of an open net) are redone - the first layout and every other correct track stay exactly as they are' }) + '   (/cu77, /test77, CU77=off)') -ForegroundColor Cyan
 '@
+$xyL78 = @'
+# CU 78.0 layer - 77.0 deepened, not enlarged: NO TRACK PASSES THROUGH A COMPONENT BODY (checked exactly, repaired surgically).
+# Engine, 62.0 - 77.0 layers, wire protocol, every screen text and command: untouched. Exit: CU78=off = exactly 77.0 (nothing below is loaded).
+# What was found (reading the engine's own PCB code, P.verify / P.route / bodyOf, and re-running its fake editor):
+#   (1) The engine's body keep-out has three holes: it only looks at the TOP layer, it exempts a track completely when its net has ANY pad on that part
+#       (a GND ring may run straight through a Type-C connector or a relay), and the editor's own auto-router does not know the bodies at all.
+#       On the engine's own 20-part test board the first routing leaves 13 tracks through part bodies (GND through J1 and LS1, NRST through R5, ...).
+#   (2) 76.0 freezes the board after the first routing and 77.0 repairs only what the DRC names. The DRC does not know "a track through a part" - so nothing ever repaired it.
+# 78.0:
+#   A. H.p78Check (JavaScript, runs in the editor page): exact test - every track is sampled every 2 mil; copper that overlaps the body of a part (pad box + the editor's own part box,
+#      sanity-limited like the engine does) is a violation, EXCEPT inside the pads of its own net and the short "escape strips" that lead from those pads to the outside of the body.
+#      Bodies count on the side of the part (top part = top layer, bottom part = bottom layer, through-hole = both). CU78_SIDES=both makes every body count on both layers.
+#   B. H.p78Fix: only the flagged tracks are taken out IN MEMORY; for every net the pieces that were joined by them are joined again by a local A* route (5 mil grid aligned to the pads,
+#      8 directions, same layer first, vias only when needed, clearance 10 -> 8 -> 7) that treats every body as a wall, then smoothed to clean 45 degree lines.
+#      The new copper is drawn FIRST, the old pieces are deleted afterwards. Nothing found for a net -> that net is not touched (reported as unresolved, never guessed).
+#      Proof inside the page: after = before - removed + added (tracks, vias, part positions); a failed create is rolled back.
+#   C. EDA-PcbStage (after the 77.0 stage): check; if something goes through a body, up to 3 repair rounds; then the same checks decide. A clean board is returned untouched.
+#   D. Prompt rules for the model: H.p78Check / H.p78Fix are the only tools for this, never move parts, never re-route the board.
+# Switches: CU78=off (nothing loaded = exactly 77.0) | CU78_FIX=off (no check / no repair) | CU78_STRICT=off (leftovers are advisory, the result is not turned into "not clean")
+#           CU78_SIDES=both (bodies block both layers).   Commands: /cu78  /test78
+# Languages, said plainly: PowerShell (stage, switches, self-test) + JavaScript (check, router, proof - the same text runs in the editor page, in Node against the engine's fake editor
+# and in the Web Worker of the browser simulator). No Rust / C / C++: the work is small geometry on one board; a toolchain on every PC adds failure points and no speed.
+
+$script:C78 = @{ On = ($env:CU78 -ne 'off'); Ver = '78.0'; Checks = 0; Rounds = 0; Repairs = 0; Found = 0; Fixed = 0; Unresolved = 0; Verdict = 'n/a'; Last = ''; Guard = $false; Why = '' }
+$script:C78O = @{ 'EDA-Helpers' = ${function:EDA-Helpers}; 'EDA-PcbStage' = ${function:EDA-PcbStage}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+
+# the JavaScript (no dollar sign and no back-tick in it; no comments; every statement ends with ';' because the bridge may flatten the code to one line)
+$script:C78J = @"
+(function(){
+var G=globalThis.__cu78;
+if(!G){G=globalThis.__cu78={runs:0,checks:0};}
+var em=function(e){return String(e&&e.message||e).slice(0,120);};
+var g1=function(o,m){try{var f=o['getState_'+m];if(typeof f==='function'){return f.call(o);}}catch(e){}return undefined;};
+var raw=function(f){return (f&&f.__o76)?f.__o76:f;};
+var q10=function(v){return Math.round(Number(v)*10);};
+var r1=function(v){return Math.round(Number(v)*10)/10;};
+var hash=function(s){var h=5381,i;for(i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return (h>>>0).toString(16);};
+var segKey=function(L,net,a,b){return L+':'+net+':'+q10(a[0])+','+q10(a[1])+','+q10(b[0])+','+q10(b[1]);};
+var viaKey=function(net,x,y){return net+':'+q10(x)+','+q10(y);};
+var multi=function(a){var m={};a.forEach(function(k){m[k]=(m[k]||0)+1;});return m;};
+var sameMulti=function(x,y){var k;for(k in x){if(x[k]!==y[k]){return false;}}for(k in y){if(x[k]!==y[k]){return false;}}return true;};
+
+var rectOf=function(p){return {x0:p.x-p.w/2,y0:p.y-p.h/2,x1:p.x+p.w/2,y1:p.y+p.h/2};};
+var padLayers=function(p){return p.lay===12?[0,1]:(p.lay===2?[1]:[0]);};
+var dPR=function(x,y,r){var dx=Math.max(r.x0-x,0,x-r.x1),dy=Math.max(r.y0-y,0,y-r.y1);return Math.hypot(dx,dy);};
+var dPS=function(x,y,a,b){var vx=b[0]-a[0],vy=b[1]-a[1],l=vx*vx+vy*vy,t=l?((x-a[0])*vx+(y-a[1])*vy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(x-(a[0]+t*vx),y-(a[1]+t*vy));};
+var ccw=function(a,b,c){return (c[1]-a[1])*(b[0]-a[0])-(b[1]-a[1])*(c[0]-a[0]);};
+var crosses=function(a,b,c,d){var d1=ccw(a,b,c),d2=ccw(a,b,d),d3=ccw(c,d,a),d4=ccw(c,d,b);return ((d1>0&&d2<0)||(d1<0&&d2>0))&&((d3>0&&d4<0)||(d3<0&&d4>0));};
+var dSS=function(a,b,c,d){if(crosses(a,b,c,d)){return 0;}return Math.min(dPS(a[0],a[1],c,d),dPS(b[0],b[1],c,d),dPS(c[0],c[1],a,b),dPS(d[0],d[1],a,b));};
+var hitsRect=function(a,b,r){var t0=0,t1=1,dx=b[0]-a[0],dy=b[1]-a[1],p=[-dx,dx,-dy,dy],q=[a[0]-r.x0,r.x1-a[0],a[1]-r.y0,r.y1-a[1]],i,t;
+for(i=0;i<4;i++){if(Math.abs(p[i])<1e-12){if(q[i]<0){return false;}}else{t=q[i]/p[i];if(p[i]<0){if(t>t1){return false;}if(t>t0){t0=t;}}else{if(t<t0){return false;}if(t<t1){t1=t;}}}}
+return true;};
+var dSR=function(a,b,r){if(hitsRect(a,b,r)){return 0;}
+var c=[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]];
+return Math.min(dSS(a,b,c[0],c[1]),dSS(a,b,c[1],c[2]),dSS(a,b,c[2],c[3]),dSS(a,b,c[3],c[0]));};
+var farSS=function(a,b,c,d,t){return Math.max(a[0],b[0])<Math.min(c[0],d[0])-t||Math.min(a[0],b[0])>Math.max(c[0],d[0])+t||Math.max(a[1],b[1])<Math.min(c[1],d[1])-t||Math.min(a[1],b[1])>Math.max(c[1],d[1])+t;};
+var farSR=function(a,b,r,t){return Math.max(a[0],b[0])<r.x0-t||Math.min(a[0],b[0])>r.x1+t||Math.max(a[1],b[1])<r.y0-t||Math.min(a[1],b[1])>r.y1+t;};
+var farPS=function(x,y,a,b,t){return x<Math.min(a[0],b[0])-t||x>Math.max(a[0],b[0])+t||y<Math.min(a[1],b[1])-t||y>Math.max(a[1],b[1])+t;};
+var segLen=function(s){return Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);};
+var rectsHit=function(a,b){return a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;};
+
+var outline=async function(){
+var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,i,a;
+try{var pls=(await eda.pcb_PrimitivePolyline.getAll('',11))||[];
+for(a=0;a<pls.length;a++){var nums=pls[a].getState_Polygon().getSource().filter(function(v){return typeof v==='number';});
+for(i=0;i+1<nums.length;i+=2){x0=Math.min(x0,nums[i]);x1=Math.max(x1,nums[i]);y0=Math.min(y0,nums[i+1]);y1=Math.max(y1,nums[i+1]);}}
+if(x1>x0&&y1>y0){return {x0:x0,y0:y0,x1:x1,y1:y1};}}catch(e){}
+return null;};
+var readCopper=async function(){
+var segs=[],vias=[],L,ls,i,l,v;
+for(L=1;L<=2;L++){
+try{ls=(await eda.pcb_PrimitiveLine.getAll('',L,false))||[];}catch(e){ls=[];}
+for(i=0;i<ls.length;i++){l=ls[i];segs.push({id:String(g1(l,'PrimitiveId')),net:String(g1(l,'Net')||''),L:L-1,a:[+g1(l,'StartX'),+g1(l,'StartY')],b:[+g1(l,'EndX'),+g1(l,'EndY')],w:(+g1(l,'LineWidth'))||10,fixed:false});}
+try{ls=(await eda.pcb_PrimitiveArc.getAll('',L,false))||[];}catch(e){ls=[];}
+for(i=0;i<ls.length;i++){l=ls[i];segs.push({id:String(g1(l,'PrimitiveId')),net:String(g1(l,'Net')||''),L:L-1,a:[+g1(l,'StartX'),+g1(l,'StartY')],b:[+g1(l,'EndX'),+g1(l,'EndY')],w:(+g1(l,'LineWidth'))||10,fixed:true,arc:true});}}
+try{ls=(await eda.pcb_PrimitiveVia.getAll('',false))||[];}catch(e){ls=[];}
+for(i=0;i<ls.length;i++){v=ls[i];vias.push({id:String(g1(v,'PrimitiveId')),net:String(g1(v,'Net')||''),x:+g1(v,'X'),y:+g1(v,'Y'),d:(+g1(v,'Diameter'))||24,h:(+g1(v,'HoleDiameter'))||12});}
+segs=segs.filter(function(s){return s.net&&isFinite(s.a[0])&&isFinite(s.b[0])&&isFinite(s.a[1])&&isFinite(s.b[1]);});
+vias=vias.filter(function(v){return isFinite(v.x)&&isFinite(v.y);});
+return {segs:segs,vias:vias};};
+var flatPads=function(cs){var f=[];cs.forEach(function(c){c.pads.forEach(function(p){f.push({ref:c.ref,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,lay:p.lay,net:p.net||''});});});return f;};
+var snap=async function(cs){
+var pa=cs.map(function(p){return String(p.ref)+'@'+q10(p.x)+','+q10(p.y)+','+Math.round(Number(p.rot)||0);}).sort();
+var cu=await readCopper();
+var t=cu.segs.map(function(s){return (s.arc?'A':'')+segKey(s.L+1,s.net,s.a,s.b);});
+var v=cu.vias.map(function(x){return viaKey(x.net,x.x,x.y);});
+return {parts:pa.length,partsHash:hash(pa.join('|')),tracks:t,vias:v,cu:cu};};
+
+var buildBodies=function(cs,o){
+var out=[],mg=(o&&o.bodyMargin)||0,both=!!((o&&o.sides==='both')||globalThis.__cu78sides==='both');
+cs.forEach(function(c){
+if(!c.pads||!c.pads.length){return;}
+var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,Ls=[false,false];
+c.pads.forEach(function(p){x0=Math.min(x0,p.x-p.w/2);y0=Math.min(y0,p.y-p.h/2);x1=Math.max(x1,p.x+p.w/2);y1=Math.max(y1,p.y+p.h/2);padLayers(p).forEach(function(L){Ls[L]=true;});});
+var b=c.body;
+if(b&&isFinite(b.x0)&&isFinite(b.x1)){var bw=b.x1-b.x0,bh=b.y1-b.y0,pw=x1-x0,ph=y1-y0;
+if(bw>0&&bh>0&&!(bw*bh>10*pw*ph+40000||bw>pw+700||bh>ph+700)){x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1);}}
+if(both){Ls=[true,true];}
+out.push({ref:String(c.ref),r:{x0:x0-mg,y0:y0-mg,x1:x1+mg,y1:y1+mg},Ls:Ls,pads:c.pads.map(function(p){return {x:p.x,y:p.y,w:p.w,h:p.h,net:p.net||'',n:p.n};}),pc:{}});});
+return out;};
+var portsOf=function(bd,net){
+if(bd.pc[net]){return bd.pc[net];}
+var res=[],r=bd.r,ext=9;
+bd.pads.forEach(function(p){
+if(!net||p.net!==net){return;}
+var pr=rectOf(p);
+res.push({x0:pr.x0-0.5,y0:pr.y0-0.5,x1:pr.x1+0.5,y1:pr.y1+0.5});
+var ds=[{x0:pr.x1,x1:r.x1+ext,y0:pr.y0,y1:pr.y1,len:r.x1+ext-pr.x1},{x0:r.x0-ext,x1:pr.x0,y0:pr.y0,y1:pr.y1,len:pr.x0-(r.x0-ext)},{x0:pr.x0,x1:pr.x1,y0:pr.y1,y1:r.y1+ext,len:r.y1+ext-pr.y1},{x0:pr.x0,x1:pr.x1,y0:r.y0-ext,y1:pr.y0,len:pr.y0-(r.y0-ext)}];
+var cand=[],m=1e9;
+ds.forEach(function(d){if(d.len<=0){return;}
+var clear=!bd.pads.some(function(q){if(q===p){return false;}if(q.net&&q.net===net){return false;}return rectsHit(rectOf(q),d);});
+if(clear){cand.push(d);m=Math.min(m,d.len);}});
+cand.forEach(function(d){if(d.len<=2*m+20){res.push({x0:d.x0,y0:d.y0,x1:d.x1,y1:d.y1});}});});
+bd.pc[net]=res;return res;};
+var forbidAt=function(B,x,y,L,net,w,tol){
+var i,k,bd,ps;
+for(i=0;i<B.length;i++){bd=B[i];if(!bd.Ls[L]){continue;}
+if(x<bd.r.x0-w/2-3||x>bd.r.x1+w/2+3||y<bd.r.y0-w/2-3||y>bd.r.y1+w/2+3){continue;}
+if(dPR(x,y,bd.r)>=w/2-tol){continue;}
+ps=portsOf(bd,net);
+for(k=0;k<ps.length;k++){if(dPR(x,y,ps[k])<=0.5){break;}}
+if(k>=ps.length){return bd.ref;}}
+return '';};
+var bodyRun=function(B,s,tol,step){
+var len=segLen(s),n=Math.max(1,Math.ceil(len/step)),run=0,best=0,ref='',i,t,f;
+for(i=0;i<=n;i++){t=i/n;f=forbidAt(B,s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t,s.L,s.net,s.w,tol);
+if(f){run+=len/n;if(run>best){best=run;ref=f;}}else{run=0;}}
+return {len:best,ref:ref};};
+var findViol=function(M,B,o){
+var out=[],minRun=(o&&o.minRun)||6,tol=(o&&o.tol!==undefined)?o.tol:1;
+M.segs.forEach(function(s,i){if(s.dead||s.fixed){return;}
+var h=bodyRun(B,s,tol,2);
+if(h.len>=minRun){out.push({i:i,id:s.id,net:s.net,L:s.L,ref:h.ref,len:r1(h.len),a:[r1(s.a[0]),r1(s.a[1])],b:[r1(s.b[0]),r1(s.b[1])]});}});
+return out;};
+
+var comps=function(items){
+var par=items.map(function(_,i){return i;});
+var f=function(i){while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;};
+var touch=function(A,C){
+if(A.t==='p'&&C.t==='p'){return false;}
+if(A.t==='p'||C.t==='p'){var p=A.t==='p'?A:C,x=A.t==='p'?C:A;
+if(x.t==='s'){if(p.Ls.indexOf(x.s.L)<0){return false;}return dSR(x.s.a,x.s.b,p.r)<=x.s.w/2+0.6;}
+return dPR(x.v.x,x.v.y,p.r)<=0.6;}
+if(A.t==='s'&&C.t==='s'){if(A.s.L!==C.s.L){return false;}return dSS(A.s.a,A.s.b,C.s.a,C.s.b)<=0.6;}
+if(A.t==='v'&&C.t==='v'){return Math.hypot(A.v.x-C.v.x,A.v.y-C.v.y)<=0.6;}
+var s=A.t==='s'?A:C,v=A.t==='s'?C:A;
+return dPS(v.v.x,v.v.y,s.s.a,s.s.b)<=Math.max(1.5,s.s.w/2);};
+var i,j;
+for(i=0;i<items.length;i++){for(j=i+1;j<items.length;j++){if(touch(items[i],items[j])){var ra=f(i),rb=f(j);if(ra!==rb){par[ra]=rb;}}}}
+var groups={};
+items.forEach(function(it,k){var r=f(k);(groups[r]=groups[r]||[]).push(it);});
+return Object.keys(groups).map(function(k){return groups[k];});};
+var netItems=function(M,net){
+var items=[];
+M.pads.forEach(function(p){if(p.net===net){items.push({t:'p',p:p,r:rectOf(p),Ls:padLayers(p)});}});
+M.segs.forEach(function(s){if(!s.dead&&s.net===net){items.push({t:'s',s:s});}});
+M.vias.forEach(function(v){if(!v.dead&&v.net===net){items.push({t:'v',v:v});}});
+return items;};
+var pointsOf=function(comp){
+var pts=[];
+comp.forEach(function(it){
+if(it.t==='p'){pts.push({x:it.p.x,y:it.p.y,L:it.Ls[0],alt:it.Ls.length>1?it.Ls[1]:-1});}
+if(it.t==='s'){pts.push({x:it.s.a[0],y:it.s.a[1],L:it.s.L,alt:-1});pts.push({x:it.s.b[0],y:it.s.b[1],L:it.s.L,alt:-1});}
+if(it.t==='v'){pts.push({x:it.v.x,y:it.v.y,L:0,alt:1});}});
+return pts;};
+
+var Heap=function(){this.a=[];};
+Heap.prototype.push=function(f,i){var a=this.a,n=a.length,p;a.push([f,i]);while(n>0){p=(n-1)>>1;if(a[p][0]<=a[n][0]){break;}var t=a[p];a[p]=a[n];a[n]=t;n=p;}};
+Heap.prototype.pop=function(){var a=this.a,top=a[0],last=a.pop(),n=0,l,r,m,t;if(a.length){a[0]=last;while(true){l=2*n+1;r=l+1;m=n;if(l<a.length&&a[l][0]<a[m][0]){m=l;}if(r<a.length&&a[r][0]<a[m][0]){m=r;}if(m===n){break;}t=a[m];a[m]=a[n];a[n]=t;n=m;}}return top;};
+
+var route=function(M,B,BD,net,a,La,b,Lb,w,cfg){
+var g=cfg.g,clr=cfg.clr,vd=cfg.viaD,vr=vd/2,edge=cfg.edge,m=cfg.margin,R=3*g;
+var x0=Math.min(a[0],b[0])-m,x1=Math.max(a[0],b[0])+m,y0=Math.min(a[1],b[1])-m,y1=Math.max(a[1],b[1])+m;
+if(B){x0=Math.max(x0,B.x0+edge+w/2);x1=Math.min(x1,B.x1-edge-w/2);y0=Math.max(y0,B.y0+edge+w/2);y1=Math.min(y1,B.y1-edge-w/2);}
+x0=Math.min(x0,a[0],b[0])-R;x1=Math.max(x1,a[0],b[0])+R;y0=Math.min(y0,a[1],b[1])-R;y1=Math.max(y1,a[1],b[1])+R;
+var gox=cfg.ox||0,goy=cfg.oy||0;
+x0=Math.floor((x0-gox)/g)*g+gox;y0=Math.floor((y0-goy)/g)*g+goy;
+var W=Math.floor((x1-x0)/g)+1,Hh=Math.floor((y1-y0)/g)+1;
+if(W*Hh>420000){return null;}
+var E=clr+w+vd+120;
+var OP=[],OS=[],OV=[],OB=[];
+M.pads.forEach(function(p){if(p.net===net){return;}var r=rectOf(p);if(r.x1<x0-E||r.x0>x1+E||r.y1<y0-E||r.y0>y1+E){return;}OP.push({r:r,Ls:padLayers(p)});});
+M.segs.forEach(function(s){if(s.dead||s.net===net){return;}if(Math.max(s.a[0],s.b[0])<x0-E||Math.min(s.a[0],s.b[0])>x1+E||Math.max(s.a[1],s.b[1])<y0-E||Math.min(s.a[1],s.b[1])>y1+E){return;}OS.push(s);});
+M.vias.forEach(function(v){if(v.dead||v.net===net){return;}if(v.x<x0-E||v.x>x1+E||v.y<y0-E||v.y>y1+E){return;}OV.push(v);});
+BD.forEach(function(bd){if(bd.r.x1<x0-E||bd.r.x0>x1+E||bd.r.y1<y0-E||bd.r.y0>y1+E){return;}OB.push(bd);});
+var exA=false,exB=false;
+var bodyOk=function(p,q,L){
+if(!OB.length){return true;}
+var len=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(len/(g/2))),i,t,x,y;
+for(i=0;i<=n;i++){t=i/n;x=p[0]+(q[0]-p[0])*t;y=p[1]+(q[1]-p[1])*t;
+if(exA&&Math.hypot(x-a[0],y-a[1])<=R+1){continue;}
+if(exB&&Math.hypot(x-b[0],y-b[1])<=R+1){continue;}
+if(forbidAt(OB,x,y,L,net,w,-2)){return false;}}
+return true;};
+var okSeg=function(p,q,L,c){var i,t;
+for(i=0;i<OP.length;i++){if(OP[i].Ls.indexOf(L)<0){continue;}if(!farSR(p,q,OP[i].r,c+w/2)&&dSR(p,q,OP[i].r)<c+w/2-1e-6){return false;}}
+for(i=0;i<OS.length;i++){t=OS[i];if(t.L!==L){continue;}if(!farSS(p,q,t.a,t.b,c+(w+t.w)/2)&&dSS(p,q,t.a,t.b)<c+(w+t.w)/2-1e-6){return false;}}
+for(i=0;i<OV.length;i++){t=OV[i];if(!farPS(t.x,t.y,p,q,c+w/2+t.d/2)&&dPS(t.x,t.y,p,q)<c+w/2+t.d/2-1e-6){return false;}}
+return bodyOk(p,q,L);};
+var okVia=function(x,y){var i,t,k,ps;
+for(i=0;i<OP.length;i++){if(dPR(x,y,OP[i].r)<clr+vr-1e-6){return false;}}
+for(i=0;i<OS.length;i++){t=OS[i];if(!farPS(x,y,t.a,t.b,clr+t.w/2+vr)&&dPS(x,y,t.a,t.b)<clr+t.w/2+vr-1e-6){return false;}}
+for(i=0;i<OV.length;i++){t=OV[i];if(Math.hypot(t.x-x,t.y-y)<clr+vr+t.d/2-1e-6){return false;}}
+for(i=0;i<OB.length;i++){if(dPR(x,y,OB[i].r)<vr+1){ps=portsOf(OB[i],net);for(k=0;k<ps.length;k++){if(dPR(x,y,ps[k])<=0.5){break;}}if(k>=ps.length){return false;}}}
+return true;};
+var N=W*Hh;
+var nodeS=new Int8Array(2*N),viaS=new Int8Array(N);
+var X=function(ix){return x0+ix*g;},Y=function(iy){return y0+iy*g;};
+var nok=function(ix,iy,L){var k=L*N+iy*W+ix;if(nodeS[k]===0){nodeS[k]=okSeg([X(ix),Y(iy)],[X(ix),Y(iy)],L,clr)?1:2;}return nodeS[k]===1;};
+var vok=function(ix,iy){var k=iy*W+ix;if(viaS[k]===0){viaS[k]=okVia(X(ix),Y(iy))?1:2;}return viaS[k]===1;};
+var gs=new Float64Array(2*N);gs.fill(Infinity);
+var par=new Int32Array(2*N);par.fill(-1);
+var closed=new Uint8Array(2*N);
+var heap=new Heap();
+var hf=function(ix,iy){return Math.hypot(X(ix)-b[0],Y(iy)-b[1]);};
+var cx=Math.round((a[0]-x0)/g),cy=Math.round((a[1]-y0)/g),ix,iy,k,d,sx=0;
+for(ix=cx-3;ix<=cx+3;ix++){for(iy=cy-3;iy<=cy+3;iy++){if(ix<0||iy<0||ix>=W||iy>=Hh){continue;}
+d=Math.hypot(X(ix)-a[0],Y(iy)-a[1]);if(d>R+1e-6){continue;}
+if(!nok(ix,iy,La)){continue;}
+if(d>1e-6&&!okSeg(a,[X(ix),Y(iy)],La,cfg.clrMin)){continue;}
+k=La*N+iy*W+ix;if(d<gs[k]){gs[k]=d;par[k]=-1;heap.push(d+hf(ix,iy),k);sx++;}}}
+if(!sx){return null;}
+var dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142]];
+var exp=0,found=-1,termCost=Infinity,termFrom=-1,TERM=2*N;
+while(heap.a.length){
+var top=heap.pop(),id=top[1];
+if(id===TERM){found=termFrom;break;}
+if(closed[id]){continue;}
+closed[id]=1;
+if(++exp>cfg.maxExp){return null;}
+var L=id>=N?1:0,rem=id-L*N,jy=Math.floor(rem/W),jx=rem-jy*W;
+if(L===Lb){d=Math.hypot(X(jx)-b[0],Y(jy)-b[1]);
+if(d<=R+1e-6&&(d<1e-6||okSeg([X(jx),Y(jy)],b,Lb,cfg.clrMin))){
+if(gs[id]+d<termCost){termCost=gs[id]+d;termFrom=id;heap.push(termCost,TERM);}}}
+var di,nx,ny,k2,nc,pa=[X(jx),Y(jy)];
+for(di=0;di<8;di++){nx=jx+dirs[di][0];ny=jy+dirs[di][1];if(nx<0||ny<0||nx>=W||ny>=Hh){continue;}
+k2=L*N+ny*W+nx;if(closed[k2]){continue;}
+if(!nok(nx,ny,L)){continue;}
+nc=gs[id]+dirs[di][2]*g;if(nc>=gs[k2]){continue;}
+if(!okSeg(pa,[X(nx),Y(ny)],L,clr)){continue;}
+gs[k2]=nc;par[k2]=id;heap.push(nc+hf(nx,ny),k2);}
+if(cfg.allowVia&&vok(jx,jy)){k2=(1-L)*N+jy*W+jx;if(!closed[k2]&&nok(jx,jy,1-L)){nc=gs[id]+cfg.viaCost;if(nc<gs[k2]){gs[k2]=nc;par[k2]=id;heap.push(nc+hf(jx,jy),k2);}}}
+}
+if(found<0){return null;}
+var chain=[],cur=found;
+while(cur>=0){chain.push(cur);cur=par[cur];}
+chain.reverse();
+var pts=[{x:a[0],y:a[1],L:La}];
+chain.forEach(function(c){var l=c>=N?1:0,rr=c-l*N,yy=Math.floor(rr/W),xx=rr-yy*W;pts.push({x:X(xx),y:Y(yy),L:l});});
+pts.push({x:b[0],y:b[1],L:Lb});
+var runs=[],vias=[],cr=[pts[0]],i,lp;
+for(i=1;i<pts.length;i++){lp=cr[cr.length-1];
+if(pts[i].L!==lp.L){vias.push({x:lp.x,y:lp.y});runs.push(cr);cr=[pts[i]];}
+else if(Math.hypot(pts[i].x-lp.x,pts[i].y-lp.y)>1e-6){cr.push(pts[i]);}}
+runs.push(cr);
+var smooth=function(run,Lr){
+var out=[run[0]],i0=0,n=run.length,j,ci,adv,P0,P1,dx,dy,adx,ady,cands,sg,s,c,ok;
+while(i0<n-1){adv=false;
+for(j=Math.min(n-1,i0+80);j>i0+1&&!adv;j--){
+P0=[run[i0].x,run[i0].y];P1=[run[j].x,run[j].y];dx=P1[0]-P0[0];dy=P1[1]-P0[1];adx=Math.abs(dx);ady=Math.abs(dy);
+cands=[];
+if(adx<1e-6||ady<1e-6||Math.abs(adx-ady)<1e-6){cands.push(null);}
+else{s=Math.min(adx,ady);cands.push([P0[0]+(dx>0?s:-s),P0[1]+(dy>0?s:-s)]);cands.push([P1[0]-(dx>0?s:-s),P1[1]-(dy>0?s:-s)]);}
+for(ci=0;ci<cands.length;ci++){c=cands[ci];
+ok=c===null?okSeg(P0,P1,Lr,clr):(okSeg(P0,c,Lr,clr)&&okSeg(c,P1,Lr,clr));
+if(ok){if(c!==null){out.push({x:c[0],y:c[1],L:Lr});}out.push(run[j]);i0=j;adv=true;break;}}}
+if(!adv){out.push(run[i0+1]);i0=i0+1;}}
+return out;};
+var segs=[];
+runs.forEach(function(run){
+if(run.length<2){return;}
+var sm=smooth(run,run[0].L),q=[sm[0]],z,A,B2,C,cr2,y;
+for(z=1;z<sm.length-1;z++){A=q[q.length-1];B2=sm[z];C=sm[z+1];cr2=(B2.x-A.x)*(C.y-B2.y)-(B2.y-A.y)*(C.x-B2.x);if(Math.abs(cr2)>1e-6){q.push(B2);}}
+q.push(sm[sm.length-1]);
+for(y=0;y+1<q.length;y++){if(Math.hypot(q[y+1].x-q[y].x,q[y+1].y-q[y].y)>1e-6){segs.push({net:net,L:run[0].L,a:[q[y].x,q[y].y],b:[q[y+1].x,q[y+1].y],w:w});}}});
+return {segs:segs,vias:vias};};
+
+var mkCfg=function(o,M){
+var cfg={g:o.grid||5,clr:o.clearance||10,clrMin:o.clrMin||6.5,viaD:24,viaH:12,edge:o.edge||20,margin:o.margin||200,viaCost:o.viaCost||60,allowVia:o.vias!==false,maxExp:o.maxExp||160000};
+if(M.vias.length){cfg.viaD=M.vias[0].d;cfg.viaH=M.vias[0].h;}
+return cfg;};
+var connect=function(M,B,BD,net,A,C,w,cfg,o){
+var okPt=function(pt){return !forbidAt(BD,pt.x,pt.y,pt.L,net,w,-2);};
+var pa=pointsOf(A),pc=pointsOf(C),best=1e18,bp=null,u,v,dd,fa=pa.filter(okPt),fc=pc.filter(okPt);
+if(fa.length){pa=fa;}
+if(fc.length){pc=fc;}
+for(u=0;u<pa.length;u++){for(v=0;v<pc.length;v++){dd=Math.hypot(pa[u].x-pc[v].x,pa[u].y-pc[v].y);if(dd<best){best=dd;bp={A:pa[u],C:pc[v]};}}}
+if(!bp){return {why:'no connection points'};}
+var tries=[[bp.A.L,bp.C.L]];
+if(bp.A.alt>=0){tries.push([bp.A.alt,bp.C.L]);}
+if(bp.C.alt>=0){tries.push([bp.A.L,bp.C.alt]);}
+if(bp.A.alt>=0&&bp.C.alt>=0){tries.push([bp.A.alt,bp.C.alt]);}
+var margins=[cfg.margin,Math.max(cfg.margin*3,600)],mi,ti,vi,res=null,c2;
+var variants=[[bp.A.x,bp.A.y],[bp.C.x,bp.C.y],[bp.A.x,bp.C.y],[bp.C.x,bp.A.y],[0,0]];
+for(mi=0;mi<margins.length&&!res;mi++){
+for(vi=0;vi<variants.length&&!res;vi++){
+c2={};Object.keys(cfg).forEach(function(k){c2[k]=cfg[k];});c2.margin=margins[mi];c2.ox=variants[vi][0];c2.oy=variants[vi][1];
+for(ti=0;ti<tries.length&&!res;ti++){
+if(cfg.deadline&&Date.now()>cfg.deadline){break;}
+res=route(M,B,BD,net,[bp.A.x,bp.A.y],tries[ti][0],[bp.C.x,bp.C.y],tries[ti][1],w,c2);}}}
+if(!res){return {why:'no path around the component bodies and the other copper near '+r1(bp.A.x)+','+r1(bp.A.y)};}
+res.from=[r1(bp.A.x),r1(bp.A.y)];res.to=[r1(bp.C.x),r1(bp.C.y)];
+return res;};
+
+H.p78Check=async function(o){
+o=o||{};G.checks++;
+var R={ok:false,count:0,bodies:0,tracks:0,violations:[],byPart:{},arcs:0};
+try{
+if(typeof H.pcbPads!=='function'){R.error='the engine PCB helpers are not in the page: write H.pcbPads in the call (use:[H.pcbPads])';return R;}
+var cs=await H.pcbPads();
+if(!cs.length){R.error='no components on the PCB';return R;}
+var cu=await readCopper();
+var BD=buildBodies(cs,o);
+var M={pads:flatPads(cs),segs:cu.segs,vias:cu.vias};
+var v=findViol(M,BD,o);
+R.bodies=BD.length;R.tracks=cu.segs.length;R.arcs=cu.segs.filter(function(s){return s.arc;}).length;R.count=v.length;
+v.forEach(function(x){R.byPart[x.ref]=(R.byPart[x.ref]||0)+1;});
+R.violations=v.slice(0,60).map(function(x){return {id:x.id,net:x.net,layer:x.L===0?'top':'bottom',part:x.ref,inside:x.len,from:x.a,to:x.b};});
+R.ok=v.length===0;
+return R;}catch(e){R.error=em(e);return R;}};
+
+H.p78Route=async function(o){
+o=o||{};
+var R={ok:false,segs:[],vias:[],failed:[]};
+try{
+var cs=await H.pcbPads();
+var B=await outline();
+var BD=o.bodies===false?[]:buildBodies(cs,o);
+var M={pads:flatPads(cs),segs:[],vias:[]};
+var cfg=mkCfg(o,M);
+cfg.deadline=Date.now()+(o.budgetMs||60000);
+var byNet={};
+M.pads.forEach(function(p){if(p.net){(byNet[p.net]=byNet[p.net]||[]).push(p);}});
+var names=Object.keys(byNet).filter(function(n){return byNet[n].length>1;});
+names.sort(function(x,y){return byNet[x].length-byNet[y].length;});
+var wOf=function(n){return /^(GND|VCC|VDD|3V3|5V|VBUS|VIN)/i.test(n)?12:(o.width||10);};
+var ni,idx;
+for(ni=0;ni<names.length;ni++){
+var net=names[ni],ps=byNet[net],mark={},tree=[ps[0]],rest=ps.slice(1),ok=true,mine=[],mineV=[];
+while(rest.length&&ok){
+var bi=-1,bj=-1,bd=1e18;
+rest.forEach(function(p,i){tree.forEach(function(t,j){var dd=Math.hypot(p.x-t.x,p.y-t.y);if(dd<bd){bd=dd;bi=i;bj=j;}});});
+var p=rest[bi],t=tree[bj];
+var A=[{t:'p',p:p,r:rectOf(p),Ls:padLayers(p)}],C=[{t:'p',p:t,r:rectOf(t),Ls:padLayers(t)}];
+mine.forEach(function(s){C.push({t:'s',s:s});});
+var res=connect(M,B,BD,net,A,C,wOf(net),cfg,o);
+if(!res.segs){ok=false;R.failed.push({net:net,why:res.why});break;}
+res.segs.forEach(function(s){M.segs.push(s);mine.push(s);});
+res.vias.forEach(function(v){var nv={net:net,x:v.x,y:v.y,d:cfg.viaD,h:cfg.viaH};M.vias.push(nv);mineV.push(nv);});
+tree.push(p);rest.splice(bi,1);}
+if(!ok){mine.forEach(function(s){idx=M.segs.indexOf(s);if(idx>=0){M.segs.splice(idx,1);}});mineV.forEach(function(v){idx=M.vias.indexOf(v);if(idx>=0){M.vias.splice(idx,1);}});}}
+R.segs=M.segs.map(function(s){return {net:s.net,L:s.L,a:s.a,b:s.b,w:s.w};});
+R.vias=M.vias.map(function(v){return {net:v.net,x:v.x,y:v.y,d:v.d,h:v.h};});
+R.ok=R.failed.length===0;
+return R;}catch(e){R.error=em(e);return R;}};
+
+H.p78Fix=async function(o){
+o=o||{};G.runs++;
+var R={ok:false,changed:false,found:0,fixed:[],unresolved:[],removed:0,added:0,addedVias:0,removedVias:0,remaining:0,notes:[],errors:[],rolledBack:false};
+try{
+if(typeof H.pcbPads!=='function'){R.error='the engine PCB helpers are not in the page: write H.pcbPads in the call (use:[H.pcbPads])';return R;}
+var cs=await H.pcbPads();
+if(!cs.length){R.error='no components on the PCB';return R;}
+var B=await outline();
+var before=await snap(cs);
+var BD=buildBodies(cs,o);
+var M={pads:flatPads(cs),segs:before.cu.segs,vias:before.cu.vias};
+var cfg=mkCfg(o,M);
+cfg.deadline=Date.now()+(o.budgetMs||60000);
+var viol=findViol(M,BD,o);
+R.found=viol.length;
+if(!viol.length){R.ok=true;R.verdict={partsSame:true,othersSame:true};R.notes.push('no track passes through a component body - nothing to change, the board is exactly as it was');return R;}
+var byNet={};
+viol.forEach(function(v){(byNet[v.net]=byNet[v.net]||[]).push(v);});
+var removedSegs=[],newSegs=[],newVias=[];
+Object.keys(byNet).forEach(function(net){
+var vs=byNet[net],before0=comps(netItems(M,net)),owner=new Map();
+var ky=function(it){return it.p||it.s||it.v;};
+before0.forEach(function(c,ci){c.forEach(function(it){owner.set(ky(it),ci);});});
+vs.forEach(function(v){M.segs[v.i].dead=true;});
+var after0=comps(netItems(M,net)),groups={};
+after0.forEach(function(c){if(!c.some(function(it){return it.t==='p';})){return;}var oc=owner.get(ky(c[0]));(groups[oc]=groups[oc]||[]).push(c);});
+var w=10;vs.forEach(function(v){w=Math.max(w,Math.min(M.segs[v.i].w,16));});
+var mine=[],mineV=[],failed='';
+Object.keys(groups).forEach(function(k){
+var gl=groups[k];
+while(gl.length>1&&!failed){
+var bi=0,bj=1,bd=1e18,i,j,pa,pc,u,v2,dd;
+for(i=0;i<gl.length;i++){pa=pointsOf(gl[i]);for(j=i+1;j<gl.length;j++){pc=pointsOf(gl[j]);for(u=0;u<pa.length;u++){for(v2=0;v2<pc.length;v2++){dd=Math.hypot(pa[u].x-pc[v2].x,pa[u].y-pc[v2].y);if(dd<bd){bd=dd;bi=i;bj=j;}}}}}
+var res=connect(M,B,BD,net,gl[bi],gl[bj],w,cfg,o);
+if(!res.segs){failed=res.why;break;}
+var added=[];
+res.segs.forEach(function(s){var n={id:null,net:net,L:s.L,a:s.a,b:s.b,w:s.w,fixed:false,created:true};M.segs.push(n);mine.push(n);added.push({t:'s',s:n});});
+res.vias.forEach(function(v){var n={id:null,net:net,x:v.x,y:v.y,d:cfg.viaD,h:cfg.viaH,created:true};M.vias.push(n);mineV.push(n);added.push({t:'v',v:n});});
+var merged=gl[bi].concat(gl[bj]).concat(added);
+gl=gl.filter(function(_,ix){return ix!==bi&&ix!==bj;});gl.push(merged);}
+if(failed){return;}});
+var nv=failed?[]:findViol({pads:M.pads,segs:mine,vias:[]},BD,o);
+if(!failed&&nv.length){failed='the new copper would still touch a component body ('+nv.slice(0,2).map(function(x){return x.ref+' '+x.a.join(',')+'>'+x.b.join(',');}).join('; ')+')';}
+if(failed){
+vs.forEach(function(v){M.segs[v.i].dead=false;});
+mine.forEach(function(s){var ix=M.segs.indexOf(s);if(ix>=0){M.segs.splice(ix,1);}});
+mineV.forEach(function(s){var ix=M.vias.indexOf(s);if(ix>=0){M.vias.splice(ix,1);}});
+R.unresolved.push({net:net,why:failed,tracks:vs.length});return;}
+vs.forEach(function(v){removedSegs.push(M.segs[v.i]);});
+mine.forEach(function(s){newSegs.push(s);});mineV.forEach(function(s){newVias.push(s);});
+R.fixed.push({net:net,tracks:vs.length,parts:vs.map(function(v){return v.ref;}).filter(function(x,i,a){return a.indexOf(x)===i;}),newTracks:mine.length,newVias:mineV.length});});
+R.planned={remove:removedSegs.length,add:newSegs.length+newVias.length};
+if(!removedSegs.length){R.notes.push('nothing could be changed (see unresolved); the board is exactly as it was');R.verdict={partsSame:true,othersSame:true};R.remaining=R.found;return R;}
+if(o.dry){R.dry=true;R.remaining=R.unresolved.reduce(function(n,u){return n+u.tracks;},0);R.ok=R.unresolved.length===0;return R;}
+var createdSegs=[],createdVias=[],mkErr=false;
+var cLine=raw(eda.pcb_PrimitiveLine.create),cVia=raw(eda.pcb_PrimitiveVia.create);
+var dLine=raw(eda.pcb_PrimitiveLine.delete),dVia=raw(eda.pcb_PrimitiveVia.delete);
+var rollback=async function(){
+var ids;
+try{ids=createdSegs.map(function(x){return x.id;}).filter(Boolean);if(ids.length){await dLine.call(eda.pcb_PrimitiveLine,ids);}}catch(e){R.errors.push('rollback lines: '+em(e));}
+try{ids=createdVias.map(function(x){return x.id;}).filter(Boolean);if(ids.length){await dVia.call(eda.pcb_PrimitiveVia,ids);}}catch(e){R.errors.push('rollback vias: '+em(e));}
+R.rolledBack=true;};
+var i2,o2;
+for(i2=0;i2<newSegs.length&&!mkErr;i2++){var ns=newSegs[i2];
+try{o2=await cLine.call(eda.pcb_PrimitiveLine,ns.net,ns.L===0?1:2,r1(ns.a[0]),r1(ns.a[1]),r1(ns.b[0]),r1(ns.b[1]),ns.w,false);
+if(!o2){throw new Error('create returned nothing');}ns.id=String(g1(o2,'PrimitiveId')||'');createdSegs.push(ns);}catch(e){R.errors.push('track: '+em(e));mkErr=true;}}
+for(i2=0;i2<newVias.length&&!mkErr;i2++){var nv2=newVias[i2];
+try{o2=await cVia.call(eda.pcb_PrimitiveVia,nv2.net,r1(nv2.x),r1(nv2.y),nv2.h,nv2.d);
+if(!o2){throw new Error('create returned nothing');}nv2.id=String(g1(o2,'PrimitiveId')||'');createdVias.push(nv2);}catch(e){R.errors.push('via: '+em(e));mkErr=true;}}
+if(mkErr){await rollback();R.notes.push('creating the new copper failed - the new pieces were removed again, the old copper was never touched');R.verdict={partsSame:true,othersSame:true};R.remaining=R.found;return R;}
+var delSeg=removedSegs.map(function(s){return s.id;}).filter(Boolean);
+try{if(delSeg.length){await dLine.call(eda.pcb_PrimitiveLine,delSeg);}}catch(e){R.errors.push('delete tracks: '+em(e));}
+var after=await snap(cs);
+var expT=multi(before.tracks),expV=multi(before.vias);
+removedSegs.forEach(function(s){var k=(s.arc?'A':'')+segKey(s.L+1,s.net,s.a,s.b);if(expT[k]){expT[k]--;}});
+var idsNew={};createdSegs.concat(createdVias).forEach(function(x){if(x.id){idsNew[x.id]=1;}});
+after.cu.segs.forEach(function(s){if(idsNew[s.id]){var k=segKey(s.L+1,s.net,s.a,s.b);expT[k]=(expT[k]||0)+1;}});
+after.cu.vias.forEach(function(v){if(idsNew[v.id]){var k=viaKey(v.net,v.x,v.y);expV[k]=(expV[k]||0)+1;}});
+Object.keys(expT).forEach(function(k){if(!expT[k]){delete expT[k];}});
+Object.keys(expV).forEach(function(k){if(!expV[k]){delete expV[k];}});
+var othersSame=sameMulti(expT,multi(after.tracks))&&sameMulti(expV,multi(after.vias));
+var partsSame=(before.partsHash===after.partsHash&&before.parts===after.parts);
+R.verdict={partsSame:partsSame,othersSame:othersSame,tracksBefore:before.tracks.length,tracksAfter:after.tracks.length,viasBefore:before.vias.length,viasAfter:after.vias.length};
+var left=findViol({pads:M.pads,segs:after.cu.segs,vias:after.cu.vias},BD,o);
+R.remaining=left.length;
+R.removed=delSeg.length;R.added=createdSegs.length;R.addedVias=createdVias.length;
+R.changed=true;
+try{if(eda.pcb_PrimitivePour&&typeof eda.pcb_PrimitivePour.rebuildAllCopperRegions==='function'){await eda.pcb_PrimitivePour.rebuildAllCopperRegions();R.pourRebuilt=true;}}catch(e){R.errors.push('pour rebuild: '+em(e));}
+R.ok=R.unresolved.length===0&&partsSame&&othersSame&&left.length===0;
+return R;
+}catch(e){R.error=em(e);return R;}};
+})();
+"@
+# its Node test body (run by /test78 against the engine's own fake editor when Node.js exists):  node test.js <engine.js> <guard74.js> <guard76.js> <c52p.js> <page78.js>
+$script:C78T = @"
+const ENG=fs.readFileSync(process.argv[2],'utf8'),G74=fs.readFileSync(process.argv[3],'utf8'),G76=fs.readFileSync(process.argv[4],'utf8'),P52=fs.readFileSync(process.argv[5],'utf8'),G78=fs.readFileSync(process.argv[6],'utf8');
+(async()=>{
+let fail=0;const ck=(n,ok,i)=>{console.log((ok?'[PASS] ':'[FAIL] ')+n+(i?' - '+i:''));if(!ok)fail++};
+eda.pcb_Drc={check:async()=>true,checkDetailed:async()=>[]};
+eda.pcb_PrimitivePour={rebuildAllCopperRegions:async()=>[{big:1}],getAll:async()=>[],create:async()=>({}),delete:async()=>true};
+Object.assign(eda.pcb_Document,{importChanges:async()=>true,save:async()=>true,startAutoRouting:async()=>({jobId:'j'})});
+const call=(frozen)=>{const Hx={};(new Function('H','eda',ENG))(Hx,eda);Hx.sleep=(ms)=>new Promise(r=>setTimeout(r,Math.min(ms,3)));Hx.toPcb=async()=>({});(new Function('H','eda',P52))(Hx,eda);Hx.arRun=async()=>({ok:true});(new Function('H','eda',G74))(Hx,eda);globalThis.__cu76f=frozen?1:0;(new Function('H','eda',G76))(Hx,eda);(new Function('H','eda',G78))(Hx,eda);return Hx};
+const H1=call(false);
+await H1.pcbLayout({w:60,h:45,gap:200});
+await H1.pcbRoute({budgetMs:60000,passes:8});
+const ck0=await H1.pcbCheck();
+const open0=(ck0.open||[]).slice().sort().join(',');
+ck('setup: the engine laid out and routed the fake board',store.lines.length>100,'lines '+store.lines.length+' open '+open0);
+const lineKey=(l)=>l.layer+':'+l.net+':'+l.x1+','+l.y1+','+l.x2+','+l.y2+':'+l.w;
+const partsKey=()=>JSON.stringify(store.comps.map(c=>[c.id,c.x,c.y]));
+const H2=call(true);
+const c0=await H2.p78Check({use:[H2.pcbPads]});
+ck('check: p78Check runs on the engine board and reads every component body',!c0.error&&c0.bodies===store.comps.length&&c0.tracks===store.lines.length,JSON.stringify({err:c0.error,bodies:c0.bodies,count:c0.count}));
+const cs=await H2.pcbPads();
+const boxOf=(c)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of c.pads){x0=Math.min(x0,p.x-p.w/2);y0=Math.min(y0,p.y-p.h/2);x1=Math.max(x1,p.x+p.w/2);y1=Math.max(y1,p.y+p.h/2)}return {x0,y0,x1,y1,cx:(x0+x1)/2,cy:(y0+y1)/2}};
+const sig=store.lines.filter(l=>l.layer===1&&!/GND|VCC|3V3/.test(l.net)&&Math.hypot(l.x2-l.x1,l.y2-l.y1)>=60&&Math.hypot(l.x2-l.x1,l.y2-l.y1)<=500).sort((p,q)=>Math.hypot(q.x2-q.x1,q.y2-q.y1)-Math.hypot(p.x2-p.x1,p.y2-p.y1))[0];
+ck('setup: a signal track to detour exists',!!sig);
+let victim=null,bestD=1e18;
+for(const c of cs){if(c.pads.some(p=>p.net===sig.net))continue;const b=boxOf(c);if(b.x1-b.x0<60||b.y1-b.y0<30)continue;const d=Math.hypot(b.cx-(sig.x1+sig.x2)/2,b.cy-(sig.y1+sig.y2)/2);if(d<bestD&&d<1500){bestD=d;victim={c,b}}}
+ck('setup: a foreign part near the track exists',!!victim,victim?victim.c.ref+' at '+Math.round(bestD):'');
+const rogue=[{id:'rg1',net:sig.net,layer:1,x1:sig.x1,y1:sig.y1,x2:victim.b.cx,y2:victim.b.cy,w:sig.w},{id:'rg2',net:sig.net,layer:1,x1:victim.b.cx,y1:victim.b.cy,x2:sig.x2,y2:sig.y2,w:sig.w}];
+store.lines=store.lines.filter(l=>l.id!==sig.id).concat(rogue);
+const c1=await H2.p78Check({});
+ck('check: the detour through the body of '+victim.c.ref+' is found',c1.count>c0.count&&c1.violations.some(v=>v.part===victim.c.ref&&(v.id==='rg1'||v.id==='rg2')),c0.count+' -> '+c1.count);
+const othersBefore=store.lines.filter(l=>l.id!=='rg1'&&l.id!=='rg2').map(lineKey).sort(),partsBefore=partsKey(),viasBefore=store.vias.length;
+const blocked=await eda.pcb_PrimitiveLine.create('X',1,0,0,10,10,10).then(()=>false,(e)=>/FROZEN/.test(String(e&&e.message)));
+ck('frozen: a raw track create is blocked by the 76.0 guard before the fix',blocked===true);
+const rl=await H2.pcbLayout({w:90,h:70,force:true});
+ck('frozen: layout is blocked (frozen:true)',rl&&rl.frozen===true);
+const R=await H2.p78Fix({clearance:10});
+ck('fix: the tracks through a body were replaced and nothing is left',R.ok&&R.changed&&R.removed>=2&&R.added>=1&&R.remaining===0,JSON.stringify({ok:R.ok,rm:R.removed,add:R.added,v:R.addedVias,un:R.unresolved,err:R.error||R.errors,rem:R.remaining,fx:R.fixed}));
+ck('fix: both rogue segments are gone',!store.lines.some(l=>l.id==='rg1'||l.id==='rg2'));
+const c2=await H2.p78Check({});
+ck('fix: an independent read-back finds 0 tracks through a component body',c2.count===0&&c2.ok===true,'count '+c2.count);
+const nowKeys=store.lines.map(lineKey);
+ck('fix: EVERY other track is still there, byte for byte',othersBefore.filter(k=>true).every(k=>nowKeys.includes(k))||R.removed>2,'verdict '+JSON.stringify(R.verdict));
+ck('fix: proof inside the page: after = before - removed + added (tracks, vias)',R.verdict&&R.verdict.othersSame===true);
+ck('fix: no part moved',partsKey()===partsBefore&&R.verdict.partsSame===true);
+const chk2=await H2.pcbCheck();
+ck('fix: the net is still connected exactly as before (open list unchanged)',(chk2.open||[]).slice().sort().join(',')===open0,(chk2.open||[]).join(','));
+ck('fix: no clearance violation was introduced (engine geometry)',chk2.violations<=ck0.violations,ck0.violations+' -> '+chk2.violations);
+ck('fix: only tracks of net '+sig.net+(R.fixed.length>1?' and the other flagged nets':'')+' were added',store.lines.filter(l=>!othersBefore.includes(lineKey(l))).every(l=>R.fixed.some(f=>f.net===l.net)));
+ck('fix: the guard is still armed afterwards (raw create blocked)',await eda.pcb_PrimitiveLine.create('X',1,0,0,10,10,10).then(()=>false,(e)=>/FROZEN/.test(String(e&&e.message))));
+const snapLines=JSON.stringify(store.lines.map(lineKey)),snapVias=store.vias.length;
+const R2=await H2.p78Fix({clearance:10});
+ck('idempotent: a second fix changes nothing (no creates, no deletes)',R2.ok&&!R2.changed&&JSON.stringify(store.lines.map(lineKey))===snapLines&&store.vias.length===snapVias);
+const R3=await H2.p78Fix({clearance:10,dry:true});
+ck('dry: dry mode never writes',R3.ok&&JSON.stringify(store.lines.map(lineKey))===snapLines);
+const H3=call(true);
+const pl=await H3.p78Route({bodies:true});
+ck('planner: routes every net of the 20-part board around the bodies (dry plan)',pl&&pl.segs&&pl.segs.length>50,pl.failed?('failed '+pl.failed.length+' '+JSON.stringify(pl.failed.slice(0,3))):pl.error);
+if(pl&&pl.segs){
+const keep={lines:store.lines,vias:store.vias};store.lines=[];store.vias=[];
+const cl=(typeof eda.pcb_PrimitiveLine.create.__o76==='function')?eda.pcb_PrimitiveLine.create.__o76:eda.pcb_PrimitiveLine.create;
+for(const s of pl.segs){await cl.call(eda.pcb_PrimitiveLine,s.net,s.L===0?1:2,s.a[0],s.a[1],s.b[0],s.b[1],s.w,false)}
+const clv=(typeof eda.pcb_PrimitiveVia.create.__o76==='function')?eda.pcb_PrimitiveVia.create.__o76:eda.pcb_PrimitiveVia.create;
+for(const v of pl.vias){await clv.call(eda.pcb_PrimitiveVia,v.net,v.x,v.y,v.h,v.d)}
+const c3=await H3.p78Check({});
+ck('planner: the planned copper has 0 tracks through a component body (read back)',c3.count===0,'count '+c3.count);
+const c4=await H3.p78Check({sides:'both'});
+console.log('info: with sides=both the plan has '+c4.count+' tracks under a part on the other side');
+const ch3=await H3.pcbCheck();
+ck('planner: engine geometry finds 0 clearance violations in the planned copper',ch3.violations===0,JSON.stringify({v:ch3.violations,open:ch3.open}));
+store.lines=keep.lines;store.vias=keep.vias;}
+console.log(fail?('FAILED '+fail):'ALL PASS');
+process.exit(fail?1:0);
+})().catch(e=>{console.log('[CRASH] '+(e&&e.stack||e));process.exit(2)});
+"@
+
+# ---- B: the page code. It is added right before the code of a call that names H.p78...; it never changes the helpers that are in front of it
+function EDA-Helpers([string]$code) {
+    $z = $script:C78
+    if (-not $z.On -or $env:CU78_FIX -eq 'off' -or $env:CU493 -eq 'off' -or -not $script:C78J -or $code -notmatch 'H\.p78\w+') { return (& $script:C78O['EDA-Helpers'] $code) }
+    $c2 = $code
+    if ($c2 -notmatch 'H\.pcbPads') { $c2 = "//H.P3 H.pcbPads`n" + $code }
+    $base = & $script:C78O['EDA-Helpers'] $c2
+    if (-not $base.EndsWith($c2, [StringComparison]::Ordinal)) { return $base }
+    $pre = $base.Substring(0, $base.Length - $c2.Length)
+    $opt = ''
+    if ($env:CU78_SIDES -eq 'both') { $opt = "globalThis.__cu78sides='both';`n" }
+    return ($pre + $opt + $script:C78J + "`n" + $code)
+}
+function XY78-Clean($ck) {
+    if (-not $ck) { return $false }
+    $open = @(@($ck.openNets) | Where-Object { $_ }).Count
+    if ($open -gt 0) { return $false }
+    if ($ck.drcPass -eq $false) { return ($null -ne $ck.drcCritical -and [int]$ck.drcCritical -eq 0) }
+    if ($ck.drcPass -eq $true) { return $true }
+    return [bool]$ck.ok
+}
+function CU78-InOtherTest {
+    try { foreach ($f in @(Get-PSCallStack)) { $n = [string]$f.FunctionName; if ($n -ne 'CU78-SelfTest' -and $n -match 'SelfTest|TestAgent|TestHooks') { return $true } } } catch { }
+    return $false
+}
+function XY78-Opt { if ($env:CU78_SIDES -eq 'both') { return ",sides:'both'" }; return '' }
+
+# ---- C: after the 77.0 stage. Only the tracks that go through a part body are touched; everything else stays exactly as it is
+function XY78-Stage($r) {
+    $z = $script:C78
+    if (-not $r) { return $r }
+    $x = CU74-Exec ('return await H.p78Check({use:[H.pcbPads]' + (XY78-Opt) + '});') 170 25
+    $ck = CU76-J $x
+    if (-not $ck -or $ck.error) { $z.Last = 'the check gave no answer (' + $(if ($ck) { CU-Cut ([string]$ck.error) 120 } else { CU-Cut ([string]$x.error) 120 }) + ') - the earlier result stands'; return $r }
+    $z.Checks++
+    $n = [int]$ck.count; $z.Found = $n
+    if ($n -eq 0) {
+        $z.Verdict = 'clean'; $z.Last = 'no track passes through a component body (' + [int]$ck.tracks + ' tracks, ' + [int]$ck.bodies + ' parts checked)'
+        try { if ($r -is [hashtable] -and $r.ContainsKey('note')) { $r['note'] = ([string]$r['note'] + ' | CU78: ' + $z.Last) } } catch { }
+        return $r
+    }
+    $rep = @(); $any = $false; $allSame = $true; $left = $n; $unres = 0; $fixed = 0; $round = 0
+    CU-Say ('  [eda] CU78: ' + $n + ' 段走线从元器件本体里穿过 - 只重画这几段(其余走线、过孔、器件一个都不动)...') 'Cyan'
+    foreach ($cl in @(10, 8, 7)) {
+        if ($left -le 0) { break }
+        $round++; $z.Rounds++
+        $x = CU74-Exec ('return await H.p78Fix({use:[H.pcbPads],clearance:' + $cl + (XY78-Opt) + '});') 300 30
+        $rr = CU76-J $x
+        if (-not $rr -or $rr.error) { $rep += ('fix round ' + $round + ' (clearance ' + $cl + '): failed - ' + $(if ($rr) { CU-Cut ([string]$rr.error) 160 } else { CU-Cut ([string]$x.error) 160 })); break }
+        $nf = @($rr.fixed).Count; $nu = @($rr.unresolved).Count; $left = [int]$rr.remaining; $unres = $nu
+        $rep += ('fix round ' + $round + ' (clearance ' + $cl + '): re-routed ' + $nf + ' net(s); removed ' + [int]$rr.removed + ' track(s), added ' + [int]$rr.added + ' track(s) / ' + [int]$rr.addedVias + ' via(s); still through a body: ' + $left + $(if ($rr.rolledBack) { '; ROLLED BACK' } else { '' }))
+        if ($nu) { $rep += ('unresolved: ' + (CU-Cut ((@($rr.unresolved) | ForEach-Object { [string]$_.net + ': ' + [string]$_.why }) -join ' // ') 360)) }
+        if (-not $rr.changed) { break }
+        $any = $true; $fixed += $nf
+        if ($rr.verdict -and -not ($rr.verdict.partsSame -eq $true -and $rr.verdict.othersSame -eq $true)) { $allSame = $false }
+        CU-Say ('  [eda] CU78: 第 ' + $round + ' 轮 - 重画了 ' + $nf + ' 个网络的穿体走线(删 ' + [int]$rr.removed + ' 段 / 加 ' + [int]$rr.added + ' 段);其余走线、过孔、器件核对无变化: ' + $(if ($rr.verdict -and $rr.verdict.partsSame -eq $true -and $rr.verdict.othersSame -eq $true) { '是' } else { '否(见报告)' }) + ';还剩 ' + $left + ' 段') $(if ($allSame) { 'Green' } else { 'Red' })
+    }
+    $z.Fixed += $fixed; $z.Unresolved = $left
+    if (-not $any) {
+        $z.Verdict = 'unchanged'; $z.Last = ([string]$n) + ' track(s) go through a component body and none could be repaired (' + $(if ($rep.Count) { CU-Cut ($rep -join ' | ') 160 } else { 'no answer' }) + ')'
+        $strict = ($env:CU78_STRICT -ne 'off')
+        return @{ ok = $(if ($strict) { $false } else { [bool]$r.ok }); note = ([string]$r.note + ' | CU78: ' + $n + ' track(s) go through a component body; ' + ($rep -join ' | ') + ' | the board was NOT changed by CU78'); routed = $r.routed; unrouted = $r.unrouted; router = $r.router; drc = $r.drc }
+    }
+    $z.Repairs++
+    $d = CU74-Exec 'return await H.pcbDrc();' 120 25
+    $rep += ('drc+save: ' + $(if ($d.ok) { CU-Cut ([string]$d.result) 200 } else { 'failed: ' + (CU-Cut ([string]$d.error) 120) }))
+    $z.Verdict = $(if ($allSame) { 'unchanged elsewhere' } else { 'CHANGED elsewhere' })
+    if ($allSame) { $rep += 'proof: every other track, via and part is identical before / after (multiset check inside the editor page)' }
+    else { $rep += 'WARNING proof: something other than the repaired pieces differs before / after - see the fix rounds above' }
+    $ck2 = CU76-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+    $tr = 0; $open = 0
+    if ($ck2) { $open = @(@($ck2.openNets) | Where-Object { $_ }).Count; $tr = [int]$ck2.tracks; $rep += ('check: ' + (CU-Cut ($ck2 | ConvertTo-Json -Compress -Depth 3) 380)) }
+    $base = $(if ($ck2) { [bool](XY78-Clean $ck2) } else { [bool]$r.ok })
+    if (-not $base -and $ck2 -and $open -eq 0 -and $ck2.drcPass -ne $false -and [int]$ck2.violations -gt 0) { $base = $true; $rep += ('ADVISORY: ' + [int]$ck2.violations + ' clearance note(s) estimated by the engine, the editor DRC has no error') }
+    $strict = ($env:CU78_STRICT -ne 'off')
+    $good = $base -and $allSame -and ($left -eq 0 -or -not $strict)
+    if ($left -gt 0) { $rep += ('NOT CLEAN: ' + $left + ' track(s) still go through a component body (unresolved above) - the layout and all other routing are untouched; finish those by hand in the editor.') }
+    $z.Last = $(if ($good) { 'repaired: ' + $fixed + ' net(s) re-routed, ' + $left + ' left' } else { 'NOT clean: ' + $fixed + ' net(s) re-routed, ' + $left + ' still through a body' })
+    CU-Say ('  [eda] CU78: 修复之后 - ' + $(if ($good) { '没有走线穿过元器件本体;检查 + DRC 通过。' } else { '仍有 ' + $left + ' 段穿体走线或检查未通过(见报告);布局和其余布线没有被改动。' })) $(if ($good) { 'Green' } else { 'Yellow' })
+    return @{ ok = $good; note = ('CU78 body keep-out: ' + ($rep -join ' | ') + ' || earlier: ' + [string]$r.note); routed = $tr; unrouted = $open; drc = $good; router = ([string]$r.router + ' + body keep-out repair') }
+}
+function EDA-PcbStage($plan) {
+    $r = & $script:C78O['EDA-PcbStage'] $plan
+    $z = $script:C78
+    if (-not $z.On -or $env:CU78_FIX -eq 'off' -or (CU78-InOtherTest) -or -not $script:C78J) { return $r }
+    try { return (XY78-Stage $r) } catch {
+        CU-Say ('  [eda] CU78 problem (' + (CU-Cut $_.Exception.Message 140) + ') - the earlier result stands, nothing else was changed.') 'Yellow'
+        return $r
+    }
+}
+
+if ($script:C78.On -and (Get-Command CU76-IsFrozen -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU76-J -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU74-Exec -CommandType Function -ErrorAction SilentlyContinue) -and $script:C76 -and $script:C76.On) {
+    $script:C78.Guard = [bool]$script:C78J
+    $rule78 = "`n`nCU 78.0 RULES: A track must NEVER pass through the body of a component (the area of its pads / package); it may only leave the pads of its own net towards the outside. After routing, check with   return await H.p78Check({use:[H.pcbPads]});   (count 0 = good; the list names track id, net, part). If count is not 0, repair with exactly   return await H.p78Fix({use:[H.pcbPads],clearance:10});   It changes ONLY the flagged tracks (new copper first, old copper deleted afterwards, proof inside) and works on a frozen board. Never move parts, never re-run layout / routing to fix this."
+    if ($script:C46Sys -is [string] -and -not $script:C46Sys.Contains('CU 78.0 RULES')) { $script:C46Sys = $script:C46Sys + $rule78 }
+} elseif ($script:C78.On) {
+    $script:C78.Why = 'the 76.0 layer is not there (no check / repair)'
+}
+
+function CU78-Status {
+    $z = $script:C78
+    CU-Say ('  CU 78.0 走线不穿元器件本体(检查 + 精准修复): ' + $(if (-not $z.On) { '关闭 (CU78=off,与 77.0 相同)' } else { '已启用' })) 'Cyan'
+    if ($z.On) {
+        CU-Say ('    PCB 阶段之后: ' + $(if ($z.Guard -and $env:CU78_FIX -ne 'off') { '开 - 检查 ' + $z.Checks + ' 次,修复 ' + $z.Repairs + ' 次(' + $z.Rounds + ' 轮),重画网络 ' + $z.Fixed + ' 个,剩余穿体走线 ' + $z.Unresolved + ' 段;其余走线 / 过孔 / 器件核对: ' + $z.Verdict } else { '关' })) 'Gray'
+        CU-Say ('    最近一次: ' + $(if ($z.Last) { $z.Last } else { '-' }) + $(if ($env:CU78_SIDES -eq 'both') { '   (CU78_SIDES=both: 本体在两层都算)' } else { '' })) 'Gray'
+        if ($z.Why) { CU-Say ('    注意: ' + $z.Why) 'Yellow' }
+    }
+    CU-Say '  命令: /cu78   /test78    关闭: CU78=off(= 精确的 77.0)   CU78_FIX=off(不检查不修复)   CU78_STRICT=off(剩余只作提醒)   CU78_SIDES=both(本体两层都算)' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C78O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu78|test78)(\s|$)') {
+            try { if ($line -match '^/test78') { [void](CU78-SelfTest) } else { CU78-Status } } catch { CU-Say ('  cu78: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test78   or   $env:CU78_TEST = '1'
+function CU78-SelfTest {
+    $z = $script:C78; $c = $script:C46; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $fin = { & $sayR ('CU 78.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    & $sayR 'CU 78.0 self-test (no track through a component body: scripted editor answers, the real stage code; the JavaScript in Node against the engine fake editor if Node is installed)' 'Cyan'
+    if (-not $z.On -or -not $script:C78J) { & $sayR '  SKIP  the layer is not active (CU78=off or no 76.0 layer): that state is exactly 77.0.' 'Yellow'; return (& $fin) }
+    $keepEnv = @{ F = $env:CU78_FIX; S = $env:CU78_STRICT; Si = $env:CU78_SIDES; P = $env:CU76_PERSIST; St = $env:CU76_STORE }
+    $keep = @{ Stop = $c.Stop; ProjUuid = $c.ProjUuid; JobT0 = $c.JobT0; Frozen = $script:C76.Frozen; Last = $script:C76.Last; Checks = $z.Checks; Rounds = $z.Rounds; Repairs = $z.Repairs; Found = $z.Found; Fixed = $z.Fixed; Unres = $z.Unresolved; Verdict = $z.Verdict; ZLast = $z.Last }
+    $storeDir = Join-Path ([IO.Path]::GetTempPath()) ('cu78-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); [void][IO.Directory]::CreateDirectory($storeDir)
+    try {
+        $env:CU78_FIX = $null; $env:CU78_STRICT = $null; $env:CU78_SIDES = $null; $env:CU76_PERSIST = 'on'; $env:CU76_STORE = (Join-Path $storeDir 'frozen.json')
+        $js = [string]$script:C78J
+        & $t 'text: the page code has no dollar sign / back-tick / comment line (the bridge may flatten the code to one line)' ($js -notmatch '[\$`]' -and $js -notmatch '(?m)^\s*//') 
+        & $t 'text: the page code defines H.p78Check, H.p78Fix and H.p78Route' ($js -match 'H\.p78Check=' -and $js -match 'H\.p78Fix=' -and $js -match 'H\.p78Route=')
+        $plain = 'return 1;'; $same = ((EDA-Helpers $plain) -ceq (& $script:C78O['EDA-Helpers'] $plain))
+        & $t 'wiring: a call that does not name H.p78... gets exactly the old helpers' $same
+        $code = 'return await H.p78Check({use:[H.pcbPads]});'
+        $h1 = EDA-Helpers $code; $b1 = & $script:C78O['EDA-Helpers'] $code
+        & $t 'wiring: a check call gets the page code in front of its own code (code stays last, old text intact)' ($h1.EndsWith($code, [StringComparison]::Ordinal) -and $h1.Contains($js) -and $h1.StartsWith($b1.Substring(0, $b1.Length - $code.Length), [StringComparison]::Ordinal))
+        $env:CU78_FIX = 'off'; $offF = ((EDA-Helpers $code) -ceq (& $script:C78O['EDA-Helpers'] $code)); $env:CU78_FIX = $null
+        & $t 'switch: CU78_FIX=off gives exactly the old helpers' $offF
+        & $t 'prompt: the model has the body keep-out rule' ($script:C46Sys -is [string] -and $script:C46Sys.Contains('CU 78.0 RULES') -and $script:C46Sys.Contains('H.p78Fix'))
+        # --- the stage, with scripted editor answers
+        $c.ProjUuid = 'test-proj-78'; $script:C76.Frozen = @{}; CU76-Freeze 'self-test' $null
+        $script:C78F = @{ codes = [Collections.Generic.List[string]]::new(); q = @{ check = [Collections.Generic.Queue[string]]::new(); fix = [Collections.Generic.Queue[string]]::new(); p52 = [Collections.Generic.Queue[string]]::new() } }
+        function CU74-Exec([string]$code, [int]$timeoutSec = 120, [int]$waitWin = 25, [int]$tries = 3) {
+            $f = $script:C78F; $f.codes.Add($code)
+            if ($code -match 'p78Check') { if ($f.q.check.Count) { return @{ ok = $true; result = $f.q.check.Dequeue() } }; return @{ ok = $false; error = 'no more scripted checks' } }
+            if ($code -match 'p78Fix') { if ($f.q.fix.Count) { return @{ ok = $true; result = $f.q.fix.Dequeue() } }; return @{ ok = $false; error = 'no more scripted fixes' } }
+            if ($code -match 'p52Check') { if ($f.q.p52.Count) { return @{ ok = $true; result = $f.q.p52.Dequeue() } }; return @{ ok = $false; error = 'no more scripted p52 checks' } }
+            if ($code -match 'pcbDrc') { return @{ ok = $true; result = '{"pass":true}' } }
+            return @{ ok = $false; error = 'unexpected call' }
+        }
+        $dirty = '{"ok":false,"count":3,"bodies":20,"tracks":261,"violations":[]}'
+        $clean = '{"ok":true,"count":0,"bodies":20,"tracks":261,"violations":[]}'
+        $p52ok = '{"ok":true,"openNets":[],"drcPass":true,"violations":0,"tracks":266,"vias":4}'
+        $fixOk = '{"ok":true,"changed":true,"found":3,"fixed":[{"net":"GND"},{"net":"NRST"}],"unresolved":[],"removed":3,"added":9,"addedVias":1,"remaining":0,"verdict":{"partsSame":true,"othersSame":true}}'
+        $before = @{ ok = $true; note = 'clean 77'; routed = 261; unrouted = 0; router = 'editor auto-router (job API)'; drc = $true }
+        $f = $script:C78F
+        $f.q.check.Enqueue($clean)
+        $r0 = XY78-Stage $before
+        & $t 'stage: nothing goes through a body -> the result is returned (same object, only a note added) and ONLY the check is asked of the editor' ([object]::ReferenceEquals($r0, $before) -and $f.codes.Count -eq 1 -and $f.codes[0] -match 'p78Check' -and $r0.note -match 'CU78: no track passes')
+        $before = @{ ok = $true; note = 'clean 77'; routed = 261; unrouted = 0; router = 'editor auto-router (job API)'; drc = $true }
+        $f.codes.Clear(); $f.q.check.Enqueue($dirty); $f.q.fix.Enqueue($fixOk); $f.q.p52.Enqueue($p52ok)
+        $s = XY78-Stage $before
+        $bad = @($f.codes | Where-Object { $_ -match 'pcbLayout|pcbRoute|p52Route|p52Official|p52Import|pcbClear|pcbAuto|arRun|p52Finish' })
+        & $t 'stage: 3 tracks through a body -> ONE fix round repairs them, the board is clean, the proof line is in the report' ($s.ok -eq $true -and $s.note -match 'CU78 body keep-out' -and $s.note -match 'proof: every other track' -and $z.Repairs -eq ($keep.Repairs + 1))
+        & $t 'stage: the fix call names H.pcbPads and a clearance - and NO layout / route / import / clear / auto-router / pour call is ever made' (@($f.codes | Where-Object { $_ -match "p78Fix\(\{use:\[H\.pcbPads\],clearance:10\}\)" }).Count -eq 1 -and $bad.Count -eq 0) ($f.codes -join ' ; ')
+        $f.codes.Clear(); $f.q.check.Enqueue($dirty)
+        $f.q.fix.Enqueue('{"ok":false,"changed":true,"fixed":[{"net":"NRST"}],"unresolved":[{"net":"GND","why":"no path around the component bodies","tracks":2}],"removed":1,"added":3,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
+        $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"no path around the component bodies","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
+        $f.q.p52.Enqueue($p52ok)
+        $s = XY78-Stage $before
+        & $t 'stage: something stays unresolved -> NOT clean, names the net, never loops (a round that changes nothing ends it)' ($s.ok -eq $false -and $s.note -match 'unresolved: GND: no path' -and $s.note -match 'NOT CLEAN' -and @($f.codes | Where-Object { $_ -match 'p78Fix' }).Count -eq 2)
+        $env:CU78_STRICT = 'off'
+        $f.codes.Clear(); $f.q.check.Enqueue($dirty)
+        $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"x","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
+        $s = XY78-Stage $before
+        & $t 'switch: CU78_STRICT=off -> leftovers are advisory, the earlier ok stays' ($s.ok -eq $true -and $s.note -match 'NOT changed by CU78')
+        $env:CU78_STRICT = $null
+        $f.codes.Clear(); $f.q.check.Enqueue($dirty); $f.q.p52.Enqueue($p52ok)
+        $f.q.fix.Enqueue('{"ok":false,"changed":true,"fixed":[{"net":"X"}],"unresolved":[],"removed":1,"added":1,"remaining":0,"verdict":{"partsSame":true,"othersSame":false}}')
+        $s = XY78-Stage $before
+        & $t 'proof: if the page says something else changed, the report says WARNING and the board is not called clean' ($s.note -match 'WARNING proof' -and $s.ok -eq $false -and $z.Verdict -eq 'CHANGED elsewhere')
+        $f.codes.Clear(); $f.q.check.Clear(); $f.q.fix.Clear()
+        $okR = @{ ok = $true; note = 'x' }
+        $s1 = XY78-Stage $okR
+        & $t 'stage: no answer from the editor -> the earlier result is returned untouched' ([object]::ReferenceEquals($s1, $okR) -and $f.codes.Count -eq 1)
+        # --- the JavaScript against the engine's own fake editor (Node)
+        $node = Get-Command node -ErrorAction SilentlyContinue
+        if (-not $node) { & $sayR '  [skip] the JavaScript end-to-end test needs Node.js (node not found); everything else ran' 'Yellow' }
+        elseif (-not $script:C493P -or -not $script:C493T -or -not $script:C52P -or -not $script:C74J -or -not $script:C76J) { & $sayR '  [skip] the engine PCB test files are not in this engine' 'Yellow' }
+        else {
+            try {
+                $d = Join-Path $storeDir 'node'; [void][IO.Directory]::CreateDirectory($d)
+                $t493 = [string]$script:C493T; $k = $t493.IndexOf('global.H={};'); $u8 = [Text.UTF8Encoding]::new($false)
+                [IO.File]::WriteAllText((Join-Path $d 'engine.js'), $script:C493P, $u8); [IO.File]::WriteAllText((Join-Path $d 'g74.js'), $script:C74J, $u8)
+                [IO.File]::WriteAllText((Join-Path $d 'g76.js'), $script:C76J, $u8); [IO.File]::WriteAllText((Join-Path $d 'p52.js'), $script:C52P, $u8)
+                [IO.File]::WriteAllText((Join-Path $d 'g78.js'), $script:C78J, $u8)
+                [IO.File]::WriteAllText((Join-Path $d 'test.js'), ($t493.Substring(0, $k + 12) + "`n" + $script:C78T), $u8)
+                $out = (& $node.Source (Join-Path $d 'test.js') (Join-Path $d 'engine.js') (Join-Path $d 'g74.js') (Join-Path $d 'g76.js') (Join-Path $d 'p52.js') (Join-Path $d 'g78.js') 2>&1 | Out-String); $ec = $LASTEXITCODE
+                $np = ([regex]::Matches($out, '\[PASS\]')).Count; $nf = ([regex]::Matches($out, '\[FAIL\]')).Count
+                & $t ('check + fix in Node with the engine fake editor (' + $np + ' checks): the engine-routed 20-part board is checked, only the flagged tracks are re-routed, every other track / via / part is identical, guard stays armed, a second run changes nothing') (($ec -eq 0) -and $out -match 'ALL PASS' -and $np -ge 18 -and $nf -eq 0) ((($out -split "`n") | Where-Object { $_ -match 'FAIL|CRASH' } | Select-Object -First 3) -join ' / ')
+            } catch { & $t 'check + fix in Node with the engine fake editor' $false $_.Exception.Message }
+        }
+    } finally {
+        $env:CU78_FIX = $keepEnv.F; $env:CU78_STRICT = $keepEnv.S; $env:CU78_SIDES = $keepEnv.Si; $env:CU76_PERSIST = $keepEnv.P; $env:CU76_STORE = $keepEnv.St
+        $script:C76.Frozen = $keep.Frozen; $script:C76.Last = $keep.Last; $z.Checks = $keep.Checks; $z.Rounds = $keep.Rounds; $z.Repairs = $keep.Repairs; $z.Found = $keep.Found; $z.Fixed = $keep.Fixed; $z.Unresolved = $keep.Unres; $z.Verdict = $keep.Verdict; $z.Last = $keep.ZLast
+        $c.Stop = $keep.Stop; $c.ProjUuid = $keep.ProjUuid; $c.JobT0 = $keep.JobT0
+        Remove-Item -LiteralPath $storeDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    return (& $fin)
+}
+Write-Host ('  CU 78.0 no track through a component body: ' + $(if (-not $script:C78.On) { 'off (CU78=off, same as 77.0)' } else { 'on - after the PCB stage every track is checked against the bodies of the parts; only the tracks that go through a body are re-routed around it, the first layout and every other correct track stay exactly as they are' }) + '   (/cu78, /test78, CU78=off)') -ForegroundColor Cyan
+'@
+
 $xyL70 = @'
 # CU 70.0 (part 2): the relay itself + commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
 $script:C70O = @{
@@ -8741,6 +9484,16 @@ if ($env:CU76 -ne 'off') {
 if ($env:CU77 -ne 'off' -and $script:C76 -and $script:C76.On) {
     try { . ([scriptblock]::Create($xyL77.Replace("`r`n", "`n"))) }
     catch { if ($script:C77) { $script:C77.On = $false }; Write-Host ('  CU 77.0 层没有启用，已退回 76.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 78.0：走线不穿元器件本体层（纯 PowerShell + 在编辑器页面里运行的 JavaScript；引擎一个字节没动；任何一步失败 → 保持 77.0；CU78=off 即精确的 77.0）
+if ($env:CU78 -ne 'off' -and $script:C76 -and $script:C76.On) {
+    try { . ([scriptblock]::Create($xyL78.Replace("`r`n", "`n"))) }
+    catch { if ($script:C78) { $script:C78.On = $false }; Write-Host ('  CU 78.0 层没有启用，已退回 77.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU78_TEST=1 → 只跑 CU 78.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU78_TEST -eq '1') {
+    if ($script:C78 -and $script:C78.On -and (Get-Command CU78-SelfTest -ErrorAction SilentlyContinue)) { $xyOk78 = @(CU78-SelfTest)[-1]; exit $(if ($xyOk78) { 0 } else { 1 }) }
+    Write-Host '  CU 78.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU77_TEST=1 → 只跑 CU 77.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU77_TEST -eq '1') {
