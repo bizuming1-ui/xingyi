@@ -1,3 +1,40 @@
+## 星驿 Xingyi · CU 77.0
+
+> 77.0 = 76.0 rev2 + **EDA 任务（原理图 + PCB）不再有步数限制** + **DRC 之后只修点名的那一小部分连线**。不是加肥，也不是重写：引擎 `computer use`、`web/`、`src/`、`cu45/`、`cu57/`、62.0 – 76.0 各层、集群线路协议、**所有界面文字与命令** 一个字节没动。出口：`CU77=off` = 精确的 76.0。
+
+**一句话：第一次布局 + 布线就是最好的版本，永远不重排、不重布；DRC 之后只重画 DRC 点名的那几段走线（或补上断开的那一条连线），其余每一段正确的走线、每一个过孔、每一个器件都不动，并且在编辑器页面里用“前后对账”证明。**
+
+| # | 76.0 rev2 | 77.0 |
+| - | --- | --- |
+| 1 | EDA 任务循环固定 `$max = 60`（最多 120）。冻结的板上 DRC 还有几处间距违规时，模型什么也不许改，空转 60 步后 `no result after 60 steps` | 去掉固定上限：循环只在 done / fail / 停止时结束。`CU77_TURNS=n` 可自己设上限；`CU77_STEPS=off` 回到 60 步。连续 6 步全部失败时，提示里加一条 STUCK 提醒（重读事实、查文档、换思路） |
+| 2 | 冻结是“全有或全无”，DRC 只剩 4 处违规也不能修 | 新增页面内函数 `H.p77Repair`：只处理 DRC 点名的走线 / 过孔（DRC 不点名时用精确几何检查找）；断开的网络只补缺的那一条。局部 A* 绕线（5 mil 网格、8 方向、先同层、必要时才打过孔、间距 10→7），先画新的、再删旧的；找不到路就什么也不改；变差或创建失败会回滚 |
+| 3 | 没有“只改了这些”的证据 | 页面里对账：之后 = 之前 − 删掉的 + 新加的（走线、过孔逐条、器件位置哈希），不一致就报 WARNING |
+| 4 | 模型调用不存在的接口（`eda.dmt_Pcb.getAllPcbInfo is not a function`、先读器件没激活图页） | 提示里加入正确的 2026 接口名（`getAllPcbsInfo`、`getCurrentPcbInfo`、`getAllSchematicPagesInfo` …）、先激活图页、`(await x) || []` |
+
+### 怎么装（只覆盖，不新增任何文件）
+
+| GitHub 路径 | 动作 |
+| --- | --- |
+| Start-Xingyi.ps1（根目录） | **整个覆盖**（约 700 KB；网页编辑器卡顿时用 Add file → Upload files 上传同名文件覆盖） |
+| README.md（根目录） | 整个覆盖（可选，只是说明） |
+
+**不用动、也不要新增**：`computer use`、`web/`、`index.html`、`src/`、`cu45/`、`cu57/`、`package.json`、`vite.config.ts`、`.github/`、`kaggle`、`tools/`、`xingyi-screen-sharing-deployment/`。
+
+```
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Start-Xingyi.ps1
+```
+
+启动后看到 `CU 77.0 no step limit + surgical repair: on` 即生效。命令：`/cu77` 状态 · `/test77` 自检（21 项）。关闭：`CU77=off`（= 精确的 76.0）· `CU77_REPAIR=off`（只取消修复）。
+
+### 证据与边界（诚实版）
+
+* 在 Linux + PowerShell 7.4.6 + Node 里装入**真实**的 `computer use` 引擎（只去掉 Windows / 交互终端两道门卫）。`/test77` **21 项通过**；回归：`/test76` 35 项、`/test74` 22 项、`/test73` 23 项，与改之前完全一样。
+* Node 里用引擎自带的 20 个器件 16 个网络的假编辑器：先真实布局 + 布线，再冻结，人为造一处间距违规、DRC 只点名一条走线 → 只有这一条被换掉，其余 260 多段走线逐条相同、器件没动、网络连通性不变、冻结守卫仍然有效（原始 `create` 仍被拦）；删掉一条走线 → 只补那一条；DRC 通过 → 一个字节都不改。
+* **没有在真实环境验证的部分**：真实 Windows 桌面、真实的 pro.lceda.cn 编辑器、真实模型。嘉立创 EDA 的 DRC 返回的条目结构我没有实机见过：代码用“在条目里找图元 id”的方式读，读不到就退回精确几何检查，仍然不行就如实报告 `unresolved`，不会乱改。
+* 语言：运行时仍是 **PowerShell + JavaScript**（页面内的修复 + 对账）；验证用 PowerShell 自检、Node 假编辑器、浏览器里的 Web Worker 模拟器。没有引入 Rust / C / C++：这是一块板子上的小几何，装工具链只会增加出错面。
+
+---
+
 ## 星驿 Xingyi · CU 76.0 rev2
 
 > rev2 = 76.0 + **板上已有的第一版直接沿用**。不是加肥，也不是重写：引擎 `computer use`、`web/`、`src/`、`cu45/`、`cu57/`、62.0 – 75.0 各层、集群线路协议、**所有界面文字与命令** 一个字节没动；整个文件相对 76.0 只改动了约 110 行，全部在 76.0 层里。出口不变：`CU76=off` = 精确的 75.0。
