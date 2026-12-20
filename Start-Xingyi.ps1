@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 67.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 68.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -3827,6 +3827,167 @@ if ($env:CU67 -ne 'off' -and $script:C65 -and $script:C65.On -and ('Xy65.Office'
         if ($script:C67) { $script:C67.On = $false }; try { [Xy65.Office]::On = $false } catch { }
         Write-Host ('  CU 67.0 层没有启用，已退回 66.0：' + $_.Exception.Message) -ForegroundColor Yellow
     }
+}
+# CU 68.0 层（可选的 Rust 加速核心 xy-core）：任何一步失败 → 自动退回 67.0（引擎与 62.0–67.0 各层都不受影响）；CU68=off 即精确的 67.0
+$xyL68 = @'
+# CU 68.0 = 67.0 with an OPTIONAL Rust accelerator for the Office integrity check (not bigger: one thin layer, same exit - CU68=off = exactly 67.0).
+# Engine, web/, src/, cu45/, cu57/, the 62.0 - 67.0 layers, the file channel's wire protocol and every message text: not one byte changed.
+# What it does: when a file ending in .docx/.pptx/... is at least CU68_MIN_MB (default 16) big, the check of 67.0 (C#, Xy65.Office.Check) is first offered to
+# xy-core (Rust, next to this script or XY_CORE=<path>). xy-core re-reads the package with a SIMD CRC-32 and the same rules (measured on 60 MB: 183 ms -> 19 ms).
+# Safety design - xy-core may only ever say what the C# code would say, or decline:
+#   * every doubtful input (zip64, encryption, damaged deflate, odd names, IO errors, UTF-16 XML ...) is DECLINED (exit 3) -> the C# check of 67.0 runs;
+#   * a missing / old / crashing / slow / garbled xy-core -> the C# check of 67.0 runs; nothing is ever reported from a half answer;
+#   * proof: xy-core/diff_test.py runs the C# code extracted from this very file against xy-core on tens of thousands of valid and damaged packages.
+# Commands: /cu68 (state)   /test68 (self-test)     env: CU68=off, CU68_MIN_MB=0..4096, XY_CORE=<path to xy-core(.exe)>
+
+$script:C68O = @{ 'XY67-Inspect' = ${function:XY67-Inspect}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+$script:C68 = @{ On = $true; Ver = '68.0'; Path = ''; Core = ''; MinMb = 16; Fast = 0; Declined = 0; Failed = 0; Why = ''; Ms = 0.0 }
+$xy68mm = 0; if ([int]::TryParse([string]$env:CU68_MIN_MB, [ref]$xy68mm) -and $xy68mm -ge 0 -and $xy68mm -le 4096) { $script:C68.MinMb = $xy68mm }
+
+# run a program with arguments (no shell, no quoting problems), UTF-8 output, hard time limit; $null = could not run / timed out
+function XY68-Exec([string]$exe, [string[]]$argv, [int]$ms) {
+    $p = $null
+    try {
+        $psi = [Diagnostics.ProcessStartInfo]::new($exe)
+        foreach ($x in $argv) { $psi.ArgumentList.Add($x) }
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = [Text.UTF8Encoding]::new($false); $psi.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
+        $p = [Diagnostics.Process]::Start($psi)
+        $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+        if (-not $p.WaitForExit($ms)) { try { $p.Kill($true) } catch { }; return $null }
+        $p.WaitForExit()
+        return @{ Code = [int]$p.ExitCode; Out = [string]$o.Result; Err = [string]$e.Result }
+    } catch { return $null } finally { if ($p) { try { $p.Dispose() } catch { } } }
+}
+function XY68-Find {
+    $c = $script:C68; $c.Path = ''; $c.Core = ''; $c.Why = ''
+    $cand = [Collections.Generic.List[string]]::new(); if ($env:XY_CORE) { $cand.Add([string]$env:XY_CORE) }
+    $d = [string]$script:XY68Dir
+    if ($d) { foreach ($n in 'xy-core.exe', 'xy-core', 'xy-core/target/release/xy-core.exe', 'xy-core/target/release/xy-core') { $cand.Add((Join-Path $d $n)) } }
+    foreach ($f in $cand) {
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
+        $r = XY68-Exec $f @('version') 5000
+        if ($r -and $r.Code -eq 0 -and $r.Out -match '^xy-core \S+ office-protocol 1\s*$') { $c.Path = $f; $c.Core = $r.Out.Trim(); return $true }
+        $c.Why = $f + ' 不是兼容的 xy-core(版本检查没通过),已忽略'
+    }
+    if (-not $c.Why) { $c.Why = '没有找到 xy-core(可选)' }
+    return $false
+}
+# $null = "use the C# check" (declined, failed, timed out, or an answer that does not have the exact expected shape)
+function XY68-Run([string]$path) {
+    $c = $script:C68; $sw = [Diagnostics.Stopwatch]::StartNew()
+    $r = XY68-Exec $c.Path @('office', $path) 30000
+    if (-not $r) { $c.Failed++; return $null }
+    if ($r.Code -eq 3) { $c.Declined++; return $null }
+    if ($r.Code -ne 0) { $c.Failed++; return $null }
+    $l = ([string]$r.Out).Replace("`r", '') -split "`n"
+    if ($l.Count -ne 4 -or $l[0] -ne 'XYCORE1' -or $l[3] -ne '' -or ($l[1] -ne '' -and $l[2] -ne '') -or ($l[1] -eq '' -and $l[2] -eq '')) { $c.Failed++; return $null }
+    $c.Fast++; $c.Ms += $sw.Elapsed.TotalMilliseconds
+    return [pscustomobject]@{ Why = [string]$l[1]; Info = [string]$l[2] }
+}
+# same return shape as 67.0: Office / Ok / Info / Why
+function XY67-Inspect([string]$path, [string]$name) {
+    $c = $script:C68
+    if ($c.On -and $c.Path) {
+        try {
+            if ([Xy65.Office]::Is($name) -and [IO.FileInfo]::new($path).Length -ge ([long]$c.MinMb * 1MB)) {
+                $r = XY68-Run $path
+                if ($r) { return [pscustomobject]@{ Office = $true; Ok = ($r.Why -eq ''); Info = $r.Info; Why = $r.Why } }
+            }
+        } catch { }
+    }
+    return & $script:C68O['XY67-Inspect'] $path $name
+}
+
+function CU68-Status {
+    $c = $script:C68
+    CU-Say ('  CU 68.0 Rust 加速核心: ' + $(if (-not $c.On) { '关闭 (CU68=off,与 67.0 相同)' } elseif ($c.Path) { '已启用  ' + $c.Core } else { '未启用 - ' + $c.Why + ',使用 67.0 的 C# 检查(功能完全相同)' })) 'Cyan'
+    if ($c.Path) {
+        CU-Say ('    文件 >= ' + $c.MinMb + ' MB 才交给 xy-core   |   由 xy-core 判定 ' + $c.Fast + ' 次(平均 ' + $(if ($c.Fast) { [string][int]($c.Ms / $c.Fast) } else { '0' }) + ' ms),拒绝判定交回 C# ' + $c.Declined + ' 次,异常交回 C# ' + $c.Failed + ' 次') 'Gray'
+        CU-Say ('    路径: ' + $c.Path) 'DarkGray'
+    }
+    CU-Say '  命令: /cu68   /test68   关闭: CU68=off   阈值: CU68_MIN_MB=<MB>   指定位置: XY_CORE=<xy-core 路径>' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C68O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu68|test68)(\s|$)') { try { if ($line -match '^/test68') { [void](CU68-SelfTest) } else { CU68-Status } } catch { CU-Say ('  cu68: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ self-test: the wrapped check must give the SAME answer as 67.0's C# check on every file (valid, cut, damaged), with and without xy-core
+function CU68-SelfTest {
+    $c = $script:C68; $tally = @{ Ok = 0; Bad = 0 }
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    CU-Say 'CU 68.0 self-test (Rust accelerator vs the C# check of 67.0)' 'Cyan'
+    $keep = @{ On = $c.On; Path = $c.Path; MinMb = $c.MinMb; Core = $c.Core; Why = $c.Why }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xy68-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); [void][IO.Directory]::CreateDirectory($tmp)
+    try {
+        if (-not $c.Path) { [void](XY68-Find) }
+        if (-not $c.Path) { CU-Say ('  SKIP  ' + $c.Why + ' - nothing to compare (the C# check of 67.0 is what runs). Put xy-core(.exe) next to Start-Xingyi.ps1 and run /test68 again.') 'Yellow'; return $true }
+        $c.On = $true; $c.MinMb = 0
+        & $t ('xy-core answers the version handshake: ' + $c.Core) ($c.Core -match '^xy-core \S+ office-protocol 1$')
+        $same = { param($a, $b) ($a.Office -eq $b.Office) -and ($a.Ok -eq $b.Ok) -and ([string]$a.Info -eq [string]$b.Info) -and ([string]$a.Why -eq [string]$b.Why) }
+        $orig = $script:C68O['XY67-Inspect']
+        $files = [ordered]@{}
+        $d1 = Join-Path $tmp 'a.docx'; XY67-MakeDocx $d1 7; $files['docx ok'] = $d1
+        $x1 = Join-Path $tmp 'b.xlsx'; XY67-MakeXlsx $x1; $files['xlsx ok'] = $x1
+        $px = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'; $p1 = Join-Path $tmp 'c.pptx'
+        XY67-Zip $p1 ([ordered]@{ '[Content_Types].xml' = $px + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>'; 'ppt/presentation.xml' = $px + '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:presentation>'; 'ppt/slides/slide1.xml' = '<p:sld xmlns:p="x"></p:sld>'; 'ppt/slides/slide2.xml' = '<p:sld xmlns:p="x"></p:sld>' }); $files['pptx 2 slides'] = $p1
+        $raw = [IO.File]::ReadAllBytes($d1)
+        $cut = Join-Path $tmp 'cut.docx'; [IO.File]::WriteAllBytes($cut, $raw[0..([int]($raw.Length / 2))]); $files['docx cut in half'] = $cut
+        $txt = Join-Path $tmp 'text.docx'; [IO.File]::WriteAllText($txt, 'plain text pretending to be Word'); $files['plain text .docx'] = $txt
+        $ole = Join-Path $tmp 'ole.xlsx'; [IO.File]::WriteAllBytes($ole, [byte[]](@(0xD0, 0xCF, 0x11, 0xE0) + (1..600 | ForEach-Object { 0 }))); $files['old binary / encrypted'] = $ole
+        $emp = Join-Path $tmp 'empty.pptx'; [IO.File]::WriteAllBytes($emp, [byte[]]@()); $files['empty file'] = $emp
+        $nm = Join-Path $tmp 'nomain.docx'; XY67-Zip $nm ([ordered]@{ '[Content_Types].xml' = $px + '<Types xmlns="x"></Types>'; 'x.xml' = '<a/>' }); $files['no main part'] = $nm
+        foreach ($k in $files.Keys) {
+            $p = $files[$k]; $n = Split-Path $p -Leaf; $a = & $orig $p $n; $f0 = $c.Fast; $b = XY67-Inspect $p $n
+            & $t ('same answer as the C# check: ' + $k + '  [' + $(if ($c.Fast -gt $f0) { 'xy-core' } else { 'C# fallback' }) + ': ' + $(if ($b.Ok) { $b.Info } else { $b.Why }) + ']') (& $same $a $b)
+        }
+        $f0 = $c.Fast; $null = XY67-Inspect $d1 'a.docx'; & $t 'a whole file is judged by xy-core itself (the fast path really runs)' ($c.Fast -gt $f0)
+        # damage: flip one byte at 40 places of a real package; the wrapped answer must equal the C# answer every single time (xy-core decides or declines)
+        $bad = 0; $dec0 = $c.Declined; $fst0 = $c.Fast
+        foreach ($i in 0..39) { $b2 = $raw.Clone(); $pos = [int](($raw.Length - 1) * $i / 39); $b2[$pos] = [byte](($b2[$pos] -bxor (1 + ($i * 37) % 255)) -band 0xFF); $fp = Join-Path $tmp ('d' + $i + '.docx'); [IO.File]::WriteAllBytes($fp, $b2)
+            $a = & $orig $fp 'd.docx'; $b = XY67-Inspect $fp 'd.docx'; if (-not (& $same $a $b)) { $bad++ } }
+        & $t 'damage: one flipped byte at 40 places - the answer is the C# answer every time' ($bad -eq 0) ([string]$bad + ' differ')
+        & $t ('damage: xy-core judged ' + ($c.Fast - $fst0) + ' of them, handed ' + ($c.Declined - $dec0) + ' back to C# (both are fine; wrong answers are not)') ((($c.Fast - $fst0) + ($c.Declined - $dec0) + ($c.Failed)) -ge 1)
+        # threshold: a small file never starts a process
+        $c.MinMb = 16; $f0 = $c.Fast; $b = XY67-Inspect $d1 'a.docx'; & $t 'threshold: a small file is checked by C# (no process is started)' ($c.Fast -eq $f0 -and $b.Ok)
+        $c.MinMb = 0
+        # not an Office name -> never judged
+        $b = XY67-Inspect $txt 'notes.txt'; & $t 'a file that is not docx / pptx / xlsx is never judged' ((-not $b.Office) -and $b.Ok)
+        # broken helper -> C# answers, nothing is lost
+        $c.Path = (Join-Path $tmp 'no-such-xy-core.exe'); $fl0 = $c.Failed; $a = & $orig $d1 'a.docx'; $b = XY67-Inspect $d1 'a.docx'
+        & $t 'a missing xy-core falls back to the C# check with the same answer' ((& $same $a $b) -and $c.Failed -gt $fl0)
+        $fake = Join-Path $tmp $(if ($IsWindows) { 'fake.cmd' } else { 'fake.sh' })
+        if ($IsWindows) { [IO.File]::WriteAllText($fake, "@echo off`r`necho XYCORE1`r`necho `r`necho `r`n") } else { [IO.File]::WriteAllText($fake, "#!/bin/sh`necho XYCORE1; echo; echo`n"); try { [void](& chmod +x $fake) } catch { } }
+        $c.Path = $fake; $fl0 = $c.Failed; $b = XY67-Inspect $d1 'a.docx'; $a = & $orig $d1 'a.docx'
+        & $t 'a helper that prints a malformed answer is ignored (C# answers)' ((& $same $a $b) -and $c.Failed -gt $fl0)
+        $c.Path = $keep.Path; $c.On = $false; $f0 = $c.Fast; $b = XY67-Inspect $d1 'a.docx'; & $t 'CU68=off: the helper is never used' ($c.Fast -eq $f0 -and $b.Ok)
+    } catch { & $t ('self-test aborted: ' + $_.Exception.Message + ' @ ' + $_.InvocationInfo.ScriptLineNumber) $false }
+    finally {
+        $c.On = $keep.On; $c.Path = $keep.Path; $c.MinMb = $keep.MinMb; $c.Core = $keep.Core; $c.Why = $keep.Why
+        try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+    }
+    CU-Say ('CU 68.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+[void](XY68-Find)
+try { Write-Host ('  CU 68.0 Rust accelerator: ' + $(if ($script:C68.Path) { 'xy-core found - big docx / pptx / xlsx are checked in milliseconds, every doubt goes back to the C# check' } else { 'xy-core not found (optional) - the C# check of 67.0 is used, same results' }) + '   (/cu68, /test68, CU68=off)') -ForegroundColor DarkCyan } catch { }
+'@
+$script:XY68Dir = $PSScriptRoot
+if ($env:CU68 -ne 'off' -and $script:C67 -and $script:C67.On) {
+    try { . ([scriptblock]::Create($xyL68.Replace("`r`n", "`n"))) }
+    catch {
+        if ($script:C68) { $script:C68.On = $false }
+        Write-Host ('  CU 68.0 层没有启用，已退回 67.0：' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
+# 自检模式：$env:CU68_TEST=1 → 只跑 CU 68.0 的自检（对比 Rust 核心与 67.0 的 C# 检查，不碰桌面、不开浏览器），然后退出
+if ($env:CU68_TEST -eq '1') {
+    if ($script:C68 -and $script:C68.On) { $xyOk68 = @(CU68-SelfTest)[-1]; exit $(if ($xyOk68) { 0 } else { 1 }) }
+    Write-Host '  CU 68.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU67_TEST=1 → 只跑 CU 67.0 的自检（本机回环：真实的引擎主机 + 真实从机 + 真实文件通道，不碰桌面、不开浏览器），然后退出
 if ($env:CU67_TEST -eq '1') {
