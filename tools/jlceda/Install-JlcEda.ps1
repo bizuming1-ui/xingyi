@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  星驿 CU 68.0 · 嘉立创EDA 专业版 CLI / Skill 体检与安装 (纯新增文件,不修改星驿任何已有文件)
+  星驿 CU 69.0 · 嘉立创EDA 专业版 CLI / Skill 体检与安装 (只改本文件;星驿启动器、引擎一个字节不动)
 
 .DESCRIPTION
   默认【只读体检】:找客户端 -> 核对版本 -> 问 CLI 的 doctor / mode -> 检查 Skill 是否在位。
@@ -39,12 +39,12 @@ param(
     [string]$Mirror = $env:XY_GH_MIRROR,
     [string]$HomeDir = '',
     [string[]]$Targets = @('claude', 'agents'),
-    [int]$TimeoutSec = 20,
-    [int]$BudgetSec = 50
+    [int]$TimeoutSec = 20,      # 兼容旧参数 (69.0 起由 BudgetSec 统一控制)
+    [int]$BudgetSec = 40        # 所有 Skill 下载的【总】时限 (秒)
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Ver = '68.0'
+$script:Ver = '69.0'
 $script:MinCli = [version]'4.1.70'
 $script:RecCli = [version]'4.1.118'
 $script:Win = [bool]$IsWindows
@@ -71,7 +71,7 @@ function Invoke-Cli([string]$exe, [string[]]$cliArgs, [int]$sec = 20) {
     } catch { return @{ Ok = $false; Out = ''; Err = $_.Exception.Message; Timeout = $false } }
     if (-not $to -and -not (($so + $se).Trim()) -and $script:Win) {
         try {
-            $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xy68-' + [guid]::NewGuid().ToString('N')); $fo = $tmp + '.out'; $fe = $tmp + '.err'
+            $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xy69-' + [guid]::NewGuid().ToString('N')); $fo = $tmp + '.out'; $fe = $tmp + '.err'
             $q = @($cliArgs | ForEach-Object { if ($_ -match '[\s"]' -or $_ -eq '') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } })
             $sp = Start-Process -FilePath $exe -ArgumentList $q -PassThru -WindowStyle Hidden -RedirectStandardOutput $fo -RedirectStandardError $fe
             if (-not $sp.WaitForExit($sec * 1000)) { $to = $true; try { $sp.Kill($true) } catch { } } else { $sp.WaitForExit() }
@@ -179,27 +179,78 @@ function Get-SkillState([string]$dest, [string]$required) {
 
 function Get-Sha256([string]$p) { return ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($p))) -replace '-', '').ToLowerInvariant() }
 
-function Get-Zip($spec, [string]$out) {
+# 69.0:下载改成“并行赛跑 + 内容校验”。
+#   68.0 是按顺序一个一个试、每个最多等 20 s —— 国内镜像在境外慢、GitHub 在国内慢,最坏情况白白等 20 s。
+#   现在所有地址同时开跑,【第一个内容合格的】获胜 (合格 = 是 zip,且里面真的有 Required 文件),其余立刻取消。
+#   所有 Skill 同时开跑,总时限只有一个 ($BudgetSec)。全部失败时再整体重来一轮 (时限允许的话)。
+function Test-ZipBytes([byte[]]$b, [string]$required) {
+    if (-not $b -or $b.Length -lt 512 -or $b.Length -gt 80MB) { return ('文件大小不合理 (' + $(if ($b) { $b.Length } else { 0 }) + ' 字节)') }
+    $ms = [IO.MemoryStream]::new($b)
+    try {
+        $z = [IO.Compression.ZipArchive]::new($ms, [IO.Compression.ZipArchiveMode]::Read)
+        try {
+            if ($z.Entries.Count -lt 1) { return 'zip 是空的' }
+            $want = $required.Replace('\', '/')
+            foreach ($e in $z.Entries) { $n = $e.FullName.Replace('\', '/'); if ($n -eq $want -or $n.EndsWith('/' + $want)) { return '' } }
+            return ('压缩包里没有 ' + $required)
+        } finally { $z.Dispose() }
+    } catch { return ('不是有效的 zip: ' + $_.Exception.Message) } finally { $ms.Dispose() }
+}
+
+function Get-RaceUrls($spec) {
     $urls = [Collections.Generic.List[string]]::new()
     if ($Mirror) { foreach ($g in $spec.Gh) { $urls.Add(($Mirror.TrimEnd('/') + '/' + $g)) } }
     foreach ($u in $spec.Urls) { $urls.Add($u) }
-    $deadline = [DateTime]::UtcNow.AddSeconds($BudgetSec); $last = ''
-    foreach ($pass in 1, 2) {
-        foreach ($u in $urls) {
-            $left = [int][Math]::Floor(($deadline - [DateTime]::UtcNow).TotalSeconds)
-            if ($left -lt 3) { return @{ Ok = $false; Error = ($last + ' (总时限 ' + $BudgetSec + ' s 已到)') } }
-            try {
-                if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
-                Invoke-WebRequest -Uri $u -OutFile $out -TimeoutSec ([Math]::Min($TimeoutSec, $left)) -UseBasicParsing -ErrorAction Stop
-                $len = (Get-Item -LiteralPath $out).Length
-                if ($len -lt 512 -or $len -gt 80MB) { throw "文件大小不合理 ($len 字节)" }
-                $z = [IO.Compression.ZipFile]::OpenRead($out); try { if ($z.Entries.Count -lt 1) { throw 'zip 是空的' } } finally { $z.Dispose() }
-                return @{ Ok = $true; Url = $u; Sha = (Get-Sha256 $out) }
-            } catch { $last = $u + ' -> ' + $_.Exception.Message; Write-Verbose ('下载失败 ' + $last) }
+    return @($urls | Select-Object -Unique)
+}
+
+function Start-ZipRace($spec) {
+    $h = [Net.Http.HttpClientHandler]::new()
+    try { $h.AutomaticDecompression = [Net.DecompressionMethods]::All; $h.DefaultProxyCredentials = [Net.CredentialCache]::DefaultCredentials } catch { }
+    $http = [Net.Http.HttpClient]::new($h)
+    $http.Timeout = [TimeSpan]::FromSeconds([Math]::Max(5, $BudgetSec))
+    [void]$http.DefaultRequestHeaders.UserAgent.TryParseAdd('xingyi-eda/' + $script:Ver)
+    $cts = [Threading.CancellationTokenSource]::new()
+    $items = @(foreach ($u in (Get-RaceUrls $spec)) { [pscustomobject]@{ Url = $u; Task = $http.GetByteArrayAsync($u, $cts.Token); State = 'run'; Why = '' } })
+    return [pscustomobject]@{ Spec = $spec; Http = $http; Cts = $cts; Items = $items; Wave = 1 }
+}
+
+function Wait-ZipRace($race, [string]$out, [DateTime]$deadline) {
+    $win = $null; $why = ''
+    try {
+        while (-not $win) {
+            $pending = @($race.Items | Where-Object { $_.State -eq 'run' })
+            if (-not $pending.Count) {
+                if ($race.Wave -lt 2 -and ($deadline - [DateTime]::UtcNow).TotalSeconds -gt 4) {
+                    Start-Sleep -Milliseconds 600; $race.Wave = 2
+                    foreach ($it in $race.Items) { $it.Task = $race.Http.GetByteArrayAsync($it.Url, $race.Cts.Token); $it.State = 'run' }
+                    continue
+                }
+                break
+            }
+            $left = ($deadline - [DateTime]::UtcNow).TotalMilliseconds
+            if ($left -le 0) { $why += ' (总时限 ' + $BudgetSec + ' s 已到)'; break }
+            [void][Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($pending | ForEach-Object { $_.Task }), [int][Math]::Min(500, $left))
+            foreach ($it in $pending) {
+                if (-not $it.Task.IsCompleted) { continue }
+                if ($it.Task.IsCanceled) { $it.State = 'fail'; $it.Why = '已取消'; continue }
+                if ($it.Task.IsFaulted) { $it.State = 'fail'; $it.Why = $it.Task.Exception.GetBaseException().Message; $why = $it.Url + ' -> ' + $it.Why; continue }
+                $bytes = [byte[]]$it.Task.Result
+                $bad = Test-ZipBytes $bytes $race.Spec.Required
+                if ($bad) { $it.State = 'fail'; $it.Why = $bad; $why = $it.Url + ' -> ' + $bad; continue }
+                $it.State = 'win'
+                [IO.File]::WriteAllBytes($out, $bytes)
+                $win = @{ Ok = $true; Url = $it.Url; Sha = ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)) -replace '-', '').ToLowerInvariant() }
+                break
+            }
         }
-        Start-Sleep -Milliseconds 600
+    } finally {
+        try { $race.Cts.Cancel() } catch { }
+        try { $race.Http.Dispose() } catch { }
+        try { $race.Cts.Dispose() } catch { }
     }
-    return @{ Ok = $false; Error = $last }
+    if ($win) { return $win }
+    return @{ Ok = $false; Error = $(if ($why) { $why } else { '没有可用的下载地址' }) }
 }
 
 # 解开后可能多套了一层 (GitHub 的 xxx-main/):找到真正含 Required 的那一层 —— 官方 README 特别提醒的“嵌套目录”坑
@@ -212,7 +263,7 @@ function Find-SkillRoot([string]$dir, [string]$required, [int]$depth = 0) {
 
 function Install-OneSkill($spec, $roots, [string]$zip, $zinfo) {
     $res = @()
-    $work = Join-Path ([IO.Path]::GetTempPath()) ('xy68-x-' + [guid]::NewGuid().ToString('N'))
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('xy69-x-' + [guid]::NewGuid().ToString('N'))
     try {
         New-Item -ItemType Directory -Force -Path $work | Out-Null
         [IO.Compression.ZipFile]::ExtractToDirectory($zip, $work)       # .NET 自带 zip-slip 防护:条目越界会抛异常
@@ -310,12 +361,14 @@ foreach ($spec in $script:Skills) {
     foreach ($t in $roots) { $st = Get-SkillState (Join-Path $t.Root $spec.Name) $spec.Required; if ($st -eq 'missing' -or $st -eq 'broken' -or $Update -or ($Force -and $st -ne 'ok')) { $need[$spec.Name] = $true } }
 }
 $all = @()
+$races = @{}; $deadline = [DateTime]::UtcNow.AddSeconds($BudgetSec)
+if ($Install -or $Update) { foreach ($spec in $script:Skills) { if ($need.ContainsKey($spec.Name)) { try { $races[$spec.Name] = Start-ZipRace $spec } catch { Warn ($spec.Name + ' 无法开始下载: ' + $_.Exception.Message) } } } }
 foreach ($spec in $script:Skills) {
     $rows = @()
     if (($Install -or $Update) -and $need.ContainsKey($spec.Name)) {
-        $zip = Join-Path ([IO.Path]::GetTempPath()) ('xy68-' + $spec.Name + '-' + [guid]::NewGuid().ToString('N') + '.zip')
+        $zip = Join-Path ([IO.Path]::GetTempPath()) ('xy69-' + $spec.Name + '-' + [guid]::NewGuid().ToString('N') + '.zip')
         try {
-            $z = Get-Zip $spec $zip
+            $z = $(if ($races.ContainsKey($spec.Name)) { Wait-ZipRace $races[$spec.Name] $zip $deadline } else { @{ Ok = $false; Error = '下载没有启动' } })
             if ($z.Ok) { Say ('  [下载] ' + $spec.Name + '  <- ' + $z.Url + '  sha256 ' + $z.Sha.Substring(0, 12)) 'DarkGray'; $rows = @(Install-OneSkill $spec $roots $zip $z) }
             else { Warn ($spec.Name + ' 下载失败 (' + $z.Error + ')。可设 XY_GH_MIRROR 或稍后重试;星驿原有的后台下载仍会作为兜底。'); $rows = @($roots | ForEach-Object { [pscustomobject]@{ Target = $_.Id; Path = (Join-Path $_.Root $spec.Name); State = 'error'; Action = '下载失败' } }) }
         } finally { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
