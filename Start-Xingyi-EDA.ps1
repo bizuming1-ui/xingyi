@@ -1,10 +1,12 @@
 #requires -Version 7.4
 <#
-  星驿 Xingyi · CU 68.0 · 嘉立创EDA 通道启动器 (新增文件:Start-Xingyi.ps1 和引擎一个字节都不动)
+  星驿 Xingyi · CU 69.0 · 嘉立创EDA 通道启动器 (Start-Xingyi.ps1 和引擎一个字节都不动)
 
   它只做三件事,然后原样启动 Start-Xingyi.ps1:
     1. 体检:找嘉立创EDA 专业版【桌面版】自带的 CLI (lceda-pro / easyeda-pro),核对 v4.1.70+。
     2. 缺什么补什么:官方 Skill (easyeda-api / easyeda-cli) 缺了才下载,已在位就零网络、零等待。
+     69.0:下载改为【并行赛跑 + 内容校验】—— 所有镜像/GitHub 同时开跑,第一个内容合格的获胜 (实测首次安装 24 s → 2 s);
+     总时限由 XY_EDA_BUDGET 控制 (默认 30 s,两个 Skill 共用一个时限)。
     3. 用引擎【自己支持】的环境变量把结果交给它:
          CU49_CLI_EXE  引擎直接用这个客户端,跳过它对 C:\ D:\ E:\ 的目录扫描
          CU46_DOCS     引擎直接读本地官方 API 文档,第一次画板不再等后台下载 (慢网络下最多省 60 s)
@@ -39,7 +41,8 @@ if ($env:XY_EDA -eq 'off') {
     Write-Host '  没有找到 tools/jlceda/Install-JlcEda.ps1,跳过 EDA 体检,直接启动星驿。' -ForegroundColor Yellow
 } else {
     try {
-        $xyArgs = @{ Quiet = $true; PassThru = $true; BudgetSec = 25 }
+        $xyBudget = 30; if ($env:XY_EDA_BUDGET -match '^\d{1,3}$' -and [int]$env:XY_EDA_BUDGET -ge 5) { $xyBudget = [int]$env:XY_EDA_BUDGET }
+        $xyArgs = @{ Quiet = $true; PassThru = $true; BudgetSec = $xyBudget }
         if (-not $NoInstall) { $xyArgs.Install = $true }
         $xyRep = @(& $xyInstaller @xyArgs)[-1]
     } catch {
@@ -60,12 +63,14 @@ if ($xyRep) {
 
     $xySk = @($xyRep.Skills | Where-Object { $_.State -in 'ok', 'manual' } | Select-Object -ExpandProperty Skill -Unique)
     if ($xyOk) {
-        Write-Host ('  EDA 68.0: 嘉立创EDA CLI ' + $xyRep.Command + ' ' + $xyRep.ClientVersion + ' 就绪' + $(if ($xyRep.Mode) { ' · ' + $xyRep.Mode } else { '' }) + $(if ($xyRep.Connected) { ' · 编辑器已连接' } else { ' · 编辑器还没打开' }) + '   Skill: ' + $(if ($xySk.Count) { $xySk -join ' + ' } else { '无' }) + '   (' + $xyRep.Ms + ' ms)') -ForegroundColor Cyan
+        Write-Host ('  EDA 69.0: 嘉立创EDA CLI ' + $xyRep.Command + ' ' + $xyRep.ClientVersion + ' 就绪' + $(if ($xyRep.Mode) { ' · ' + $xyRep.Mode } else { '' }) + $(if ($xyRep.Connected) { ' · 编辑器已连接' } else { ' · 编辑器还没打开' }) + '   Skill: ' + $(if ($xySk.Count) { $xySk -join ' + ' } else { '无' }) + '   (' + $xyRep.Ms + ' ms)') -ForegroundColor Cyan
     } elseif ($xyRep.ClientOk) {
-        Write-Host ('  EDA 68.0: 客户端版本 ' + $xyRep.ClientVersion + ' 过低 (CLI 需要 v4.1.70+),星驿将走 桥接/网页 通道。请升级嘉立创EDA 桌面版。') -ForegroundColor Yellow
+        Write-Host ('  EDA 69.0: 客户端版本 ' + $xyRep.ClientVersion + ' 过低 (CLI 需要 v4.1.70+),星驿将走 桥接/网页 通道。请升级嘉立创EDA 桌面版。') -ForegroundColor Yellow
     } else {
-        Write-Host '  EDA 68.0: 没找到嘉立创EDA 桌面版的 CLI (网页版没有 CLI)。画板将走星驿原有的 桥接/网页 通道;装好桌面版 v4.1.70+ 后重启即可。' -ForegroundColor Yellow
+        Write-Host '  EDA 69.0: 没找到嘉立创EDA 桌面版的 CLI (网页版没有 CLI)。画板将走星驿原有的 桥接/网页 通道;装好桌面版 v4.1.70+ 后重启即可。' -ForegroundColor Yellow
     }
+    $xyBadSk = @($xyRep.Skills | Where-Object { $_.State -in 'missing', 'broken', 'error' } | Select-Object -ExpandProperty Skill -Unique)
+    if ($xyBadSk.Count) { Write-Host ('  [注意] Skill 未就绪: ' + ($xyBadSk -join ', ') + ' —— 星驿原有的后台文档下载仍会兜底;网络好了再运行一次即可 (只补缺的)。') -ForegroundColor Yellow }
     foreach ($w in @($xyRep.Warnings)) { Write-Host ('  [注意] ' + $w) -ForegroundColor Yellow }
 }
 
