@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 72.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 73.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -5281,6 +5281,272 @@ function CU72-SelfTest {
 }
 Write-Host ('  CU 72.0 report wake: ' + $(if (-not $script:C72.On) { 'off (CU72=off, same as 71.0)' } elseif ($script:C72.Applied) { 'on - a finished step is reported the same instant, the next one leaves at once (the master only dispatches)' } else { 'off (' + $script:C72.Why + ', same as 71.0)' }) + '   (/cu72, /test72, CU72=off)') -ForegroundColor DarkCyan
 '@
+$xyL73 = @'
+# CU 73.0 = 72.0 + "EDA screen fallback" (not bigger: one thin, isolated layer, same exit - CU73=off = exactly 72.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 72.0 layers, the wire protocol, the C# core and every message text: not one byte changed.
+# What was found (reading the engine's EDA layer, core 49.x; verified with the engine's own mock editor on loopback):
+#   (1) The built-in EDA job (EDA-Run) talks to the web editor (pro.lceda.cn/editor) ONLY through the extension "Run API Gateway".
+#       When that link never comes up (extension missing / "允许外部交互" not ticked / the browser's local-network prompt not answered) the job
+#       waits up to 150 s and then prints FAILED and stops. The screen agent - the part of CU that can really use a mouse and a keyboard - is never asked.
+#   (2) The wait for the extension polls every 600 ms; the recovery loop of EDA-Settle every 1.5 s.
+# 73.0:
+#   A. When the link is not up, the same request is handed to the ordinary computer-use agent (CU-Run) with a short hint: where the editor is, that the
+#      browser's "local network" prompt must be answered with Allow, and the Pro editor's OWN default shortcuts (taken from the official user guide
+#      prodocs.lceda.cn/cn/introduction/hotkeys: Alt+W wire / route, Alt+N net label, Shift+F place part, Alt+V via, Alt+P pad ...).
+#      The mission contract is not changed: it is computed from the request ALONE first (CU37-Wrap is idempotent), the hint is put between the request and
+#      that contract (/test73 checks that the contract is byte-identical and that the engine would add nothing more).
+#   B. The wait gives up early ONLY when this PC's own bridge has been knocked on ZERO times for CU73_KNOCK_S seconds (default 75): then the extension is not
+#      there at all and 150 s of waiting cannot help. If the extension knocked even once, the full wait stays.
+#   C. The wait polls every 200 ms (was 600) and EDA-Settle re-checks every 400 ms while the editor does not answer (was 1500). The 1.2 s spacing of the two
+#      "stable" answers is NOT touched: it is a stability window, not idling.
+# How: exactly like 69.0 - 72.0. The text of three engine functions (EDA-Wait, EDA-Settle, EDA-Run) is edited in memory with exact matches that must hit exactly ONCE
+#      (else that function is left as it is), the result must parse (else the old function stays). Nothing is wrapped: the functions keep their whole original text.
+# Cost, said plainly: a job whose editor needs more than CU73_KNOCK_S seconds to load AND has never knocked is handed to the screen agent earlier than before.
+# Switches: CU73=off (nothing is loaded = exactly 72.0) | CU73_FALLBACK=off (no hand-over, no early give-up) | CU73_FAST=off (old poll timings) | CU73_KNOCK_S=20..300.   Commands: /cu73  /test73
+
+$script:C73 = @{ On = ($env:CU73 -ne 'off'); Ver = '73.0'; Fast = ($env:CU73_FAST -ne 'off'); Fallback = ($env:CU73_FALLBACK -ne 'off'); KnockS = 75
+                 Applied = [ordered]@{}; Why = ''; Falls = 0; GaveUp = 0; Last = ''; Patched = @() }
+if ($env:CU73_KNOCK_S -match '^\d{1,3}$') { $script:C73.KnockS = [Math]::Max(20, [Math]::Min(300, [int]$env:CU73_KNOCK_S)) }
+
+# pure: all edits or none (same rule as 69.0 - 72.0)
+function XY73-Edit([string]$src, $edits) {
+    $hits = [ordered]@{}; $bad = ''
+    foreach ($e in $edits) {
+        $n = 0; $i = 0; $len = ([string]$e.Old).Length
+        while (($i = $src.IndexOf([string]$e.Old, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $len }
+        $hits[[string]$e.Name] = $n
+        if ($n -ne 1 -and -not $bad) { $bad = [string]$e.Name + ' (found ' + $n + ' times, expected 1)' }
+    }
+    if ($bad) { return @{ Ok = $false; New = $src; Why = $bad; Hits = $hits } }
+    $out = $src
+    foreach ($e in $edits) { $k = $out.IndexOf([string]$e.Old, [StringComparison]::Ordinal); $out = $out.Substring(0, $k) + [string]$e.New + $out.Substring($k + ([string]$e.Old).Length) }
+    return @{ Ok = $true; New = $out; Why = ''; Hits = $hits }
+}
+# the complete source text of a function ("function Name(...) { ... }"), or ''
+function XY73-FnText([string]$name) {
+    try { $cmd = Get-Command -Name $name -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1; if ($cmd -and $cmd.ScriptBlock.Ast -is [Management.Automation.Language.FunctionDefinitionAst]) { return [string]$cmd.ScriptBlock.Ast.Extent.Text } } catch { }
+    return ''
+}
+function XY73-WaitEdits([bool]$fast, [bool]$giveUp) {
+    $l = @()
+    if ($giveUp) { $l += @{ Name = 'EDA-Wait: give up early when the extension never knocked'; Old = 'if ($el -ge $sec) { return $null }'; New = 'if ($el -ge $sec -or (XY73-NoKnock $pr $el)) { return $null }' } }
+    if ($fast) { $l += @{ Name = 'EDA-Wait: poll every 200 ms (was 600 ms)'; Old = 'Start-Sleep -Milliseconds 600'; New = 'Start-Sleep -Milliseconds 200' } }
+    return $l
+}
+# EDA-Run: right where it prints FAILED because the link is not up (InAgent is still set there, so the hand-over cannot be taken for a new EDA job)
+function XY73-RunEdits {
+    return @(@{ Name = 'EDA-Run: hand the request to the screen agent when the editor link is not up'; Old = "Fix the point marked above, then run the request again.') 'Red'; return }"; New = "Fix the point marked above, then run the request again.') 'Red'; XY73-Handover `$request; return }" })
+}
+function XY73-SettleEdits {
+    return @(@{ Name = 'EDA-Settle: re-check every 400 ms while the editor does not answer (was 1500 ms)'; Old = 'Start-Sleep -Milliseconds 1500'; New = 'Start-Sleep -Milliseconds 400' })
+}
+# true = stop waiting: this PC's bridge has been up for KnockS seconds and the extension has NEVER knocked (Knocks is -1 for a foreign bridge: never give up there)
+function XY73-NoKnock($pr, [double]$el) {
+    $z = $script:C73
+    if (-not $z.On -or -not $z.Fallback -or $el -lt $z.KnockS) { return $false }
+    if (-not $pr -or $pr.Connected -or $pr.Knocks -ne 0) { return $false }
+    $z.GaveUp++
+    return $true
+}
+# the text handed to the screen agent
+function XY73-Hint {
+    $L = @(
+        '[CU 屏幕后备] 嘉立创EDA 的 API 通道没有连上(扩展 Run API Gateway 没装好、没勾允许外部交互,或被浏览器拦截),所以上面的任务改为直接在浏览器里用鼠标和键盘完成:'
+        '· 浏览器打开 https://pro.lceda.cn/editor (已经打开就切到那个标签页,不要重复新开);没登录先登录;浏览器弹出“访问本地网络设备 / Local network”之类的权限提示时点“允许”。'
+        '· 在原理图页:放置器件用 Shift+F 打开元件库搜索,选中后点击画布放置;双击器件改标号和值;连线用 Alt+W 或直接从引脚拖线;网络标签用 Alt+N;电源和地用顶部菜单 放置 里的网络标识。'
+        '· 原理图连好后,用顶部菜单 设计 里的“更新/转换原理图到PCB”,弹窗里确认应用修改;在 PCB 页先画板框,把封装拖进板框,单路布线 Alt+W,过孔 Alt+V,也可以用 布线 里的自动布线,最后做 DRC 检查。'
+        '· 嘉立创EDA专业版的默认快捷键是 Alt 组合键,单个字母键可能会打开顶部菜单;快捷键只在英文输入法下有效;空格旋转选中的器件,Tab 在放置过程中打开属性。菜单名称以界面实际显示为准,拿不准就点菜单,不要猜。'
+        '· 每做完一小步先看屏幕确认结果,Ctrl+S 保存。'
+    )
+    return ($L -join "`n")
+}
+function XY73-Compose([string]$request) {
+    $req = ($request -replace '(?i)^\s*/?eda\s*[:：]\s*', '')
+    if ($req -notmatch '\[MISSION CONTRACT v37') { try { $req = CU37-Wrap $req } catch { } }   # the contract of the REQUEST (not of the hint); CU37-Wrap leaves a task that already has one alone
+    $tail = ''; $k = $req.IndexOf("`n`n[MISSION CONTRACT v37"); if ($k -gt 0) { $tail = $req.Substring($k); $req = $req.Substring(0, $k) }
+    return ($req.TrimEnd() + "`n`n" + (XY73-Hint) + $tail)
+}
+function XY73-Handover([string]$request) {
+    $z = $script:C73
+    if (-not $z.On -or -not $z.Fallback -or $script:C46.Stop) { return }
+    XY73-ScreenFallback $request
+}
+function XY73-ScreenFallback([string]$request) {
+    $c = $script:C46; $z = $script:C73
+    $z.Falls++; $z.Last = [DateTime]::Now.ToString('HH:mm:ss')
+    CU-Say '  [eda] CU 73.0: the API channel to the editor is not up - continuing on the SCREEN: the computer-use agent draws in the web editor with mouse and keyboard (CU73_FALLBACK=off turns this off).' 'Cyan'
+    $c.InAgent = $true   # the hand-over must not be taken for another EDA job (EDA-Intent / EDA-Run are skipped while this is set)
+    try { CU-Run (XY73-Compose $request) }
+    finally { $c.InAgent = $false; $c.Browser = $false }
+}
+
+# ---- apply: the two waits (all or none per function; the old text stays when anything is off)
+$script:C73O = @{ 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+$xy73Fn = @{}
+if ($script:C73.On -and $script:C46 -and (Get-Command EDA-Run -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command EDA-Wait -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command EDA-Settle -CommandType Function -ErrorAction SilentlyContinue)) {
+    $script:C73O['EDA-Run'] = ${function:EDA-Run}; $script:C73O['EDA-Wait'] = ${function:EDA-Wait}; $script:C73O['EDA-Settle'] = ${function:EDA-Settle}
+    $plan73 = @(
+        @{ Fn = 'EDA-Wait'; Edits = (XY73-WaitEdits $script:C73.Fast $script:C73.Fallback) }
+        @{ Fn = 'EDA-Settle'; Edits = $(if ($script:C73.Fast) { XY73-SettleEdits } else { @() }) }
+        @{ Fn = 'EDA-Run'; Edits = $(if ($script:C73.Fallback) { XY73-RunEdits } else { @() }) }
+    )
+    foreach ($p73 in $plan73) {
+        if (-not @($p73.Edits).Count) { continue }
+        $txt73 = XY73-FnText $p73.Fn
+        if (-not $txt73) { $script:C73.Why = $p73.Fn + ' not found'; continue }
+        $r73 = XY73-Edit $txt73 $p73.Edits
+        foreach ($h in $r73.Hits.GetEnumerator()) { $script:C73.Applied[[string]$h.Key] = [int]$h.Value }
+        if (-not $r73.Ok) { $script:C73.Why = $p73.Fn + ': ' + $r73.Why; continue }
+        try { [void][scriptblock]::Create($r73.New); $xy73Fn[$p73.Fn] = $r73.New } catch { $script:C73.Why = $p73.Fn + ' did not parse: ' + $_.Exception.Message }
+    }
+    if ($xy73Fn.ContainsKey('EDA-Wait')) { . ([scriptblock]::Create($xy73Fn['EDA-Wait'])) }
+    if ($xy73Fn.ContainsKey('EDA-Settle')) { . ([scriptblock]::Create($xy73Fn['EDA-Settle'])) }
+    if ($xy73Fn.ContainsKey('EDA-Run')) { . ([scriptblock]::Create($xy73Fn['EDA-Run'])) }
+    $script:C73.Patched = @($xy73Fn.Keys | Sort-Object)
+} elseif ($script:C73.On) { $script:C73.Why = 'the engine has no EDA layer' }
+
+function CU73-Status {
+    $z = $script:C73
+    CU-Say ('  CU 73.0 EDA 屏幕后备: ' + $(if (-not $z.On) { '关闭 (CU73=off,与 72.0 相同)' } elseif (@($z.Patched).Count) { '已启用' } else { '未启用 - ' + $z.Why + ',行为与 72.0 完全相同' })) 'Cyan'
+    if ($z.On) {
+        CU-Say ('    API 通道没连上时: ' + $(if (@($z.Patched) -contains 'EDA-Run') { '把同一个任务交给屏幕代理(鼠标 + 键盘直接操作网页版嘉立创EDA专业版),附带官方文档里的专业版快捷键;已交接 ' + $z.Falls + ' 次' + $(if ($z.Last) { ',最近 ' + $z.Last } else { '' }) } else { '关闭' })) 'Gray'
+        CU-Say ('    等扩展连接: ' + $(if (@($z.Patched) -contains 'EDA-Wait' -and $z.Fast) { '每 200 ms 检查一次(原 600 ms)' } else { '原节奏' }) + $(if ($z.Fallback -and (@($z.Applied.Keys) -match 'give up early')) { ';扩展 ' + $z.KnockS + ' 秒内一次都没敲过桥 → 不再干等 150 秒(已提前放弃 ' + $z.GaveUp + ' 次)' } else { '' })) 'Gray'
+        if ($z.Why) { CU-Say ('    注意: ' + $z.Why) 'Yellow' }
+    }
+    CU-Say '  命令: /cu73   /test73   关闭: CU73=off(= 精确的 72.0)   CU73_FALLBACK=off   CU73_FAST=off   CU73_KNOCK_S=<20..300>' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C73O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu73|test73)(\s|$)') { try { if ($line -match '^/test73') { [void](CU73-SelfTest) } else { CU73-Status } } catch { CU-Say ('  cu73: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test73   or   $env:CU73_TEST = '1'   (loopback only: the engine's own bridge + its own mock editor, shadowed model / editor calls; no desktop, no browser, no internet)
+function CU73-SelfTest {
+    $z = $script:C73; $c = $script:C46; $tally = @{ Ok = 0; Bad = 0 }
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $fin = { CU-Say ('CU 73.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    CU-Say 'CU 73.0 self-test (EDA screen fallback: the engine bridge + its mock editor on loopback; model / editor calls shadowed)' 'Cyan'
+    # --- pure: the edit function is all-or-nothing
+    $ed = @((XY73-WaitEdits $true $true) + (XY73-SettleEdits))
+    $few = XY73-Edit ('AAA ' + $ed[0].Old) $ed; & $t 'edit: a missing anchor changes NOTHING (all or none)' (-not $few.Ok -and $few.New -ceq ('AAA ' + $ed[0].Old))
+    $one = XY73-Edit ('x ' + $ed[0].Old + ' y') @($ed[0]); & $t 'edit: an anchor found once is replaced exactly there' ($one.Ok -and $one.New -ceq ('x ' + $ed[0].New + ' y'))
+    $dup = XY73-Edit ('x ' + $ed[0].Old + ' y ' + $ed[0].Old) @($ed[0]); & $t 'edit: an anchor found twice changes NOTHING' (-not $dup.Ok -and $dup.Hits[$ed[0].Name] -eq 2 -and $dup.New -ceq ('x ' + $ed[0].Old + ' y ' + $ed[0].Old))
+    # --- the real engine functions: every anchor must hit exactly once in the ORIGINAL text
+    $txtW = ''; $txtS = ''; $txtR = ''
+    try { $txtW = [string]$script:C73O['EDA-Wait'].Ast.Extent.Text } catch { }
+    try { $txtS = [string]$script:C73O['EDA-Settle'].Ast.Extent.Text } catch { }
+    try { $txtR = [string]$script:C73O['EDA-Run'].Ast.Extent.Text } catch { }
+    if (-not $txtW) { CU-Say '  SKIP  the engine functions were not captured (CU73=off or no EDA layer): that state is exactly 72.0.' 'Yellow'; return (& $fin) }
+    $rw = XY73-Edit $txtW (XY73-WaitEdits $true $true); $rs = XY73-Edit $txtS (XY73-SettleEdits); $rr = XY73-Edit $txtR (XY73-RunEdits)
+    & $t 'engine: EDA-Wait - every anchor matches exactly once' ($rw.Ok -and @($rw.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0) (($rw.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ')
+    & $t 'engine: EDA-Settle - every anchor matches exactly once' ($rs.Ok -and @($rs.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0) (($rs.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ')
+    & $t 'engine: EDA-Run - the anchor matches exactly once and everything else of the function is kept' ($rr.Ok -and @($rr.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0 -and $rr.New.Length -eq ($txtR.Length + 'XY73-Handover $request; '.Length)) (($rr.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ')
+    $parsed = $true; try { [void][scriptblock]::Create($rw.New); [void][scriptblock]::Create($rs.New); [void][scriptblock]::Create($rr.New) } catch { $parsed = $false }
+    & $t 'engine: the edited functions parse' $parsed
+    & $t 'engine: the layer is live (functions edited as configured)' (($z.Fast -eq (@($z.Patched) -contains 'EDA-Wait')) -and ($z.Fallback -eq (@($z.Patched) -contains 'EDA-Run'))) ('patched=' + (@($z.Patched) -join ',') + ' why=' + $z.Why)
+    # --- the hint must not change the mission contract: it is the contract of the request alone, and the engine adds nothing more
+    $req = '打开浏览器,进入嘉立创EDA专业版,新建一个工程,画一个555闪灯电路的原理图和PCB'
+    $want = CU37-ContractText (CU37-Contract $req)
+    $comp = XY73-Compose ('eda: ' + $req); $kk = $comp.IndexOf("`n`n[MISSION CONTRACT v37"); $got = $(if ($kk -gt 0) { $comp.Substring($kk + 2) } else { '' })
+    & $t 'hint: the mission contract is byte-identical to the contract of the request alone' ($got -ceq $want) ($got + ' <> ' + $want)
+    & $t 'hint: the engine would add nothing to the composed task (CU37-Wrap is idempotent on it)' ((CU37-Wrap $comp) -ceq $comp)
+    & $t 'hint: the request text comes first and the hint comes before the contract' ($comp.StartsWith($req) -and $comp.IndexOf('[CU 屏幕后备]') -gt $req.Length -and $comp.IndexOf('[CU 屏幕后备]') -lt $kk)
+    $withC = XY73-Compose ($req + "`n`n[MISSION CONTRACT v37 - x]")
+    & $t 'hint: an existing contract stays at the very end, untouched' ($withC.EndsWith("`n`n[MISSION CONTRACT v37 - x]") -and $withC.Contains('pro.lceda.cn/editor') -and $withC.Contains('Alt+W') -and $withC.Contains('Shift+F'))
+    if (-not (EDA-Core)) { & $t 'core: the engine EDA bridge compiles' $false; return (& $fin) }
+    $b = $null; $mock2 = $null; $sw = [Diagnostics.Stopwatch]::new()
+    $keep = @{ Bridge = $c.Bridge; Port = $c.Port; Http = $c.Http; Stop = $c.Stop; InAgent = $c.InAgent; Browser = $c.Browser }
+    $keepK = $z.KnockS
+    try {
+        $b = [CU47.Bridge]::new(); $port = $b.Start(); $c.Bridge = $b; $c.Port = $port; $c.Http = $null; $c.Stop = $false
+        # --- B: the extension never knocked -> the wait ends early; it knocked once -> the full wait stays
+        $z.KnockS = 2
+        $sw.Restart(); $r0 = EDA-Wait 40; $sw.Stop(); $tNo = [int]$sw.ElapsedMilliseconds
+        $expect = ($z.On -and $z.Fallback -and @($z.Patched) -contains 'EDA-Wait')
+        & $t 'wait: the extension never knocked -> the wait ends early (not 40 s)' ($null -eq $r0 -and $(if ($expect) { $tNo -lt 9000 } else { $tNo -ge 39000 })) ([string]$tNo + ' ms')
+        [void](EDA-RawWs $port '')   # one knock (what the extension does first)
+        $sw.Restart(); $r1 = EDA-Wait 7; $sw.Stop()
+        & $t 'wait: the extension knocked once -> the full wait stays (7 s)' ($null -eq $r1 -and $sw.ElapsedMilliseconds -ge 6500) ([string][int]$sw.ElapsedMilliseconds + ' ms')
+        # --- C: how fast the wait notices the extension (same bridge, the engine's own mock editor; 73.0 against the captured 72.0 function)
+        $z.KnockS = 300
+        $lat = @{ New = @(); Old = @() }
+        foreach ($variant in 'Old', 'New') {
+            for ($i = 0; $i -lt 5; $i++) {
+                $delay = 900 + 130 * $i
+                $mk = [CU47.MockEda]::new(); $mk.StartAfter($port, ('t73-' + $variant + $i), $delay)
+                $sw.Restart()
+                $pr = $(if ($variant -eq 'Old') { & $script:C73O['EDA-Wait'] 20 } else { EDA-Wait 20 })
+                $sw.Stop()
+                if ($pr -and $pr.Connected) { $lat[$variant] += [int]($sw.ElapsedMilliseconds - $delay) } else { $lat[$variant] += 99999 }
+                try { $mk.Dispose() } catch { }
+                $dl = [DateTime]::Now.AddSeconds(5); while ($b.WindowCount -gt 0 -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+            }
+        }
+        $sN = @($lat.New | Sort-Object); $sO = @($lat.Old | Sort-Object)
+        CU-Say ('  info  the wait notices the extension (after it connected): this version median ' + $sN[2] + ' ms, worst ' + $sN[4] + ' ms   |   72.0 median ' + $sO[2] + ' ms, worst ' + $sO[4] + ' ms   (includes the WebSocket connect + one probe)') 'DarkGray'
+        & $t 'wait: the extension is noticed quickly (median < 450 ms, worst < 800 ms)' ((($sN[2] -lt 450) -and ($sN[4] -lt 800)) -or -not ($z.On -and $z.Fast)) ('median ' + $sN[2] + ' worst ' + $sN[4])
+        # --- EDA-Settle recovers when a hung editor answers again
+        $mock2 = [CU47.MockEda]::new(); $mock2.Start($port, 'm73')
+        $dl = [DateTime]::Now.AddSeconds(6); while ($b.WindowCount -lt 1 -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 50 }
+        $mock2.Frozen = $true; $mock2.ThawAfter(2600); $sw.Restart(); $st = EDA-Settle 'test73: hung page' 40 '' 2; $sw.Stop()
+        CU-Say ('  info  a hung editor that answers again after 2.6 s: stable after ' + [int]$sw.ElapsedMilliseconds + ' ms (the ping on a frozen page itself times out after 8 s; that is not changed)') 'DarkGray'
+        & $t 'settle: waits while the page is hung and returns once it answers again' ($st -eq $true -and $sw.ElapsedMilliseconds -lt 20000) ([string][int]$sw.ElapsedMilliseconds + ' ms')
+    } finally {
+        $z.KnockS = $keepK
+        try { if ($mock2) { $mock2.Dispose() } } catch { }
+        try { if ($b) { $b.Dispose() } } catch { }
+        $c.Bridge = $keep.Bridge; $c.Port = $keep.Port; $c.Http = $keep.Http; $c.Stop = $keep.Stop; $c.InAgent = $keep.InAgent; $c.Browser = $keep.Browser
+    }
+    # --- A: the hand-over to the screen agent (the real EDA-Run + EDA-Connect; only the outside world is shadowed, as the engine's own agent test does)
+    $keepE = @{ T = $env:CU49_TRANSPORT; W = $env:CU48_WEB; S = $env:CU49_SETTLE }
+    try {
+        $env:CU49_TRANSPORT = 'bridge'; $env:CU48_WEB = 'off'
+        $run = {
+            param([bool]$connected)
+            $script:C73T = @{ Runs = [Collections.Generic.List[string]]::new(); InAgent = [Collections.Generic.List[bool]]::new(); Say = [Collections.Generic.List[string]]::new(); Connected = $connected }
+            function CU-Chat1([string]$system, [string]$user, [int]$maxTok = 1800) {
+                if ($system -match 'lead engineer') { return '{"newProject":false,"projectName":"t","spec":"t","parts":[],"nets":[],"doSchematic":false,"doPcb":false}' }
+                return '{"action":"fail","summary":"stop"}'
+            }
+            function EDA-Ensure([int]$waitSec = 0) { return [pscustomobject]@{ Port = 1; Connected = [bool]$script:C73T.Connected; Windows = 1; Active = 'w'; Impl = 'test'; Knocks = 0; MsSinceKnock = -1 } }
+            function EDA-Wait([int]$sec = 75) { return $null }
+            function EDA-OpenWeb([string]$request) { return $false }
+            function EDA-Doctor([switch]$Quiet) { }
+            function EDA-DocsStart { }
+            function EDA-Settle([string]$why, [int]$maxSec = 90, [string]$projUuid = '', [int]$need = 2) { return $true }
+            function EDA-Exec([string]$code, [int]$timeoutSec = 120, [bool]$helpers = $true, [int]$waitWindowSec = 0) { return @{ ok = $true; error = ''; result = '{"ok":1}' } }
+            function CU-Say([string]$text, [string]$color = 'Gray') { $script:C73T.Say.Add($text) }
+            function CU-Run([string]$task, $resume = $null) { $script:C73T.Runs.Add($task); $script:C73T.InAgent.Add([bool]$script:C46.InAgent) }
+            $script:C46.Stop = $false; $script:C46.InAgent = $false
+            EDA-Run 'eda: 画一个555闪灯电路的原理图和PCB'
+            return $script:C73T
+        }
+        $on = ($z.On -and $z.Fallback -and (@($z.Patched) -contains 'EDA-Run'))
+        $a = & $run $false
+        & $t 'hand-over: link not up -> the SAME request goes to the screen agent exactly once' $(if ($on) { $a.Runs.Count -eq 1 -and $a.Runs[0] -match '画一个555闪灯电路' -and $a.Runs[0] -match 'pro\.lceda\.cn/editor' -and $a.Runs[0] -notmatch '^\s*eda\s*:' } else { $a.Runs.Count -eq 0 }) ('runs=' + $a.Runs.Count)
+        & $t 'hand-over: while the screen agent runs, no second EDA job can start (InAgent is set) and it is released afterwards' $(if ($on) { $a.InAgent.Count -eq 1 -and $a.InAgent[0] -and -not $script:C46.InAgent } else { -not $script:C46.InAgent })
+        & $t 'hand-over: the original text of EDA-Run / EDA-Connect is intact (the engine self-test reads it)' (((Get-Command EDA-Run).ScriptBlock.ToString() -match 'EDA-Connect') -and ((Get-Command EDA-Run).ScriptBlock.ToString() -match 'EDA-Schematic') -and ((Get-Command EDA-Connect).ScriptBlock.ToString() -match 'EDA-OpenWeb'))
+    & $t 'hand-over: the failure line is still printed (nothing of 72.0 was hidden)' (@($a.Say | Where-Object { $_ -match 'FAILED: 嘉立创EDA is not connected' }).Count -eq 1)
+        $b2 = & $run $true
+        & $t 'hand-over: link up -> the engine EDA flow runs as before, the screen agent is NOT called' ($b2.Runs.Count -eq 0 -and @($b2.Say | Where-Object { $_ -match 'connected through the bridge' }).Count -eq 1)
+        $z.Fallback = $false
+        $d2 = & $run $false
+        & $t 'switch: CU73_FALLBACK=off -> no hand-over (exactly 72.0)' ($d2.Runs.Count -eq 0)
+        $z.Fallback = $true; $z.On = $false
+        $d3 = & $run $false
+        & $t 'switch: CU73=off -> no hand-over (exactly 72.0)' ($d3.Runs.Count -eq 0)
+    } finally {
+        $z.On = ($env:CU73 -ne 'off'); $z.Fallback = ($env:CU73_FALLBACK -ne 'off')
+        $env:CU49_TRANSPORT = $keepE.T; $env:CU48_WEB = $keepE.W; $env:CU49_SETTLE = $keepE.S
+        $c.Stop = $keep.Stop; $c.InAgent = $keep.InAgent; $c.Browser = $keep.Browser
+    }
+    return (& $fin)
+}
+Write-Host ('  CU 73.0 EDA screen fallback: ' + $(if (-not $script:C73.On) { 'off (CU73=off, same as 72.0)' } elseif (@($script:C73.Patched).Count) { 'on - if the editor link is not up the screen agent takes over; waits poll every 200 ms; no more 150 s of waiting for an extension that never knocked' } else { 'off (' + $(if ($script:C73.Why) { $script:C73.Why } else { 'both parts switched off' }) + ', same as 72.0)' }) + '   (/cu73, /test73, CU73=off)') -ForegroundColor DarkCyan
+'@
 $xyL70 = @'
 # CU 70.0 (part 2): the relay itself + commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
 $script:C70O = @{
@@ -5535,6 +5801,16 @@ if ($script:C71 -and $script:C45Cs) {
 if ($script:C72 -and $script:C45Cs) {
     try { . ([scriptblock]::Create($xyL72.Replace("`r`n", "`n"))) }
     catch { Write-Host ('  CU 72.0 命令层没有启用：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 73.0：EDA 屏幕后备层（纯 PowerShell；只改两个 EDA 函数的文本并包装两个函数，引擎一个字节没动；任何一步失败 → 保持 72.0；CU73=off 即精确的 72.0）
+if ($env:CU73 -ne 'off') {
+    try { . ([scriptblock]::Create($xyL73.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 73.0 层没有启用，已退回 72.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU73_TEST=1 → 只跑 CU 73.0 的自检（本机回环：引擎自带的桥 + 自带的模拟编辑器，不碰桌面、不开浏览器），然后退出
+if ($env:CU73_TEST -eq '1') {
+    if ($script:C73 -and $script:C73.On -and (Get-Command CU73-SelfTest -ErrorAction SilentlyContinue)) { $xyOk73 = @(CU73-SelfTest)[-1]; exit $(if ($xyOk73) { 0 } else { 1 }) }
+    Write-Host '  CU 73.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU72_TEST=1 → 只跑 CU 72.0 的自检（本机回环：真实的引擎主机 + 真实从机，不碰桌面、不开浏览器），然后退出
 if ($env:CU72_TEST -eq '1') {
