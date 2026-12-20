@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 76.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（76.0 = 75.0 + 一次成型：嘉立创EDA 的 PCB 第一次布局布线完成后就是定稿，之后不再改布局和布线（编辑器页面里的守卫会拦下一切改动，force:true 也不行），直接铺铜；第一次布线先在内存里选最好的方案、只画一次；铺铜前后核对指纹；引擎一个字节没动，CU76=off 即精确的 75.0；75.0 = 74.0 + 快速屏幕墙：主机一看哪台从机，那台就立刻进入高帧率，不论同不同网络；74.0 = 73.0 + 稳定出板：PCB 阶段掉线后原地续做、版图合格就不再重画、旧铜皮先清再排、内置布线器不再用更差的结果替换好的铜皮；引擎一个字节没动，CU74=off 即精确的 73.0；73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 76.0 rev2 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（76.0 rev2 = 76.0 + 板上已有的第一版布局布线直接沿用（不导入、不布局、不清铜、不布线）、引擎自己估的间距提示在编辑器 DRC 通过时只作提醒不再让任务失败、页面守卫补上 H.arRun、/cu76 freeze 记得上一个项目、指纹加入圆弧，CU76=off 仍是精确的 75.0；76.0 = 75.0 + 一次成型：嘉立创EDA 的 PCB 第一次布局布线完成后就是定稿，之后不再改布局和布线（编辑器页面里的守卫会拦下一切改动，force:true 也不行），直接铺铜；第一次布线先在内存里选最好的方案、只画一次；铺铜前后核对指纹；引擎一个字节没动，CU76=off 即精确的 75.0；75.0 = 74.0 + 快速屏幕墙：主机一看哪台从机，那台就立刻进入高帧率，不论同不同网络；74.0 = 73.0 + 稳定出板：PCB 阶段掉线后原地续做、版图合格就不再重画、旧铜皮先清再排、内置布线器不再用更差的结果替换好的铜皮；引擎一个字节没动，CU74=off 即精确的 73.0；73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -7207,8 +7207,15 @@ $xyL76 = @'
 #   C. One rule added to the model's prompt: the board is frozen, finish with the pour / checks and report what is left open; never try to repair routing.
 # Switches: CU76=off (nothing loaded = exactly 75.0) | CU76_PCB=off (74.0 stage) | CU76_GUARD=off (no page guard) | CU76_STITCH=off (pour only, no stitching vias) | CU76_PERSIST=off (freeze not written to disk).   Commands: /cu76  /cu76 unfreeze  /cu76 freeze  /test76
 # Languages, said plainly: PowerShell (the stage, the memory of "frozen") + JavaScript (the guard and the fingerprint run INSIDE the editor page; tested in Node against the engine's own fake editor).
+# rev2 (same layer, same switches, same exit CU76=off = exactly 75.0; found by re-reading the failed run in which the model chased two "clearance" notes for 60 steps while the editor's own DRC had 0 fatal / 0 errors):
+#   R1. ADOPT FIRST. A board that already carries parts AND copper and has no open SIGNAL net is the first version: BEFORE anything is imported, laid out or cleared it is adopted + frozen, and only the pour runs.
+#       (before: import -> layout ran first, and a layout that judged the board "not valid" - e.g. smaller than the requested size - cleared the finished copper first.)
+#   R2. ADVISORY NOTES. p52Check's ok also demands violations==0, and "violations" is the ENGINE'S OWN clearance estimate, not the editor's DRC. On a frozen board nothing may be repaired anyway, so when no net is open
+#       and the editor's DRC answered pass (or has 0 critical items) the result is OK and the estimate is only reported as ADVISORY (with its sample). No DRC answer, or a critical DRC item: still NOT clean.
+#   R3. The page guard also blocks H.arRun (the DOM-click router writes copper from inside the editor, past the API wrappers). The fingerprint also covers arcs.
+#   R4. /cu76 freeze outside a job used the key of a job that no longer exists; it now freezes the last project the PCB stage saw (and says so plainly when there is none).
 
-$script:C76 = @{ On = ($env:CU76 -ne 'off'); Ver = '76.0'; Stages = 0; Frozen = @{}; Kept = 0; Adopted = 0; Poured = 0; Fingerprint = 'n/a'; Last = ''; Why = ''; Guard = $false; Wrapped = $false }
+$script:C76 = @{ On = ($env:CU76 -ne 'off'); Ver = '76.0'; Stages = 0; Frozen = @{}; Kept = 0; Adopted = 0; Poured = 0; Fingerprint = 'n/a'; Last = ''; Why = ''; Guard = $false; Wrapped = $false; LastProj = ''; Advisory = 0 }
 $script:C76O = @{ 'EDA-Helpers' = ${function:EDA-Helpers}; 'EDA-PcbStage' = ${function:EDA-PcbStage}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
 
 # the JavaScript guard (no dollar sign and no back-tick in it; no // comments, every statement ends with ';' because the bridge may flatten the code to one line)
@@ -7230,6 +7237,8 @@ R.parts=a.length;R.partsHash=hash(a.join('|'));
 b=[];
 for(L=1;L<=2;L++){try{q=(await eda.pcb_PrimitiveLine.getAll('',L,false))||[];
 for(i=0;i<q.length;i++){c=q[i];b.push(L+':'+String(g1(c,'Net'))+':'+q10(g1(c,'StartX'))+','+q10(g1(c,'StartY'))+','+q10(g1(c,'EndX'))+','+q10(g1(c,'EndY')));}}catch(e){}}
+for(L=1;L<=2;L++){try{q=(await eda.pcb_PrimitiveArc.getAll('',L,false))||[];
+for(i=0;i<q.length;i++){c=q[i];b.push('A'+L+':'+String(g1(c,'Net'))+':'+q10(g1(c,'StartX'))+','+q10(g1(c,'StartY'))+','+q10(g1(c,'EndX'))+','+q10(g1(c,'EndY'))+','+q10(g1(c,'ArcAngle')));}}catch(e){}}
 b.sort();R.tracks=b.length;R.trackHash=hash(b.join('|'));
 v=[];try{q=(await eda.pcb_PrimitiveVia.getAll('',false))||[];
 for(i=0;i<q.length;i++){c=q[i];v.push(String(g1(c,'Net'))+':'+q10(g1(c,'X'))+','+q10(g1(c,'Y')));}}catch(e){}
@@ -7242,7 +7251,7 @@ try{var cs=await H.pcbPads();R.parts=cs.length;R.count=cs.length;}catch(e){}
 try{var ck=await H.pcbCheck();if(ck&&Array.isArray(ck.open)){R.open=ck.open;R.unrouted=ck.open;R.tracks=ck.tracks;R.vias=ck.vias;}}catch(e){}
 if(name==='p52Import'){R.ok=true;}
 return R;};
-var names=['pcbLayout','pcbRoute','pcbAuto','p52Route','p52Official','p52Import','pcbClear','pcbOutline'];
+var names=['pcbLayout','pcbRoute','pcbAuto','p52Route','p52Official','p52Import','pcbClear','pcbOutline','arRun'];
 names.forEach(function(nm){var f=H[nm];if(typeof f!=='function'){return;}
 H[nm]=async function(){if(G.frozen){return kept(nm);}return f.apply(H,arguments);};});
 var fin=H.p52Finish;
@@ -7272,7 +7281,7 @@ eda.pcb_PrimitivePour={create:async(net,layer,poly,m,ps,name)=>{const o={id:'pr'
 eda.pcb_Drc={check:async()=>true,checkDetailed:async()=>[]};
 let imports=0,jobs=0;
 Object.assign(eda.pcb_Document,{importChanges:async()=>{imports++;return true},save:async()=>true,startAutoRouting:async()=>{jobs++;return {jobId:'j'}}});
-const call=(frozen)=>{const Hx={};(new Function('H','eda',ENG))(Hx,eda);Hx.sleep=(ms)=>new Promise(r=>setTimeout(r,Math.min(ms,3)));Hx.toPcb=async()=>({});(new Function('H','eda',P52))(Hx,eda);(new Function('H','eda',G74))(Hx,eda);globalThis.__cu76f=frozen?1:0;(new Function('H','eda',G76))(Hx,eda);return Hx};
+const call=(frozen)=>{const Hx={};(new Function('H','eda',ENG))(Hx,eda);Hx.sleep=(ms)=>new Promise(r=>setTimeout(r,Math.min(ms,3)));Hx.toPcb=async()=>({});(new Function('H','eda',P52))(Hx,eda);Hx.arRun=async()=>{store.lines.push({id:'ar'+(seq++),net:'ZZ',layer:1,x0:0,y0:0,x1:5,y1:5,w:10});return {ok:true,applied:true};};(new Function('H','eda',G74))(Hx,eda);globalThis.__cu76f=frozen?1:0;(new Function('H','eda',G76))(Hx,eda);return Hx};
 const sameSet=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const snap=()=>JSON.stringify([store.comps.map(c=>[c.id,c.x,c.y]),store.lines.length,store.vias.length,store.polys.length]);
 const H1=call(false);
@@ -7298,6 +7307,8 @@ await tryRaw('polyline.create',()=>eda.pcb_PrimitivePolyline.create('',11,{},10,
 await tryRaw('importChanges',()=>eda.pcb_Document.importChanges());
 await tryRaw('startAutoRouting',()=>eda.pcb_Document.startAutoRouting({}));
 ck('frozen: the raw editor calls that edit parts / tracks / vias / outline / import / router all throw',blocked.length===0&&snap()===sn,blocked.join(' '));
+const arr=await H2.arRun({});
+ck('frozen: the DOM-click router H.arRun is blocked as well (it writes copper from inside the editor)',arr&&arr.frozen===true&&snap()===sn,JSON.stringify(arr).slice(0,120));
 const Hz=call(true);const f0=await Hz.p52Finish({maxVia:-1});const Pz=await Hz.p76Print();
 ck('pour only (maxVia:-1, CU76_STITCH=off): the pour is made and NO stitching via is drawn',f0&&f0.poured===2&&Pz.vias===P0.vias&&Pz.trackHash===P0.trackHash,'vias '+P0.vias+' -> '+Pz.vias);
 const fin=await H2.p52Finish({});
@@ -7343,10 +7354,19 @@ function CU76-Key {
     return ('_job' + $t)
 }
 function CU76-IsFrozen { $z = $script:C76; return [bool]($z.On -and $z.Frozen.ContainsKey((CU76-Key))) }
-function CU76-Freeze([string]$why, $print = $null) {
+function CU76-Freeze([string]$why, $print = $null, [string]$key = '') {
     $z = $script:C76; $e = @{ At = [DateTime]::Now.ToString('s'); Why = $why; Parts = 0; Tracks = 0; PartsHash = ''; TrackHash = '' }
     if ($print) { try { $e.Parts = [int]$print.parts; $e.Tracks = [int]$print.tracks; $e.PartsHash = [string]$print.partsHash; $e.TrackHash = [string]$print.trackHash } catch { } }
-    $z.Frozen[(CU76-Key)] = $e; CU76-Save
+    $kk = $key; if (-not $kk) { $kk = CU76-Key }
+    $z.Frozen[$kk] = $e; CU76-Save
+}
+# /cu76 freeze typed at the prompt (no job running): freeze the last project the PCB stage saw; '' when there is none
+function CU76-FreezeNow {
+    $z = $script:C76; $k = CU76-Key
+    if ($k -match '^_job') { $k = [string]$z.LastProj }
+    if (-not $k) { return '' }
+    CU76-Freeze 'frozen by the user (/cu76 freeze)' $null $k
+    return $k
 }
 function CU76-Unfreeze([string]$what = '') {
     $z = $script:C76; $n = 0
@@ -7379,7 +7399,8 @@ function EDA-PcbStage76($plan) {
     $n = [Math]::Max(1, @($plan.parts).Count); $rep = @()
     $fail = { param($why) @{ ok = $false; note = [string]$why; routed = 0; unrouted = 99; router = 'none' } }
     if (-not (EDA-Settle 'before the PCB stage' 90 $pu 2)) { CU-Say '  [eda] CU76: 编辑器还没稳定 - 每一步掉线后都会原地重做同一步。' 'Yellow' }
-    $router = 'none'; $ck = $null; $frozen = CU76-IsFrozen
+    if ($pu) { $z.LastProj = $pu }
+    $router = 'none'; $ck = $null; $frozen = CU76-IsFrozen; $p0 = $null
     if ($frozen) {
         $p0 = CU76-J (CU74-Exec $script:C76Print 120 25)
         if (-not $p0 -or [int]$p0.parts -lt 1 -or [int]$p0.tracks -lt 1) {
@@ -7390,7 +7411,22 @@ function EDA-PcbStage76($plan) {
             CU-Say ('  [eda] CU76: 这块板的第一次布局布线已定稿(' + $p0.parts + ' 个器件, ' + $p0.tracks + ' 段走线) - 不再改动,直接铺铜。') 'Green'
         }
     }
+    $p1 = $null; $adoptNow = $false
     if (-not $frozen) {
+        # rev2 / R1: a board that already carries parts AND copper, with no open SIGNAL net, is the first version: adopt it BEFORE anything is imported, laid out or cleared
+        $pre = $p0; if (-not $pre) { $pre = CU76-J (CU74-Exec $script:C76Print 120 25) }
+        $need = [Math]::Max(1, [int][Math]::Floor($n * 0.8))
+        if ($pre -and [int]$pre.parts -ge $need -and [int]$pre.tracks -gt 0) {
+            $preCk = CU76-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+            if ($preCk -and @(@($preCk.openNets) | Where-Object { $_ -and -not (CU76-IsGnd ([string]$_)) }).Count -eq 0) { $adoptNow = $true; $ck = $preCk; $p1 = $pre }
+        }
+    }
+    if ($adoptNow) {
+        $router = 'adopted (the board already carried the first layout + routing - nothing was imported, laid out, cleared or routed)'; $z.Adopted++
+        $rep += ('adopted first: ' + $p1.parts + ' parts, ' + $p1.tracks + ' tracks, no open signal net - nothing imported, laid out, cleared or routed')
+        CU-Say ('  [eda] CU76: 板上已经有第一版布局布线(' + $p1.parts + ' 个器件 / ' + $p1.tracks + ' 段走线,没有断开的信号网络)- 直接沿用:不导入、不布局、不清铜、不布线,只铺铜。') 'Green'
+    }
+    if (-not $frozen -and -not $adoptNow) {
         CU-Say '  [eda] PCB (CU 76): 导入原理图 -> 布局一次 -> 布线一次 -> 冻结 -> 铺铜 ...' 'Cyan'
         $r = CU74-Exec ('return await H.p52Import({expect:' + $n + '});') 170 25
         $ij = CU76-J $r
@@ -7445,8 +7481,10 @@ function EDA-PcbStage76($plan) {
                 if ($rj -and -not $rj.error) { $router = 'built-in router (best of 3 plans, drawn once)'; try { $script:C52.Builtin++ } catch { } }
             }
         }
+    }
+    if (-not $frozen) {
         # FREEZE: the first routing is over. Only when there is copper on the board (a failed router must not freeze an empty board).
-        $p1 = CU76-J (CU74-Exec $script:C76Print 120 25)
+        if (-not $adoptNow) { $p1 = CU76-J (CU74-Exec $script:C76Print 120 25) }
         if (-not $p1 -or [int]$p1.tracks -lt 1) { return (& $fail (($rep -join ' | ') + ' | the routing produced no copper - nothing is frozen, nothing else is drawn')) }
         CU76-Freeze ('first layout + routing finished via ' + $router) $p1
         $rep += ('FROZEN: ' + $p1.parts + ' parts, ' + $p1.tracks + ' tracks, ' + $p1.vias + ' vias')
@@ -7478,11 +7516,22 @@ function EDA-PcbStage76($plan) {
     $d = CU74-Exec 'return await H.pcbDrc();' 120 25
     $rep += ('drc+save: ' + $(if ($d.ok) { CU-Cut ([string]$d.result) 200 } else { 'failed: ' + (CU-Cut ([string]$d.error) 120) }))
     if ($ck) { $rep += ('check: ' + (CU-Cut ($ck | ConvertTo-Json -Compress -Depth 3) 420)) }
-    $open = 99; $tr = 0; $good = $false
-    if ($ck) { $open = @($ck.openNets).Count; $tr = [int]$ck.tracks; $good = [bool]$ck.ok }
+    $open = 99; $tr = 0; $good = $false; $adv = $false
+    if ($ck) {
+        $open = @($ck.openNets).Count; $tr = [int]$ck.tracks; $good = [bool]$ck.ok
+        # rev2 / R2: "violations" is the ENGINE'S OWN estimate. No open net + the editor's DRC said pass (or 0 critical items) -> OK, the estimate is only an advisory note. No DRC answer -> still not clean.
+        if (-not $good -and $open -eq 0 -and [int]$ck.violations -gt 0) {
+            $dOk = ($ck.drcPass -eq $true) -or ($ck.drcPass -eq $false -and $null -ne $ck.drcCritical -and [int]$ck.drcCritical -eq 0)
+            if ($dOk) {
+                $good = $true; $adv = $true; $z.Advisory++
+                $rep += ('ADVISORY: ' + [int]$ck.violations + ' clearance note(s) estimated by the engine (' + (CU-Cut (@($ck.sample) -join '; ') 200) + ') - the editor DRC has no error, the board is frozen, nothing was changed')
+                CU-Say ('  [eda] CU76: 编辑器自己的 DRC 没有报错;引擎自己估算的 ' + [int]$ck.violations + ' 处间距只作提醒,不再改动已定稿的布局布线。') 'Yellow'
+            }
+        }
+    }
     if (-not $good -and $ck) { $rep += ('NOT CLEAN and FROZEN: the layout and routing are not touched again. Open: ' + (@($ck.openNets) -join ',') + ' - finish these by hand in the editor, or lift the freeze with /cu76 unfreeze and start the board over.') }
-    $z.Last = $(if ($good) { 'clean via ' + $router } else { 'NOT clean via ' + $router + ' (frozen, not touched again)' })
-    return @{ ok = $good; note = ($rep -join ' | '); unrouted = $open; routed = $tr; drc = $good; router = $router }
+    $z.Last = $(if ($good -and $adv) { 'clean (editor DRC passes; engine clearance notes are advisory) via ' + $router } elseif ($good) { 'clean via ' + $router } else { 'NOT clean via ' + $router + ' (frozen, not touched again)' })
+    return @{ ok = $good; note = ($rep -join ' | '); unrouted = $open; routed = $tr; drc = $good; router = $router; advisory = $adv }
 }
 # the self-tests of the other layers (and the engine's own) check THEIR stage; while one of them runs this layer is a pass-through (same rule the engine's 52 layer uses)
 function CU76-InOtherTest {
@@ -7503,7 +7552,7 @@ if ($script:C76.On -and (Get-Command EDA-Exec -CommandType Function -ErrorAction
     $script:C76.Guard = [bool]$script:C76J
     CU76-Load
     # C: one rule in the model's prompt
-    $rule76 = "`n`nCU 76.0 RULES: the FIRST layout and routing of a board are FINAL. When a board is frozen (answers with frozen:true), H.pcbLayout / H.pcbRoute / H.pcbAuto / H.p52Route / H.p52Official / H.p52Import and every raw eda.* call that edits parts, tracks, vias or the outline are blocked - {force:true} does not help. NEVER try to repair, re-route or re-layout. What is left to do on a frozen board: H.p52Finish (copper pour), H.p52Check, H.pcbDrc, exports. Then finish with action done and say plainly which nets are still open (the user lifts the freeze with /cu76 unfreeze)."
+    $rule76 = "`n`nCU 76.0 RULES: the FIRST layout and routing of a board are FINAL. When a board is frozen (answers with frozen:true), H.pcbLayout / H.pcbRoute / H.pcbAuto / H.p52Route / H.p52Official / H.p52Import and every raw eda.* call that edits parts, tracks, vias or the outline are blocked - {force:true} does not help. NEVER try to repair, re-route or re-layout. What is left to do on a frozen board: H.p52Finish (copper pour), H.p52Check, H.pcbDrc, exports. Clearance notes that the editor DRC does not report are ADVISORY: mention them, never repair them. Then finish with action done and say plainly which nets are still open (the user lifts the freeze with /cu76 unfreeze)."
     if ($script:C46Sys -is [string] -and -not $script:C46Sys.Contains('CU 76.0 RULES')) { $script:C46Sys = $script:C46Sys + $rule76 }
 } elseif ($script:C76.On) {
     $script:C76.Why = 'the EDA layer or the 74.0 layer is not there'; $script:C76.On = $false
@@ -7513,7 +7562,7 @@ function CU76-Status {
     $z = $script:C76
     CU-Say ('  CU 76.0 一次成型(PCB): ' + $(if (-not $z.On) { '关闭 (CU76=off,与 75.0 相同)' } else { '已启用' })) 'Cyan'
     if ($z.On) {
-        CU-Say ('    规则: 第一次布局布线完成后就是定稿 - 之后不再改布局和布线,直接铺铜。PCB 阶段 ' + $z.Stages + ' 次;已冻结的板直接铺铜 ' + $z.Kept + ' 次;沿用已有布线 ' + $z.Adopted + ' 次;铺铜 ' + $z.Poured + ' 次') 'Gray'
+        CU-Say ('    规则: 第一次布局布线完成后就是定稿 - 之后不再改布局和布线,直接铺铜。PCB 阶段 ' + $z.Stages + ' 次;已冻结的板直接铺铜 ' + $z.Kept + ' 次;沿用已有布线 ' + $z.Adopted + ' 次;仅作提醒的间距提示 ' + $z.Advisory + ' 次;铺铜 ' + $z.Poured + ' 次') 'Gray'
         CU-Say ('    最近一次: ' + $(if ($z.Last) { $z.Last } else { '-' }) + ';铺铜前后指纹: ' + $z.Fingerprint) 'Gray'
         CU-Say ('    页面守卫(在编辑器页面里运行): ' + $(if ($z.Guard -and $env:CU76_GUARD -ne 'off') { '开 - 冻结的板上,布局 / 布线 / 导入 / 自动布线 / 对器件、走线、过孔、板框的任何修改都会被拦下(force:true 也不行);只有铺铜、检查、DRC 能运行' } else { '关' })) 'Gray'
         $keys = @($z.Frozen.Keys)
@@ -7530,7 +7579,7 @@ function CUV-ReadTask {
             try {
                 if ($line -match '^/test76') { [void](CU76-SelfTest) }
                 elseif ($line -match '^/cu76\s+unfreeze') { $k = CU76-Unfreeze; CU-Say ('  CU76: 已解除 ' + $k + ' 块板的冻结。下一个 PCB 任务会重新布局、重新布线。') 'Yellow' }
-                elseif ($line -match '^/cu76\s+freeze') { CU76-Freeze 'frozen by the user (/cu76 freeze)'; CU-Say '  CU76: 当前这块板已定稿(布局和布线不再改动,只铺铜)。若板上其实还没有铜皮,下一个 PCB 任务会发现并重新开始。' 'Green' }
+                elseif ($line -match '^/cu76\s+freeze') { $fk = CU76-FreezeNow; if ($fk) { CU-Say ('  CU76: 项目 ' + $fk + ' 已定稿(布局和布线不再改动,只铺铜)。若板上其实还没有铜皮,下一个 PCB 任务会发现并重新开始。') 'Green' } else { CU-Say '  CU76: 还不知道是哪个项目(这次启动后还没有跑过 PCB 任务)。不用手动冻结:下一个 PCB 任务会自动沿用板上已有的布局布线(器件 + 铜皮齐全、没有断开的信号网络),直接铺铜。' 'Yellow' } }
                 else { CU76-Status }
             } catch { CU-Say ('  cu76: ' + $_.Exception.Message) 'Red' }
             continue
@@ -7547,7 +7596,7 @@ function CU76-SelfTest {
     & $sayR 'CU 76.0 self-test (one-shot board: scripted editor answers, the real PCB stage; the JavaScript guard in Node if Node is installed)' 'Cyan'
     if (-not $z.On -or -not $script:C76J) { & $sayR '  SKIP  the layer is not active (CU76=off or no EDA layer): that state is exactly 75.0.' 'Yellow'; return (& $fin) }
     $keepEnv = @{ P = $env:CU76_PERSIST; S = $env:CU76_STORE; G = $env:CU76_GUARD; St = $env:CU76_STITCH; R = $env:CU52_ROUTER }
-    $keep = @{ Stop = $c.Stop; ProjUuid = $c.ProjUuid; JobT0 = $c.JobT0; Frozen = $z.Frozen; Wrapped = $z.Wrapped; Last = $z.Last; Fp = $z.Fingerprint; Stages = $z.Stages; Kept = $z.Kept; Adopted = $z.Adopted; Poured = $z.Poured }
+    $keep = @{ Stop = $c.Stop; ProjUuid = $c.ProjUuid; JobT0 = $c.JobT0; Frozen = $z.Frozen; Wrapped = $z.Wrapped; Last = $z.Last; Fp = $z.Fingerprint; Stages = $z.Stages; Kept = $z.Kept; Adopted = $z.Adopted; Poured = $z.Poured; LastProj = $z.LastProj; Advisory = $z.Advisory }
     $storeDir = Join-Path ([IO.Path]::GetTempPath()) ('cu76-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); [void][IO.Directory]::CreateDirectory($storeDir)
     try {
         $z.Frozen = @{}; $z.Wrapped = $false; $env:CU76_PERSIST = 'on'; $env:CU76_STORE = (Join-Path $storeDir 'frozen.json'); $env:CU76_GUARD = $null; $env:CU76_STITCH = $null
@@ -7594,7 +7643,7 @@ function CU76-SelfTest {
             } catch { & $t ('guard test crashed: ' + $_.Exception.Message) $false }
         }
         # --- the real PCB stage with a scripted editor (functions defined here shadow the real ones only for the calls made from here)
-        $script:C76F = @{ log = [Collections.Generic.List[string]]::new(); codes = [Collections.Generic.List[string]]::new(); settles = 0; drop = @{}; checks = [Collections.Generic.Queue[string]]::new(); last = ''; imp = 17; off = 'ok'; reused = $false; tracks = 120; prints = [Collections.Generic.Queue[string]]::new(); dry = 0; rt = ''; hit = ''; last2 = '' }
+        $script:C76F = @{ log = [Collections.Generic.List[string]]::new(); codes = [Collections.Generic.List[string]]::new(); settles = 0; drop = @{}; checks = [Collections.Generic.Queue[string]]::new(); last = ''; imp = 17; off = 'ok'; reused = $false; tracks = 120; prints = [Collections.Generic.Queue[string]]::new(); dry = 0; rt = ''; hit = ''; last2 = ''; pn = 0 }
         function Start-Sleep { param($Seconds, $Milliseconds) }
         function CU-Say([string]$text, [string]$color = 'Gray') { }
         function EDA-Settle([string]$why, [int]$maxSec = 90, [string]$projUuid = '', [int]$need = 2) { $script:C76F.settles++; return $true }
@@ -7607,7 +7656,7 @@ function CU76-SelfTest {
                 'p52Official' { if ($T.off -eq 'ok') { return @{ ok = $true; error = ''; result = '{"ok":true,"state":"completed","ms":9000}' } }; return @{ ok = $true; error = ''; result = '{"ok":false,"unsupported":true,"error":"startAutoRouting is not in this editor version"}' } }
                 'p52Check' { if ($T.checks.Count) { $T.last = $T.checks.Dequeue() }; return @{ ok = $true; error = ''; result = $T.last } }
                 'p52Finish' { return @{ ok = $true; error = ''; result = '{"ok":true,"poured":2,"stitched":6,"net":"GND"}' } }
-                'p76Print' { if ($T.prints.Count) { $T.last2 = $T.prints.Dequeue() } else { $T.last2 = ('{"parts":17,"tracks":' + $T.tracks + ',"vias":4,"partsHash":"aa","trackHash":"bb","viaKeys":["SDA:10,10","3V3:20,20","GND:30,30","GND:40,40"]}') }; return @{ ok = $true; error = ''; result = $T.last2 } }
+                'p76Print' { $T.pn++; if ($T.prints.Count) { $T.last2 = $T.prints.Dequeue() } elseif (-not $T.reused -and $T.pn -eq 1 -and -not $script:C76.Frozen.ContainsKey([string]$script:C46.ProjUuid)) { $T.last2 = '{"parts":0,"tracks":0,"vias":0,"partsHash":"e","trackHash":"e","viaKeys":[]}' } else { $T.last2 = ('{"parts":17,"tracks":' + $T.tracks + ',"vias":4,"partsHash":"aa","trackHash":"bb","viaKeys":["SDA:10,10","3V3:20,20","GND:30,30","GND:40,40"]}') }; return @{ ok = $true; error = ''; result = $T.last2 } }
                 'p52Route' {
                     if ($code -match 'dry:true') {
                         $T.dry++; $cl = [regex]::Match($code, 'clearance:(\d+)').Groups[1].Value
@@ -7622,7 +7671,7 @@ function CU76-SelfTest {
         $plan = [pscustomobject]@{ spec = '双层板 70x55mm'; parts = @(1..17 | ForEach-Object { [pscustomobject]@{ ref = 'R' + $_ } }) }
         $env:CU52_ROUTER = $null; $env:CU76_PERSIST = 'off'
         $reset = { param([string]$pid0, [string[]]$checks, [hashtable]$drop, [string]$off, [bool]$reused, [int]$imp, [string]$rt, [int]$tracks)
-            $T = $script:C76F; $T.log.Clear(); $T.codes.Clear(); $T.settles = 0; $T.drop = $drop; $T.off = $off; $T.reused = $reused; $T.imp = $imp; $T.rt = $rt; $T.tracks = $tracks; $T.dry = 0; $T.checks.Clear(); foreach ($q in $checks) { $T.checks.Enqueue($q) }; $T.last = ''; $T.prints.Clear()
+            $T = $script:C76F; $T.log.Clear(); $T.codes.Clear(); $T.settles = 0; $T.drop = $drop; $T.off = $off; $T.reused = $reused; $T.imp = $imp; $T.rt = $rt; $T.tracks = $tracks; $T.dry = 0; $T.checks.Clear(); foreach ($q in $checks) { $T.checks.Enqueue($q) }; $T.last = ''; $T.prints.Clear(); $T.pn = 0
             $script:C46.Stop = $false; $script:C46.ProjUuid = $pid0 }
         $run = { param([string]$pid0, [string[]]$checks, [hashtable]$drop = @{}, [string]$off = 'ok', [bool]$reused = $false, [int]$imp = 17, [string]$rt = '', [int]$tracks = 120)
             & $reset $pid0 $checks $drop $off $reused $imp $rt $tracks
@@ -7646,8 +7695,8 @@ function CU76-SelfTest {
         & $t 'stage F (no plan routes everything): still ONE drawing, then frozen - there is no "draw again with another clearance" loop any more' ((-not $s.ok) -and $script:C76F.dry -eq 3 -and @($rc | Where-Object { $_ -notmatch 'dry:true' }).Count -eq 1 -and $z.Frozen.ContainsKey('pI')) ($rc -join ' ')
         $s = & $run 'pJ' @($okC, $okC) @{} 'ok' $true
         & $t 'stage G (a board that is already laid out AND routed): adopted as the first routing - the router is not started; frozen; poured' ($s.ok -and $s.router -match 'adopted' -and (& $cnt 'p52Official') -eq 0 -and (& $cnt 'p52Route') -eq 0 -and (& $cnt 'p52Finish') -eq 1 -and $z.Frozen.ContainsKey('pJ')) (($script:C76F.log) -join ' ')
-        $s = & $run 'pK' @($sigC, $okC) @{} 'ok' $true
-        & $t 'stage H (laid out, but the copper is half done - signal nets open): the editor router runs ONCE as the first routing; the layout is reused, never redone' ($s.ok -and (& $cnt 'p52Official') -eq 1 -and (& $cnt 'pcbLayout') -eq 1 -and (& $cnt 'p52Route') -eq 0 -and $script:C76F.codes[1] -match 'pcbLayout') (($script:C76F.log) -join ' ')
+        $s = & $run 'pK' @($sigC, $sigC, $okC) @{} 'ok' $true
+        & $t 'stage H (laid out, but the copper is half done - signal nets open): the editor router runs ONCE as the first routing; the layout is reused, never redone' ($s.ok -and (& $cnt 'p52Official') -eq 1 -and (& $cnt 'pcbLayout') -eq 1 -and (& $cnt 'p52Route') -eq 0 -and $script:C76F.codes[3] -match 'pcbLayout' -and $script:C76F.codes[2] -match 'p52Import') (($script:C76F.log) -join ' ')
         $s = & $run 'pL' @($okC) @{ p52Finish = 1 }
         & $t 'stage I (the link drops during the pour): settle, the SAME pour is repeated; layout and router are not repeated' ($s.ok -and (& $cnt 'p52Finish') -eq 2 -and (& $cnt 'pcbLayout') -eq 1 -and (& $cnt 'p52Official') -eq 1 -and $script:C76F.settles -ge 2) (($script:C76F.log) -join ' ')
         $s = & $run 'pM' @($okC) @{} 'ok' $false 17 '' 0
@@ -7659,6 +7708,21 @@ function CU76-SelfTest {
         & $t 'stage K (a freeze record, but the board was emptied by hand): the record is dropped and the board is built as a first run' ($s.ok -and (& $cnt 'pcbLayout') -eq 1 -and (& $cnt 'p52Official') -eq 1 -and $z.Frozen.ContainsKey('pN') -and $z.Frozen['pN'].Why -match 'first layout') (($script:C76F.log) -join ' ')
         $s = & $run 'pO' @($okC) @{} 'ok' $false 0
         & $t 'stage L (no parts on the PCB): one more import after a settle, then a clear failure; nothing is frozen, nothing is drawn' ((-not $s.ok) -and $s.note -match 'no parts' -and (& $cnt 'p52Import') -eq 2 -and (& $cnt 'pcbLayout') -eq 0 -and -not $z.Frozen.ContainsKey('pO')) (($script:C76F.log) -join ' ')
+        $s = & $run 'pS' @($okC, $okC) @{} 'ok' $true
+        & $t 'stage M (R1, adopt first): a board that already has parts + copper and no open signal net - NOTHING is imported, laid out or routed; adopted, frozen, poured' ($s.ok -and $s.router -match 'adopted' -and (& $cnt 'p52Import') -eq 0 -and (& $cnt 'pcbLayout') -eq 0 -and (& $cnt 'p52Official') -eq 0 -and (& $cnt 'p52Route') -eq 0 -and (& $cnt 'p52Finish') -eq 1 -and $z.Frozen.ContainsKey('pS') -and $s.note -match 'adopted first') (($script:C76F.log) -join ' ')
+        $advC = '{"ok":false,"openNets":[],"tracks":120,"vias":20,"violations":2,"drcPass":true,"sample":["pad-track: GND vs U1.24 (11.5)","via-pad: LED vs R5.2"]}'
+        $s = & $run 'pT' @($advC)
+        & $t 'stage N (R2, advisory): 0 open nets, the editor DRC passes, the engine estimates 2 clearance notes -> OK with an ADVISORY note, frozen, nothing repaired, no model rescue needed' ($s.ok -and $s.advisory -and $s.note -match 'ADVISORY: 2 clearance' -and $s.note -match 'pad-track' -and (& $cnt 'p52Route') -eq 0 -and (& $cnt 'pcbLayout') -eq 1 -and $z.Last -match 'advisory') $s.note
+        $noDrc = '{"ok":false,"openNets":[],"tracks":120,"vias":20,"violations":2,"sample":["pad-track: GND vs U1.24 (11.5)"]}'
+        $s = & $run 'pU' @($noDrc)
+        & $t 'stage O1 (R2): the same estimate WITHOUT an answer from the editor DRC stays NOT clean (no guessing)' ((-not $s.ok) -and -not $s.advisory -and $s.note -match 'NOT CLEAN and FROZEN')
+        $badDrc = '{"ok":false,"openNets":[],"tracks":120,"vias":20,"violations":2,"drcPass":false,"drcItems":3,"drcCritical":3}'
+        $s = & $run 'pV' @($badDrc)
+        & $t 'stage O2 (R2): the editor DRC reports 3 critical items -> NOT clean, reported, never repaired' ((-not $s.ok) -and -not $s.advisory -and $s.note -match 'NOT CLEAN and FROZEN' -and (& $cnt 'p52Route') -eq 0)
+        $c.ProjUuid = ''; $z.LastProj = 'pLast'; $fk = CU76-FreezeNow
+        & $t 'R4: /cu76 freeze outside a job freezes the last project the stage saw (not the key of a finished job)' ($fk -eq 'pLast' -and $z.Frozen.ContainsKey('pLast'))
+        $z.LastProj = ''; $c.JobT0 = [DateTime]::Now; $fk2 = CU76-FreezeNow
+        & $t 'R4: with no project known yet /cu76 freeze freezes nothing and says so' ($fk2 -eq '' -and -not (@($z.Frozen.Keys) | Where-Object { [string]$_ -match '^_job' }))
         $env:CU76_STITCH = 'off'; $s = & $run 'pP' @($okC); $env:CU76_STITCH = $null
         & $t 'switch: CU76_STITCH=off -> the pour is asked for with maxVia:-1 (the engine reads maxVia||70, so 0 would not work): no stitching via at all' ($s.ok -and @($script:C76F.codes | Where-Object { $_ -match 'p52Finish' -and $_ -match 'maxVia:-1' }).Count -eq 1)
         & $reset 'pQ' @($okC) @{} 'ok' $false 17 '' 120
@@ -7681,7 +7745,7 @@ function CU76-SelfTest {
         & $t 'dispatch: CU76_PCB=off -> the 74.0 stage; a crash of the new stage -> the 74.0 stage takes over' ($script:C76F.hit -ceq 'old;old;') $script:C76F.hit
     } finally {
         $env:CU76_PERSIST = $keepEnv.P; $env:CU76_STORE = $keepEnv.S; $env:CU76_GUARD = $keepEnv.G; $env:CU76_STITCH = $keepEnv.St; $env:CU52_ROUTER = $keepEnv.R; Remove-Item Env:CU76_PCB -ErrorAction SilentlyContinue
-        $z.On = ($env:CU76 -ne 'off'); $z.Frozen = $keep.Frozen; $z.Wrapped = $keep.Wrapped; $z.Last = $keep.Last; $z.Fingerprint = $keep.Fp; $z.Stages = $keep.Stages; $z.Kept = $keep.Kept; $z.Adopted = $keep.Adopted; $z.Poured = $keep.Poured
+        $z.On = ($env:CU76 -ne 'off'); $z.Frozen = $keep.Frozen; $z.Wrapped = $keep.Wrapped; $z.Last = $keep.Last; $z.Fingerprint = $keep.Fp; $z.Stages = $keep.Stages; $z.Kept = $keep.Kept; $z.Adopted = $keep.Adopted; $z.Poured = $keep.Poured; $z.LastProj = $keep.LastProj; $z.Advisory = $keep.Advisory
         $c.Stop = $keep.Stop; $c.ProjUuid = $keep.ProjUuid; $c.JobT0 = $keep.JobT0
         Remove-Item -LiteralPath $storeDir -Recurse -Force -ErrorAction SilentlyContinue
     }
