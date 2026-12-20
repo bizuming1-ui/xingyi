@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 69.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 70.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -607,6 +607,8 @@ namespace Xy
         readonly List<string> cands = new List<string>(); TcpListener lsn; Thread th; volatile bool stop;
         public int Port; public volatile string Good = "", Last = "", LastErr = ""; public int LastMs = -1;
         public long Conns, Ok, Fail, BytesUp, BytesDown, Cuts; public int DialMs = 6000, StepMs = 1200, Active;
+        // 70.0: when no direct address answers (or none was given) the line is carried by the encrypted relay (Xy70.Dock). A direct path that works always wins.
+        public Func<int, Socket> Fallback; public int FallbackWaitMs = 1500; public volatile string Via = ""; public volatile int DirectFails; public long RelayOk;
         // 69.0: a line whose request has not been answered for SilentMs is dead (a poll is answered within 6 s): cut it so the engine redials at once. 0 = off (68.0 behaviour)
         public static int DefaultSilentMs = 0; public int SilentMs = DefaultSilentMs;
         sealed class Live { public TcpClient C; public Socket Up; public volatile bool Wait; public long Since; }
@@ -682,21 +684,48 @@ namespace Xy
                     string cd = cs[i]; int d = i * 250;
                     var t = new Thread(() => Dial.Runner(race, cd, d, deadline, StepMs, 6)) { IsBackground = true }; t.Start(); ths.Add(t);
                 }
-                while (!race.Done && Environment.TickCount64 < deadline && ths.Any(x => x.IsAlive)) Thread.Sleep(10);
-                lock (race.Gate) { race.Done = true; up = race.Win; }
+                Socket tun = null; Thread tt = null; string tunErr = ""; bool viaRelay = false; var fb = Fallback;
+                if (fb != null)
+                {
+                    int dly = (cs.Length == 0 || DirectFails > 0) ? 0 : FallbackWaitMs;
+                    tt = new Thread(() =>
+                    {
+                        for (int w = 0; w < dly && !race.Done; w += 10) Thread.Sleep(10);
+                        if (race.Done) return;
+                        try
+                        {
+                            var rs = fb(14000);
+                            lock (race.Gate) { if (race.Win == null && !race.Done) { tun = rs; race.Done = true; rs = null; } }
+                            if (rs != null) { try { rs.Dispose(); } catch { } }
+                        }
+                        catch (Exception e) { tunErr = e.Message; }
+                    }) { IsBackground = true }; tt.Start();
+                }
+                long hardEnd = deadline + (tt != null ? 16000 : 0);
+                while (!race.Done && Environment.TickCount64 < hardEnd && (ths.Any(x => x.IsAlive) || (tt != null && tt.IsAlive))) Thread.Sleep(10);
+                lock (race.Gate) { race.Done = true; up = race.Win; if (up == null && tun != null) { up = tun; viaRelay = true; } }
                 if (up == null)
                 {
-                    Interlocked.Increment(ref Fail);
+                    Interlocked.Increment(ref Fail); DirectFails++;
                     string why = string.Join("; ", cs.Select(x => { string e; return x + " -> " + (race.Err.TryGetValue(x, out e) ? e : "timeout"); }));
+                    if (tunErr != "") why = (why == "" ? "" : why + "; ") + "relay -> " + tunErr;
                     LastErr = why; Last = "fail";
                     Ev("no master address answered within " + (DialMs / 1000) + " s: " + why);
                     try { c.Client.LingerState = new LingerOption(true, 0); } catch { }
                     return;
                 }
-                try { KeepAlive(up); } catch { }
-                bool changed = Good != race.WinCand;
-                Good = race.WinCand; LastMs = race.WinMs; LastErr = ""; Last = "ok"; Interlocked.Increment(ref Ok);
-                if (changed || Ok == 1) Ev("reached the master via " + race.WinCand + " (" + race.WinIp + ") in " + race.WinMs + " ms");
+                if (viaRelay)
+                {
+                    DirectFails++; Via = "relay"; LastErr = ""; Last = "ok"; Interlocked.Increment(ref Ok); Interlocked.Increment(ref RelayOk);
+                    if (RelayOk == 1 || RelayOk % 20 == 0) Ev("reached the master through the encrypted relay (public mailbox) in " + (int)(Environment.TickCount64 - (deadline - DialMs)) + " ms");
+                }
+                else
+                {
+                    try { KeepAlive(up); } catch { }
+                    bool changed = Good != race.WinCand;
+                    Good = race.WinCand; LastMs = race.WinMs; LastErr = ""; Last = "ok"; Interlocked.Increment(ref Ok); DirectFails = 0; Via = "direct";
+                    if (changed || Ok == 1) Ev("reached the master via " + race.WinCand + " (" + race.WinIp + ") in " + race.WinMs + " ms");
+                }
                 Interlocked.Increment(ref Active);
                 try { Pump(c, up); } finally { Interlocked.Decrement(ref Active); }
             }
@@ -1274,7 +1303,7 @@ function XY63-SelfTest {
     $j = XY63-ParseJoin '172.20.10.9' 'ABCDEFGHJKMN'; & $t 'plain code without dashes + address field' ($j.Code -eq 'ABCD-EFGH-JKMN' -and $j.Targets[0] -eq '172.20.10.9:17346')
     $j = XY63-ParseJoin '10.1.1.1' '<abcd efgh jkmn> 8.8.4.4'; & $t 'engine style "<code> addr" and the address field are merged' ($j.Code -eq 'ABCD-EFGH-JKMN' -and $j.Targets.Count -eq 2)
     $j = XY63-ParseJoin '10.1.1.1' 'not a code'; & $t 'a wrong code is refused with a reason' ($j.Error -match '配对码' -and -not $j.Code)
-    $j = XY63-ParseJoin '' 'ABCD-EFGH-JKMN'; & $t 'no address at all is refused with a reason' ($j.Error -match '主机地址')
+    $j = XY63-ParseJoin '' 'ABCD-EFGH-JKMN'; & $t 'no address at all is refused with a reason (70.0: allowed when the encrypted relay is on - the pair code is enough)' (($j.Error -match '主机地址') -or ($script:C70 -and $script:C70.Relay -and -not $j.Error -and $j.Code -eq 'ABCD-EFGH-JKMN' -and @($j.Targets).Count -eq 0))
     # --- what kind of address is it
     & $t 'address kinds: LAN / VPN / public / virtual / skipped' ((XY63-Kind '192.168.1.5' 'Wi-Fi') -eq 'lan' -and (XY63-Kind '100.101.1.2' 'Ethernet') -eq 'vpn' -and (XY63-Kind '10.147.17.4' 'ZeroTier One [abc]') -eq 'vpn' -and (XY63-Kind '203.0.113.9' 'Ethernet') -eq 'public' -and (XY63-Kind '172.28.0.1' 'vEthernet (WSL)') -eq 'virtual' -and (XY63-Kind '169.254.3.3' 'x') -eq 'skip' -and (XY63-Kind '198.18.0.1' 'Meta') -eq 'skip')
     # --- relay + real engine hub
@@ -1880,7 +1909,7 @@ namespace Xy65
             }
             return JsonNode.Parse(p) as JsonObject;
         }
-        public static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+        public static long Skew; public static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Skew; }
         public static string Rid() { return Convert.ToHexString(RandomNumberGenerator.GetBytes(12)); }
         public static string Str(JsonNode n, string k) { try { var v = n == null ? null : n[k]; return v == null ? "" : v.ToString(); } catch { return ""; } }
         public static long Lng(JsonNode n, string k) { try { var v = n == null ? null : n[k]; return v == null ? 0 : (long)v.GetValue<double>(); } catch { try { return long.Parse(n[k].ToString()); } catch { return 0; } } }
@@ -2238,11 +2267,13 @@ namespace Xy65
         }
         // every candidate address runs connect + an authenticated hello; the first one that really answers wins
         // (a plain TCP connect proves nothing: proxies, VPN adapters and captive portals accept connections they never serve)
+        // 70.0: the encrypted relay as the last resort for the file channel (port -> connected socket); null = off
+        public static Func<int, Socket> Tunnel;
         public static Courier Connect(byte[] keys, string[] hosts, int[] ports, int totalMs)
         {
             var cands = new List<KeyValuePair<string, int>>();
             foreach (var p in ports) foreach (var h in hosts) if (!string.IsNullOrWhiteSpace(h)) cands.Add(new KeyValuePair<string, int>(h.Trim(), p));
-            if (cands.Count == 0) throw new Exception("no address of the master is known");
+            if (cands.Count == 0 && Tunnel == null) throw new Exception("no address of the master is known");
             var sw = Stopwatch.StartNew(); object gate = new object(); Courier won = null; int pending = cands.Count;
             var errs = new string[cands.Count]; var done = new ManualResetEventSlim(false);
             for (int i = 0; i < cands.Count; i++)
@@ -2272,11 +2303,23 @@ namespace Xy65
                     }
                 }) { IsBackground = true }.Start();
             }
-            done.Wait(totalMs + 800);
+            if (cands.Count > 0) done.Wait(totalMs + 800);
             Courier w; lock (gate) { w = won; }
+            string tErr = "";
+            if (w == null && Tunnel != null && ports.Length > 0)
+            {
+                try
+                {
+                    var sk = Tunnel(ports[0]); var c2 = new Courier(keys); var t2 = new TcpClient { Client = sk }; c2.Attach(t2);
+                    try { var o2 = new JsonObject(); o2["op"] = "hello"; var hr2 = c2.Ok(o2, 12000); c2.Bin = W.Bool(hr2, "bin"); c2.PeerVer = W.Str(hr2, "ver"); }
+                    catch (Exception e2) { c2.Abort(); throw new Exception("auth: " + e2.Message); }
+                    c2.Peer = "relay"; c2.ConnectMs = (int)sw.ElapsedMilliseconds; w = c2;
+                }
+                catch (Exception e3) { tErr = "relay=" + e3.Message; }
+            }
             if (w == null)
             {
-                var e2 = errs.Where(x => x != null).ToList();
+                var e2 = errs.Where(x => x != null).ToList(); if (tErr != "") e2.Add(tErr);
                 throw new Exception((e2.Count > 0 && e2.All(x => x.Contains("=auth:")) ? "auth: " : "connect failed: ") + string.Join("; ", e2));
             }
             return w;
@@ -4132,9 +4175,15 @@ function XY69-Apply {
     $orig = [string]$script:C45Cs
     $r = XY69-Edit $orig (XY69-Edits); $c.Hits = $r.Hits
     if (-not $r.Ok) { $c.Why = 'engine text is not the expected one: ' + $r.Why; return $false }
-    $script:C45Cs = $r.New
+    $txt = $r.New; $has70 = $false
+    if ($script:C70 -and $script:C70.On) {
+        try { $r70 = XY70-EditText $txt; $script:C70.Hits = $r70.Hits; if ($r70.Ok) { $txt = $r70.New; $has70 = $true } else { $script:C70.Why = 'engine text is not the expected one: ' + $r70.Why } } catch { $script:C70.Why = $_.Exception.Message }
+    }
+    $script:C45Cs = $txt
     $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -and $has70) { $has70 = $false; $script:C70.Why = 'the 70.0 engine edits did not compile'; $script:C45Cs = $r.New; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -or -not ([CU45.Hub].GetField('ResumeMs'))) { $script:C45Cs = $orig; $c.Why = 'the edited engine text did not compile'; return $false }
+    if ($script:C70) { $script:C70.Applied = [bool]($has70 -and [CU45.Wire].GetField('Skew')); if ($script:C70.Applied) { $script:C70.Why = '' } }
     return $true
 }
 
@@ -4291,12 +4340,862 @@ if ($script:C69.Patched) {
 }
 Write-Host ('  CU 69.0 session resume: ' + $(if ($script:C69.Patched) { 'on - a dropped line no longer kills a running step (hub grace ' + [int]($script:C69.ResumeMs / 1000) + ' s, relay silence cut ' + [int]($script:C69.SilentMs / 1000) + ' s)' } else { 'off (' + $script:C69.Why + ') - exactly 68.0' }) + '   (/cu69, /test69, CU69=off)') -ForegroundColor DarkCyan
 '@
+# CU 70.0 层（任何网络都能连）：中继核心(C#) + 引擎时钟校准 + 加密中继；任何一步失败 → 自动退回 69.0；CU70=off 即精确的 69.0
+$xy70Cs = @'
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+
+namespace Xy70
+{
+    // ------------------------------------------------------------------ Mqtt: a minimal MQTT 3.1.1 client (QoS 0 only, TCP or TLS). Public brokers are used only as a "mailbox":
+    // everything that crosses them is already AES-256 + HMAC sealed by the engine, and the topic name is derived from the pair code.
+    public sealed class Mqtt
+    {
+        public readonly string Host; public readonly int Port; public readonly bool Tls;
+        TcpClient tc; Stream st; readonly object wl = new object(); volatile bool dead; Thread rd; Thread pg;
+        public volatile string Err = ""; public volatile bool Ready; public long LastRx;
+        public Action<string, byte[]> OnMsg; public Action OnDown;
+        readonly ManualResetEventSlim subAck = new ManualResetEventSlim(false); volatile int subRc = -1; int pid = 0;
+        public bool Dead { get { return dead; } }
+        public string Name { get { return Host + ":" + Port + (Tls ? " tls" : ""); } }
+        public Mqtt(string host, int port, bool tls) { Host = host; Port = port; Tls = tls; }
+
+        static void PutStr(List<byte> b, string s) { var x = Encoding.UTF8.GetBytes(s); b.Add((byte)(x.Length >> 8)); b.Add((byte)x.Length); b.AddRange(x); }
+        static void PutLen(List<byte> b, int n) { do { int d = n % 128; n /= 128; if (n > 0) d |= 128; b.Add((byte)d); } while (n > 0); }
+        static bool ReadN(Stream s, byte[] buf, int n) { int o = 0; while (o < n) { int r = s.Read(buf, o, n - o); if (r <= 0) return false; o += r; } return true; }
+        static bool ReadPacket(Stream s, out int b0, out byte[] body)
+        {
+            b0 = 0; body = null; var h = new byte[1];
+            if (!ReadN(s, h, 1)) return false; b0 = h[0];
+            int mul = 1, len = 0, k = 0; var one = new byte[1];
+            while (true) { if (!ReadN(s, one, 1)) return false; len += (one[0] & 127) * mul; if ((one[0] & 128) == 0) break; mul *= 128; if (++k > 3) return false; }
+            if (len > (8 << 20)) return false;
+            body = new byte[len]; return len == 0 || ReadN(s, body, len);
+        }
+        void Send(byte[] p) { lock (wl) { st.Write(p, 0, p.Length); st.Flush(); } }
+
+        public void Connect(int ms)
+        {
+            tc = new TcpClient(); tc.NoDelay = true;
+            try
+            {
+                var t = tc.ConnectAsync(Host, Port);
+                if (!t.Wait(ms)) throw new Exception("timeout");
+                Stream s = tc.GetStream();
+                if (Tls)
+                {
+                    // the payload is sealed end to end by the engine; the certificate would only protect metadata, and a PC whose clock is wrong could otherwise not use the relay at all
+                    var ssl = new SslStream(s, false, (a, b, c, d) => true);
+                    if (!ssl.AuthenticateAsClientAsync(Host).Wait(ms)) throw new Exception("tls timeout");
+                    s = ssl;
+                }
+                st = s; tc.Client.ReceiveTimeout = ms; tc.Client.SendTimeout = 15000;
+                var vh = new List<byte> { 0, 4, (byte)'M', (byte)'Q', (byte)'T', (byte)'T', 4, 2, 0, 60 };
+                PutStr(vh, "xy70-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant());
+                var pk = new List<byte> { 0x10 }; PutLen(pk, vh.Count); pk.AddRange(vh); Send(pk.ToArray());
+                int b0; byte[] body;
+                if (!ReadPacket(st, out b0, out body)) throw new Exception("closed during connect");
+                if ((b0 >> 4) != 2 || body.Length < 2 || body[1] != 0) throw new Exception("refused (code " + (body != null && body.Length > 1 ? body[1].ToString() : "?") + ")");
+                tc.Client.ReceiveTimeout = 0; LastRx = Environment.TickCount64;
+                rd = new Thread(Loop) { IsBackground = true, Name = "xy70-mqtt-rx" }; rd.Start();
+                pg = new Thread(Ping) { IsBackground = true, Name = "xy70-mqtt-ping" }; pg.Start();
+                Ready = true;
+            }
+            catch (Exception e) { Err = (e.InnerException ?? e).Message; Close(); throw new Exception(Name + ": " + Err); }
+        }
+        void Ping()
+        {
+            while (!dead) { for (int i = 0; i < 150 && !dead; i++) Thread.Sleep(100); if (dead) break; try { Send(new byte[] { 0xC0, 0 }); } catch { Close(); } }
+        }
+        void Loop()
+        {
+            try
+            {
+                while (!dead)
+                {
+                    int b0; byte[] body; if (!ReadPacket(st, out b0, out body)) break;
+                    LastRx = Environment.TickCount64; int type = b0 >> 4;
+                    if (type == 3)
+                    {
+                        int qos = (b0 >> 1) & 3; if (body.Length < 2) continue;
+                        int tl = (body[0] << 8) | body[1]; if (body.Length < 2 + tl) continue;
+                        string topic = Encoding.UTF8.GetString(body, 2, tl); int o = 2 + tl;
+                        if (qos > 0) { if (body.Length < o + 2) continue; try { Send(new byte[] { 0x40, 2, body[o], body[o + 1] }); } catch { } o += 2; }
+                        var pay = new byte[body.Length - o]; Buffer.BlockCopy(body, o, pay, 0, pay.Length);
+                        var h = OnMsg; if (h != null) { try { h(topic, pay); } catch { } }
+                    }
+                    else if (type == 9) { subRc = body.Length >= 3 ? body[2] : 0x80; subAck.Set(); }
+                }
+            }
+            catch { }
+            Close();
+        }
+        public bool Subscribe(string topic, int ms)
+        {
+            subAck.Reset(); subRc = -1; int id = (Interlocked.Increment(ref pid) % 65000) + 1;
+            var b = new List<byte> { (byte)(id >> 8), (byte)id }; PutStr(b, topic); b.Add(0);
+            var pk = new List<byte> { 0x82 }; PutLen(pk, b.Count); pk.AddRange(b); Send(pk.ToArray());
+            return subAck.Wait(ms) && subRc >= 0 && subRc < 0x80;
+        }
+        public void Publish(string topic, byte[] payload)
+        {
+            if (dead) throw new IOException("broker line closed");
+            var b = new List<byte>(); PutStr(b, topic); b.AddRange(payload);
+            var pk = new List<byte> { 0x30 }; PutLen(pk, b.Count); pk.AddRange(b);
+            try { Send(pk.ToArray()); } catch (Exception e) { Close(); throw new IOException(e.Message); }
+        }
+        public void Close()
+        {
+            if (dead) return; dead = true; Ready = false;
+            try { if (st != null && Monitor.TryEnter(wl, 200)) { try { st.Write(new byte[] { 0xE0, 0 }, 0, 2); } finally { Monitor.Exit(wl); } } } catch { }
+            try { tc.Close(); } catch { }
+            var h = OnDown; if (h != null) { try { h(); } catch { } }
+        }
+    }
+
+    // ------------------------------------------------------------------ Chan: a reliable, ordered byte stream over an unreliable mailbox (loss, duplicates, reordering).
+    // packet = [type:1][seq:4 big endian][payload]. DATA / FIN are numbered; ACK carries the highest seq received in order. Window + retransmission + fast retransmit.
+    public sealed class Chan
+    {
+        public const byte DATA = 3, ACK = 4, FIN = 5;
+        public const int Chunk = 12000, Window = 32;
+        public Action<byte[]> Tx; public Action<byte[]> Deliver; public Action Closed; public Action PeerFin;
+        bool finSent, finRcvd;
+        public volatile bool Dead; public volatile string Why = ""; public long Sent, Received, Resent, Dups;
+        public long LastRx = Environment.TickCount64;
+        sealed class Out { public byte[] P; public long At; public int Tries; }
+        readonly object g = new object(); readonly SortedDictionary<uint, Out> infl = new SortedDictionary<uint, Out>();
+        uint next = 1, expect = 1; int sinceAck = 0, dupAcks = 0; uint lastAckSeen = 0; bool ackDue;
+        readonly Dictionary<uint, byte[]> ooo = new Dictionary<uint, byte[]>();
+        readonly BlockingCollection<byte[]> q = new BlockingCollection<byte[]>(); Thread cons; int closedOnce;
+        public void Start() { cons = new Thread(Consume) { IsBackground = true, Name = "xy70-chan-deliver" }; cons.Start(); }
+        static byte[] Pack(byte type, uint seq, byte[] pay, int off, int len)
+        {
+            var p = new byte[5 + len]; p[0] = type; p[1] = (byte)(seq >> 24); p[2] = (byte)(seq >> 16); p[3] = (byte)(seq >> 8); p[4] = (byte)seq;
+            if (len > 0) Buffer.BlockCopy(pay, off, p, 5, len); return p;
+        }
+        public static uint SeqOf(byte[] p) { return ((uint)p[1] << 24) | ((uint)p[2] << 16) | ((uint)p[3] << 8) | p[4]; }
+        void Fail(string why)
+        {
+            if (!Dead) { Why = why; Dead = true; }
+            lock (g) Monitor.PulseAll(g);
+            try { q.CompleteAdding(); } catch { }
+            if (Interlocked.Exchange(ref closedOnce, 1) == 0) { var c = Closed; if (c != null) { try { c(); } catch { } } }
+        }
+        public void Abort(string why) { Fail(why); }
+        void Emit(byte type, byte[] pay, int off, int len)
+        {
+            byte[] p = null; bool fail = false;
+            lock (g)
+            {
+                long end = Environment.TickCount64 + 30000;
+                while (infl.Count >= Window && !Dead) { Monitor.Wait(g, 500); if (Environment.TickCount64 > end) { fail = true; break; } }
+                if (!fail && !Dead) { uint s = next++; p = Pack(type, s, pay, off, len); infl[s] = new Out { P = p, At = Environment.TickCount64 }; Sent += len; }
+            }
+            if (p == null) { if (fail) Fail("the other side stopped acknowledging"); throw new IOException(Why == "" ? "closed" : Why); }
+            Tx(p);
+        }
+        public void Send(byte[] buf, int off, int len) { while (len > 0) { int n = Math.Min(len, Chunk); Emit(DATA, buf, off, n); off += n; len -= n; } }
+        public void SendFin() { Emit(FIN, null, 0, 0); lock (g) { finSent = true; } CheckDone(); }
+        // TCP semantics: each direction is closed by its own FIN; the line is finished when both are closed and everything we sent was acknowledged
+        void CheckDone() { bool done; lock (g) { done = finSent && finRcvd && infl.Count == 0; } if (done) Fail("done"); }
+        void SendAck() { uint a; lock (g) { a = expect - 1; sinceAck = 0; ackDue = false; } try { Tx(Pack(ACK, a, null, 0, 0)); } catch { } }
+        public void OnPacket(byte[] p)
+        {
+            if (Dead || p == null || p.Length < 5) return; byte type = p[0]; uint seq = SeqOf(p); LastRx = Environment.TickCount64;
+            if (type == ACK)
+            {
+                bool resend = false; Out first = null;
+                lock (g)
+                {
+                    var del = infl.Keys.Where(k => k <= seq).ToList(); foreach (var k in del) infl.Remove(k);
+                    if (del.Count > 0) { dupAcks = 0; lastAckSeen = seq; Monitor.PulseAll(g); }
+                    else if (infl.Count > 0 && seq == lastAckSeen && ++dupAcks == 3) { resend = true; first = infl.First().Value; }
+                    else if (seq != lastAckSeen) { lastAckSeen = seq; }
+                }
+                if (resend && first != null) { first.At = Environment.TickCount64; Resent++; try { Tx(first.P); } catch { } }
+                CheckDone();
+                return;
+            }
+            if (type != DATA && type != FIN) return;
+            bool needAck = false;
+            lock (g)
+            {
+                if (seq < expect) { Dups++; needAck = true; }
+                else if (seq == expect)
+                {
+                    q.Add(p); expect++; sinceAck++; byte[] nx;
+                    while (ooo.TryGetValue(expect, out nx)) { ooo.Remove(expect); q.Add(nx); expect++; sinceAck++; }
+                    if (sinceAck >= 4 || type == FIN) needAck = true; else ackDue = true;
+                }
+                else if (seq - expect <= 256) { if (!ooo.ContainsKey(seq)) ooo[seq] = p; needAck = true; }
+            }
+            if (needAck) SendAck();
+        }
+        void Consume()
+        {
+            try
+            {
+                foreach (var p in q.GetConsumingEnumerable())
+                {
+                    if (p[0] == FIN) { SendAck(); lock (g) { finRcvd = true; } var pf = PeerFin; if (pf != null) { try { pf(); } catch { } } CheckDone(); return; }
+                    Received += p.Length - 5; var d = Deliver; if (d != null) { var b = new byte[p.Length - 5]; Buffer.BlockCopy(p, 5, b, 0, b.Length); d(b); }
+                }
+            }
+            catch (Exception e) { Fail("delivery failed: " + e.Message); }
+        }
+        // called ~5x per second by the owner
+        public void Tick()
+        {
+            if (Dead) return; long now = Environment.TickCount64; List<Out> re = null;
+            bool ack; lock (g) { ack = ackDue; }
+            if (ack) SendAck();
+            lock (g)
+            {
+                foreach (var o in infl.Values)
+                {
+                    int rto = Math.Min(800 << Math.Min(o.Tries, 2), 3200);
+                    if (now - o.At > rto) { if (++o.Tries > 14) { Fail("no acknowledgement after 14 resends"); return; } o.At = now; if (re == null) re = new List<Out>(); re.Add(o); if (re.Count >= 8) break; }
+                }
+            }
+            if (re != null) foreach (var o in re) { Resent++; try { Tx(o.P); } catch { } }
+        }
+        public int InFlight { get { lock (g) return infl.Count; } }
+        public bool Flushed(int ms) { long end = Environment.TickCount64 + ms; lock (g) { while (infl.Count > 0 && !Dead && Environment.TickCount64 < end) Monitor.Wait(g, 100); return infl.Count == 0; } }
+    }
+
+    // ------------------------------------------------------------------ naming + broker list
+    public static class Names
+    {
+        // the "room" is derived from the pair code's key material: nobody without the pair code can compute (or guess) it
+        public static string Room(byte[] keys) { var k = new byte[32]; Buffer.BlockCopy(keys, 32, k, 0, 32); return Convert.ToHexString(HMACSHA256.HashData(k, Encoding.ASCII.GetBytes("xy70-room-v1"))).Substring(0, 32).ToLowerInvariant(); }
+        public static readonly string[] Defaults = { "broker.emqx.io:8883:tls", "broker.emqx.io:1883", "broker.hivemq.com:8883:tls", "broker.hivemq.com:1883", "test.mosquitto.org:1883" };
+        // "host:port[:tls]" list -> providers (same host = fall-back variants, in the order given)
+        public static List<KeyValuePair<string, List<Mqtt>>> Providers(IEnumerable<string> specs)
+        {
+            var res = new List<KeyValuePair<string, List<Mqtt>>>();
+            foreach (var raw in specs)
+            {
+                var s = (raw ?? "").Trim(); if (s == "") continue; int sl = s.IndexOf("://"); bool tls = false;
+                if (sl >= 0) { tls = s.StartsWith("tls") || s.StartsWith("ssl") || s.StartsWith("mqtts"); s = s.Substring(sl + 3); }
+                var a = s.Split(':'); int port; if (a.Length < 2 || !int.TryParse(a[1], out port) || port < 1 || port > 65535) continue;
+                if (a.Length > 2 && a[2].Equals("tls", StringComparison.OrdinalIgnoreCase)) tls = true;
+                var host = a[0]; int ix = res.FindIndex(x => x.Key == host);
+                if (ix < 0) { res.Add(new KeyValuePair<string, List<Mqtt>>(host, new List<Mqtt>())); ix = res.Count - 1; }
+                res[ix].Value.Add(new Mqtt(host, port, tls));
+            }
+            return res;
+        }
+        public static string[] Specs(string env) { return string.IsNullOrWhiteSpace(env) ? Defaults : env.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries); }
+    }
+
+    // ------------------------------------------------------------------ one broker connection kept alive (variants of a provider are tried in turn)
+    public sealed class Hold
+    {
+        readonly string host; readonly List<Mqtt> variants; readonly Func<Mqtt, bool> setup; readonly Action<Mqtt, string, byte[]> onMsg;
+        public volatile Mqtt Cur; public volatile string State = "idle"; volatile bool stop; Thread th; int good = 0; public Action<string> Log;
+        public Hold(string host, List<Mqtt> v, Func<Mqtt, bool> setup, Action<Mqtt, string, byte[]> onMsg) { this.host = host; variants = v; this.setup = setup; this.onMsg = onMsg; }
+        public string Host { get { return host; } }
+        public bool Up { get { var c = Cur; return c != null && c.Ready && !c.Dead; } }
+        public void Start() { if (th != null) return; th = new Thread(Run) { IsBackground = true, Name = "xy70-hold-" + host }; th.Start(); }
+        public void Stop() { stop = true; var c = Cur; if (c != null) c.Close(); }
+        void Run()
+        {
+            int back = 1000;
+            while (!stop)
+            {
+                bool ok = false; string err = "";
+                for (int i = 0; i < variants.Count && !stop; i++)
+                {
+                    var v0 = variants[(good + i) % variants.Count]; var m = new Mqtt(v0.Host, v0.Port, v0.Tls);
+                    try
+                    {
+                        State = "connecting " + m.Name; m.Connect(7000);
+                        m.OnMsg = (t, p) => onMsg(m, t, p);
+                        if (!setup(m)) { err = m.Name + ": subscribe refused"; m.Close(); continue; }
+                        Cur = m; good = (good + i) % variants.Count; ok = true; State = "ok " + m.Name; back = 1000;
+                        var lg = Log; if (lg != null) lg("relay broker connected: " + m.Name);
+                        break;
+                    }
+                    catch (Exception e) { err = e.Message; m.Close(); }
+                }
+                if (!ok) { State = "fail " + err; for (int i = 0; i < back / 100 && !stop; i++) Thread.Sleep(100); back = Math.Min(back * 2, 20000); continue; }
+                var cur = Cur;
+                while (!stop && cur != null && !cur.Dead) Thread.Sleep(200);
+                if (!stop) { State = "lost " + (cur != null ? cur.Name : ""); Thread.Sleep(500); }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ a TCP socket <-> Chan pump (one tunnelled line). Used by both ends.
+    public sealed class Line
+    {
+        public readonly string Sid; public readonly Chan Ch = new Chan(); public Socket Sock; public Mqtt Via; public long Born = Environment.TickCount64;
+        int closed; public Action<Line> OnClosed; Thread th;
+        public Line(string sid) { Sid = sid; }
+        public bool Closed { get { return closed != 0; } }
+        public void Run(Socket s)
+        {
+            Sock = s; try { s.NoDelay = true; } catch { }
+            Ch.Deliver = b => { int o = 0; while (o < b.Length) { int n = s.Send(b, o, b.Length - o, SocketFlags.None); if (n <= 0) throw new IOException("socket closed"); o += n; } };
+            Ch.Closed = () => Close("chan: " + Ch.Why);
+            Ch.PeerFin = () => { try { s.Shutdown(SocketShutdown.Send); } catch { } };
+            Ch.Start();
+            th = new Thread(() =>
+            {
+                var buf = new byte[Chan.Chunk];
+                try
+                {
+                    while (closed == 0)
+                    {
+                        int n = s.Receive(buf);
+                        if (n <= 0) { if (!Ch.Dead) Ch.SendFin(); return; }
+                        Ch.Send(buf, 0, n);
+                    }
+                }
+                catch { Close("socket error"); }
+            }) { IsBackground = true, Name = "xy70-line-rx" };
+            th.Start();
+        }
+        public void Close(string why)
+        {
+            if (Interlocked.Exchange(ref closed, 1) != 0) return;
+            if (!Ch.Dead) Ch.Abort(why);
+            try { if (Sock != null) Sock.Close(); } catch { }
+            var h = OnClosed; if (h != null) { try { h(this); } catch { } }
+        }
+    }
+
+    // ------------------------------------------------------------------ Gate (master side): accepts tunnelled lines from the brokers and connects each to the local hub
+    public sealed class Gate
+    {
+        readonly byte[] keys; readonly string room; readonly int hubPort; readonly HashSet<int> allow = new HashSet<int>();
+        readonly List<Hold> holds = new List<Hold>(); readonly ConcurrentDictionary<string, Line> lines = new ConcurrentDictionary<string, Line>();
+        volatile bool stop; Thread tk;
+        public int MaxLines = 48; public long Opened, Refused; public readonly ConcurrentQueue<string> Events = new ConcurrentQueue<string>();
+        public Gate(byte[] keys, int hubPort, IEnumerable<string> specs)
+        {
+            this.keys = keys; this.hubPort = hubPort; room = Names.Room(keys); allow.Add(hubPort);
+            foreach (var p in Names.Providers(specs)) { var h = new Hold(p.Key, p.Value, Setup, OnMsg); h.Log = Ev; holds.Add(h); }
+        }
+        public string Room { get { return room; } }
+        public void Allow(int port) { lock (allow) allow.Add(port); }
+        void Ev(string t) { Events.Enqueue(t); if (Events.Count > 100) { string x; Events.TryDequeue(out x); } }
+        bool Setup(Mqtt m) { return m.Subscribe("xy70/" + room + "/s/+/+", 6000); }
+        public void Start()
+        {
+            foreach (var h in holds) h.Start();
+            tk = new Thread(Tick) { IsBackground = true, Name = "xy70-gate-tick" }; tk.Start();
+        }
+        public void Stop() { stop = true; foreach (var h in holds) h.Stop(); foreach (var l in lines.Values) l.Close("gate stopped"); }
+        public int Active { get { return lines.Count; } }
+        public int Up { get { return holds.Count(h => h.Up); } }
+        public string[] Status() { return holds.Select(h => h.Host + ": " + h.State).ToArray(); }
+        void Tick()
+        {
+            while (!stop)
+            {
+                Thread.Sleep(200);
+                foreach (var kv in lines.ToArray())
+                {
+                    var l = kv.Value; if (l.Closed) { Line x; lines.TryRemove(kv.Key, out x); continue; }
+                    l.Ch.Tick();
+                    if (Environment.TickCount64 - l.Ch.LastRx > 120000) l.Close("idle 120 s");
+                }
+            }
+        }
+        void Reply(Mqtt via, string sid, byte type, string text)
+        {
+            var b = Encoding.UTF8.GetBytes(text ?? ""); var p = new byte[5 + b.Length]; p[0] = type; Buffer.BlockCopy(b, 0, p, 5, b.Length);
+            try { via.Publish("xy70/" + room + "/m/" + sid, p); } catch { }
+        }
+        void OnMsg(Mqtt m, string topic, byte[] p)
+        {
+            if (p.Length < 5) return; var seg = topic.Split('/'); if (seg.Length != 5 || seg[1] != room || seg[2] != "s") return;
+            string sid = seg[3] + "/" + seg[4]; if (!Valid(seg[3]) || !Valid(seg[4])) return; byte type = p[0];
+            if (type == 1)
+            {
+                Line ex; if (lines.TryGetValue(sid, out ex)) { Reply(ex.Via, sid, 2, "ok"); return; }
+                int port = p.Length >= 7 ? (p[5] << 8) | p[6] : hubPort; if (port == 0) port = hubPort;
+                bool okp; lock (allow) okp = allow.Contains(port);
+                if (!okp) { Refused++; Reply(m, sid, 7, "port not allowed"); return; }
+                if (lines.Count >= MaxLines) { Refused++; Reply(m, sid, 7, "too many lines"); return; }
+                var ln = new Line(sid) { Via = m }; if (!lines.TryAdd(sid, ln)) return;
+                ln.OnClosed = l => { Line x; lines.TryRemove(l.Sid, out x); Reply(l.Via, l.Sid, 7, "closed"); };
+                new Thread(() =>
+                {
+                    try
+                    {
+                        var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); s.NoDelay = true;
+                        s.Connect(IPAddress.Loopback, port);
+                        ln.Ch.Tx = pk => ln.Via.Publish("xy70/" + room + "/m/" + sid, pk);
+                        ln.Run(s); Interlocked.Increment(ref Opened); Reply(m, sid, 2, "ok");
+                        Ev("relay line opened: " + sid + " via " + m.Name);
+                    }
+                    catch (Exception e) { Line x; lines.TryRemove(sid, out x); Reply(m, sid, 7, "hub refused: " + e.Message); }
+                }) { IsBackground = true }.Start();
+                return;
+            }
+            Line l2;
+            if (!lines.TryGetValue(sid, out l2)) { if (type == Chan.DATA || type == Chan.FIN) Reply(m, sid, 7, "unknown line"); return; }
+            if (type == 7) { l2.Close("slave closed"); return; }
+            if (type == Chan.DATA || type == Chan.FIN || type == Chan.ACK) { if (l2.Ch.Tx != null) l2.Ch.OnPacket(p); }
+        }
+        public static bool Valid(string s) { if (s.Length < 4 || s.Length > 32) return false; foreach (var c in s) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false; return true; }
+    }
+
+    // ------------------------------------------------------------------ Dock (slave side): Open() returns an ordinary connected loopback socket whose far end is the master's hub
+    public sealed class Dock
+    {
+        readonly string room; readonly string tag; readonly List<Hold> holds = new List<Hold>(); readonly ConcurrentDictionary<string, Line> lines = new ConcurrentDictionary<string, Line>();
+        readonly ConcurrentDictionary<string, ManualResetEventSlim> waits = new ConcurrentDictionary<string, ManualResetEventSlim>();
+        readonly ConcurrentDictionary<string, string> opened = new ConcurrentDictionary<string, string>();
+        volatile bool stop, started; Thread tk; readonly object sl = new object();
+        public long Opens, Fails; public volatile string LastErr = ""; public readonly ConcurrentQueue<string> Events = new ConcurrentQueue<string>(); public volatile string Via = "";
+        public Dock(byte[] keys, IEnumerable<string> specs)
+        {
+            room = Names.Room(keys); tag = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+            foreach (var p in Names.Providers(specs)) { var h = new Hold(p.Key, p.Value, Setup, OnMsg); h.Log = Ev; holds.Add(h); }
+        }
+        void Ev(string t) { Events.Enqueue(t); if (Events.Count > 100) { string x; Events.TryDequeue(out x); } }
+        bool Setup(Mqtt m) { return m.Subscribe("xy70/" + room + "/m/" + tag + "/+", 6000); }
+        public string[] Status() { return holds.Select(h => h.Host + ": " + h.State).ToArray(); }
+        public int Up { get { return holds.Count(h => h.Up); } }
+        public int Active { get { return lines.Count; } }
+        public Func<int, Socket> HubOpener() { return ms => Open(0, ms); }
+        public Func<int, Socket> PortOpener(int ms) { return port => Open(port, ms); }
+        public void Warm()
+        {
+            lock (sl) { if (started) return; started = true; foreach (var h in holds) h.Start(); tk = new Thread(Tick) { IsBackground = true, Name = "xy70-dock-tick" }; tk.Start(); }
+        }
+        public void Stop() { stop = true; foreach (var h in holds) h.Stop(); foreach (var l in lines.Values) l.Close("dock stopped"); }
+        void Tick()
+        {
+            while (!stop)
+            {
+                Thread.Sleep(200);
+                foreach (var kv in lines.ToArray())
+                {
+                    var l = kv.Value; if (l.Closed) { Line x; lines.TryRemove(kv.Key, out x); continue; }
+                    l.Ch.Tick(); if (Environment.TickCount64 - l.Ch.LastRx > 120000) l.Close("idle 120 s");
+                }
+            }
+        }
+        void OnMsg(Mqtt m, string topic, byte[] p)
+        {
+            if (p.Length < 5) return; var seg = topic.Split('/'); if (seg.Length != 5 || seg[1] != room || seg[2] != "m" || seg[3] != tag) return;
+            string sid = seg[3] + "/" + seg[4]; byte type = p[0];
+            if (type == 2) { ManualResetEventSlim w; if (waits.TryGetValue(sid, out w)) { opened[sid] = m.Name; Via = m.Name; w.Set(); } return; }
+            if (type == 7)
+            {
+                string why = p.Length > 5 ? Encoding.UTF8.GetString(p, 5, p.Length - 5) : "";
+                ManualResetEventSlim w; if (waits.TryGetValue(sid, out w)) { opened[sid] = "ERR:" + why; w.Set(); }
+                Line l; if (lines.TryGetValue(sid, out l)) l.Close("master: " + why); return;
+            }
+            Line l2; if (lines.TryGetValue(sid, out l2) && (type == Chan.DATA || type == Chan.FIN || type == Chan.ACK)) l2.Ch.OnPacket(p);
+        }
+        // returns a connected socket; its other end is the master's hub (port 0 = the hub itself)
+        public Socket Open(int port, int timeoutMs)
+        {
+            Warm(); long end = Environment.TickCount64 + timeoutMs;
+            string sid = tag + "/" + Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+            var ev = new ManualResetEventSlim(false); waits[sid] = ev; Mqtt via = null;
+            try
+            {
+                var open = new byte[7]; open[0] = 1; open[5] = (byte)(port >> 8); open[6] = (byte)port;
+                string topic = "xy70/" + room + "/s/" + sid; int round = 0;
+                while (Environment.TickCount64 < end && !stop)
+                {
+                    foreach (var h in holds) { var m = h.Cur; if (m != null && m.Ready && !m.Dead) { try { m.Publish(topic, open); } catch { } } }
+                    if (ev.Wait(round++ == 0 ? 1500 : 1800)) break;
+                }
+                string r; if (!opened.TryRemove(sid, out r)) { Fails++; LastErr = holds.Any(h => h.Up) ? "the master did not answer through the relay (is it running? same pair code?)" : "no relay broker is reachable from this PC: " + string.Join("; ", Status()); throw new Exception(LastErr); }
+                if (r.StartsWith("ERR:")) { Fails++; LastErr = "the master refused the relay line: " + r.Substring(4); throw new Exception(LastErr); }
+                foreach (var h in holds) { var m = h.Cur; if (m != null && m.Name == r) via = m; }
+                if (via == null || via.Dead) { Fails++; LastErr = "the relay broker line closed"; throw new Exception(LastErr); }
+            }
+            finally { ManualResetEventSlim x; waits.TryRemove(sid, out x); }
+            var ln = new Line(sid) { Via = via };
+            ln.Ch.Tx = pk => ln.Via.Publish("xy70/" + room + "/s/" + sid, pk);
+            lines[sid] = ln;
+            var lsn = new TcpListener(IPAddress.Loopback, 0); lsn.Start(1);
+            try
+            {
+                var c = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); c.NoDelay = true;
+                c.Connect(lsn.LocalEndpoint); var srv = lsn.AcceptSocket();
+                ln.OnClosed = l => { Line x; lines.TryRemove(l.Sid, out x); try { l.Via.Publish("xy70/" + room + "/s/" + l.Sid, new byte[] { 7, 0, 0, 0, 0 }); } catch { } };
+                ln.Run(srv); Opens++; Ev("relay line open via " + via.Name);
+                return c;
+            }
+            finally { lsn.Stop(); }
+        }
+    }
+
+    // ------------------------------------------------------------------ self-check helpers (used by /test70 only)
+    public static class Check
+    {
+        // two Chans wired through a hostile "mailbox": drop / duplicate / reorder / delay
+        public static string Lossy(int dropPct, int dupPct, int reorderPct, int total, int seed)
+        {
+            var sw0 = System.Diagnostics.Stopwatch.StartNew(); var rnd = new Random(seed); var a = new Chan(); var b = new Chan(); var ms = new MemoryStream(); var gate = new object();
+            var data = new byte[total]; new Random(seed + 1).NextBytes(data);
+            var back = new MemoryStream(); var data2 = new byte[total / 2]; new Random(seed + 2).NextBytes(data2);
+            Action<Chan, byte[]> wire = (to, p) =>
+            {
+                bool drop, dup, re; int dly; lock (gate) { drop = rnd.Next(100) < dropPct; dup = rnd.Next(100) < dupPct; re = rnd.Next(100) < reorderPct; dly = re ? rnd.Next(5, 120) : 0; }
+                if (drop) return;
+                Action go = () => { if (dly > 0) Thread.Sleep(dly); to.OnPacket((byte[])p.Clone()); };
+                ThreadPool.QueueUserWorkItem(_ => go()); if (dup) ThreadPool.QueueUserWorkItem(_ => go());
+            };
+            a.Tx = p => wire(b, p); b.Tx = p => wire(a, p);
+            b.Deliver = x => { lock (ms) ms.Write(x, 0, x.Length); }; a.Deliver = x => { lock (back) back.Write(x, 0, x.Length); };
+            var fa = new ManualResetEventSlim(false); var fb = new ManualResetEventSlim(false);
+            b.Closed = () => { fb.Set(); }; a.Closed = () => { fa.Set(); }; a.Start(); b.Start();
+            var stop = false; var tk = new Thread(() => { while (!stop) { Thread.Sleep(100); a.Tick(); b.Tick(); } }) { IsBackground = true }; tk.Start();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var t1 = new Thread(() => { try { a.Send(data, 0, data.Length); a.SendFin(); } catch { } }); var t2 = new Thread(() => { try { while (true) { lock (ms) if (ms.Length >= total) break; Thread.Sleep(20); } b.Send(data2, 0, data2.Length); b.SendFin(); } catch { } }); t1.Start(); t2.Start();
+            bool ok = fb.Wait(90000) && fa.Wait(30000); stop = true; t1.Join(2000); t2.Join(2000);
+            bool same = ok && ms.ToArray().SequenceEqual(data) && back.ToArray().SequenceEqual(data2);
+            return (same ? "OK" : "BAD") + " ms=" + sw.ElapsedMilliseconds + " resent=" + (a.Resent + b.Resent) + " dups=" + (a.Dups + b.Dups) + " recv=" + ms.Length + "/" + total + " back=" + back.Length + "/" + data2.Length + (ok ? "" : " (timeout) a=" + a.Why + " b=" + b.Why);
+        }
+        // a tiny echo server on loopback (the "hub")
+        public static TcpListener Echo(out int port, int delayMs)
+        {
+            var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); port = ((IPEndPoint)l.LocalEndpoint).Port;
+            new Thread(() => { while (true) { Socket c; try { c = l.AcceptSocket(); } catch { return; } new Thread(() => { var buf = new byte[65536]; try { int n; while ((n = c.Receive(buf)) > 0) { if (delayMs > 0) Thread.Sleep(delayMs); int o = 0; while (o < n) o += c.Send(buf, o, n - o, SocketFlags.None); } } catch { } try { c.Close(); } catch { } }) { IsBackground = true }.Start(); } }) { IsBackground = true }.Start();
+            return l;
+        }
+        // push `total` bytes through a socket and read them back; returns "OK ms" or a reason
+        public static string RoundTrip(Socket s, int total, int seed)
+        {
+            var data = new byte[total]; new Random(seed).NextBytes(data); var got = new byte[total]; var sw = System.Diagnostics.Stopwatch.StartNew();
+            var w = new Thread(() => { try { int o = 0; while (o < total) { int n = Math.Min(30000, total - o); s.Send(data, o, n, SocketFlags.None); o += n; } } catch { } }) { IsBackground = true }; w.Start();
+            int r = 0; s.ReceiveTimeout = 60000;
+            try { while (r < total) { int n = s.Receive(got, r, total - r, SocketFlags.None); if (n <= 0) break; r += n; } } catch (Exception e) { return "ERR " + e.Message + " got " + r; }
+            return (r == total && got.SequenceEqual(data)) ? "OK " + sw.ElapsedMilliseconds + " ms" : "BAD got " + r + "/" + total;
+        }
+    }
+}
+'@
+$xyL70pre = @'
+# CU 70.0 = 69.0 + "reach the master from any network" (not bigger: one more thin layer, same exit - CU70=off = exactly 69.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 69.0 layers and the file channel's wire protocol: the same. What was found in the engine's own source (cu45.cs) and in the 63.0 relay:
+#   (1) Two PCs on DIFFERENT networks that cannot reach each other directly (both behind a carrier NAT / CGNAT, no router access, no VPN) had NO path at all: every address the slave tried timed out
+#       and the slave kept showing "the master closed the connection ...". 70.0 adds an ENCRYPTED RELAY: both PCs only make OUTGOING connections to a public MQTT mailbox (broker.emqx.io, broker.hivemq.com,
+#       test.mosquitto.org - the same kind of public service the web part of this repo already uses), derived "room" = HMAC of the pair code, so only holders of the pair code can even find it.
+#       Everything that crosses the mailbox is still the engine's own AES-256-CBC + HMAC-SHA256 frames (end to end between the two PCs); the relay only moves opaque bytes,
+#       with sequence numbers, acknowledgements, retransmission and flow control (a reliable ordered stream on top of an unreliable mailbox). Direct paths (LAN / VPN / public IP) are still tried first and win when they work.
+#   (2) A PC whose clock (or time zone) differs by more than 5 minutes from the master was dropped by the master WITHOUT a word -> same message on the slave. Now the master answers (sealed, so only a holder of the
+#       pair code can read it) with its own time; the slave corrects its timestamps by the difference and reconnects at once. The master's 5-minute replay window is unchanged.
+#   (3) The slave's hello waited only 8 s for the answer; a slow path (relay set-up) needs more: 16 s. The error text now says what is really possible.
+# Safety: like 69.0, the engine C# text is edited in memory with exact matches that must hit exactly ONCE each (else nothing is changed), compiled before use (else the 69.0 text is put back).
+# Commands: /cu70 (state)  /test70 (self-test)   env: CU70=off, CU70_RELAY=off (clock fix only), CU70_BROKERS="host:port[:tls],host:port" (own broker)
+
+$script:C70 = @{ On = ($env:CU70 -ne 'off'); Ver = '70.0'; Applied = $false; Why = ''; Hits = [ordered]@{}; Relay = $false; RelayWhy = ''; Gate = $null; Dock = $null; Cs = $false }
+
+function XY70-Edits {
+    return @(
+        @{ Name = 'wire: the clock correction learned from the master'
+           Old = 'public static long NowMs() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }'
+           New = 'public static long Skew; public static long NowMs() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }' },
+        @{ Name = 'hub: a different clock is told the master time (sealed) instead of being dropped silently'
+           Old = 'long ts = Wire.Lng(req, "ts"); if (Math.Abs(Wire.NowMs() - ts) > 300000) { Warn(peer, "its clock differs from this PC by " + Math.Round(Math.Abs(Wire.NowMs() - ts) / 60000.0) + " minutes (max 5) - set the date/time automatically on both PCs"); break; }'
+           New = 'long ts = Wire.Lng(req, "ts"); if (Math.Abs(Wire.NowMs() - ts) > 300000) { Warn(peer, "its clock differs from this PC by " + Math.Round(Math.Abs(Wire.NowMs() - ts) / 60000.0) + " minutes (max 5) - it is told the time and corrects itself (70.0)"); try { var ck = new JsonObject(); ck["ok"] = false; ck["error"] = "clock"; ck["now"] = Wire.NowMs(); ck["rid"] = Wire.Str(req, "rid"); Wire.WriteFrame(ns, Wire.Seal(keys, Encoding.UTF8.GetBytes(ck.ToJsonString()), "m2c")); } catch { } break; }' },
+        @{ Name = 'slave: timestamps carry the learned correction'
+           Old = 'o["ts"] = Wire.NowMs();'
+           New = 'o["ts"] = Wire.NowMs() + Wire.Skew;' },
+        @{ Name = 'slave: learn the correction from the sealed clock answer and reconnect'
+           Old = 'if (!Wire.Bool(r, "ok")) throw new Exception(Wire.Str(r, "error"));'
+           New = 'if (!Wire.Bool(r, "ok") && Wire.Str(r, "error") == "clock" && Wire.Lng(r, "now") > 0) { Wire.Skew = Wire.Lng(r, "now") - Wire.NowMs(); throw new Exception("this PC clock differs from the master by " + Math.Round(Math.Abs(Wire.Skew) / 60000.0) + " min - corrected automatically, reconnecting"); } if (!Wire.Bool(r, "ok")) throw new Exception(Wire.Str(r, "error"));' },
+        @{ Name = 'slave: the hello may take 16 s (a relay line needs a moment to be set up)'
+           Old = 'var r = Call(hello, 8000);'
+           New = 'var r = Call(hello, 16000);' },
+        @{ Name = 'slave: the closed-connection message names the real causes'
+           Old = 'the master closed the connection (it was stopped - or the pair code is wrong - or the PC clocks differ by more than 5 minutes)'
+           New = 'the master closed the connection (the master was stopped, or the pair code is wrong, or the master is an older version - the master console line that starts with a PC at ... was refused says which)' }
+    )
+}
+# pure: all edits or none (same rule as 69.0)
+function XY70-Edit([string]$src, $edits) {
+    $hits = [ordered]@{}; $bad = ''
+    foreach ($e in $edits) {
+        $n = 0; $i = 0; $len = ([string]$e.Old).Length
+        while (($i = $src.IndexOf([string]$e.Old, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $len }
+        $hits[[string]$e.Name] = $n
+        if ($n -ne 1 -and -not $bad) { $bad = [string]$e.Name + ' (found ' + $n + ' times, expected 1)' }
+    }
+    if ($bad) { return @{ Ok = $false; New = $src; Why = $bad; Hits = $hits } }
+    $out = $src
+    foreach ($e in $edits) { $k = $out.IndexOf([string]$e.Old, [StringComparison]::Ordinal); $out = $out.Substring(0, $k) + [string]$e.New + $out.Substring($k + ([string]$e.Old).Length) }
+    return @{ Ok = $true; New = $out; Why = ''; Hits = $hits }
+}
+function XY70-EditText([string]$txt) {
+    if (-not $script:C70.On) { return @{ Ok = $false; New = $txt; Why = 'CU70=off'; Hits = [ordered]@{} } }
+    return (XY70-Edit $txt (XY70-Edits))
+}
+# used only when the 69.0 layer did not compile the engine (CU69=off or its edits did not match): the 70.0 edits alone
+function XY70-ApplyAlone {
+    $c = $script:C70
+    if ('CU45.Hub' -as [type]) { if (-not $c.Why) { $c.Why = 'the engine core was already compiled in this session' }; return $false }
+    $orig = [string]$script:C45Cs
+    $r = XY70-EditText $orig; $c.Hits = $r.Hits
+    if (-not $r.Ok) { $c.Why = 'engine text is not the expected one: ' + $r.Why; return $false }
+    $script:C45Cs = $r.New
+    $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -or -not ([CU45.Wire].GetField('Skew'))) { $script:C45Cs = $orig; $c.Why = 'the edited engine text did not compile'; return $false }
+    $c.Applied = $true; return $true
+}
+'@
+$xyL70 = @'
+# CU 70.0 (part 2): the relay itself + commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
+$script:C70O = @{
+    'CU45-StartMaster' = ${function:CU45-StartMaster}; 'CU45-Stop' = ${function:CU45-Stop}; 'CU45-Tick' = ${function:CU45-Tick}; 'CUV-ReadTask' = ${function:CUV-ReadTask}
+    'XY63-ParseJoin' = ${function:XY63-ParseJoin}; 'XY63-Probe' = ${function:XY63-Probe}; 'XY63-Zh' = ${function:XY63-Zh}; 'XY63-Announce' = ${function:XY63-Announce}; 'XY63-Status' = ${function:XY63-Status}
+}
+function XY70-Say([string]$t, [string]$c = 'DarkCyan') { try { CU-Say $t $c } catch { Write-Host $t } }
+function XY70-Specs { return , ([string[]][Xy70.Names]::Specs([string]$env:CU70_BROKERS)) }
+
+# ---- master: the gate (lines from the brokers -> the local hub; the file channel port is allowed too)
+function XY70-GateStart {
+    $z = $script:C70; $h = $script:C45.Hub
+    if (-not $z.Relay -or -not $h -or $z.Gate) { return }
+    $g = [Xy70.Gate]::new([byte[]]$h.KeyBytes, [int]$h.Port, (XY70-Specs))
+    try { $dp = [int]$script:C65.DepotPort; if ($dp -gt 0) { $g.Allow($dp) } } catch { }
+    $g.Start(); $z.Gate = $g
+}
+function CU45-StartMaster {
+    & $script:C70O['CU45-StartMaster']
+    try {
+        if ($script:C70.Relay -and $script:C45.Hub) {
+            XY70-GateStart
+            XY70-Say '  CU 70.0 master: encrypted relay ON - a slave on ANY network only needs the pair code (no public IP, no port forwarding, no VPN). Direct paths still win when they work.' 'DarkCyan'
+        }
+    } catch { XY70-Say ('  CU 70.0: the relay did not start, direct connections still work: ' + $_.Exception.Message) 'Yellow' }
+}
+function CU45-Stop {
+    try { if ($script:C70.Gate) { $script:C70.Gate.Stop(); $script:C70.Gate = $null } } catch { }
+    try { if ($script:C70.Dock) { $script:C70.Dock.Stop(); $script:C70.Dock = $null } } catch { }
+    & $script:C70O['CU45-Stop']
+}
+
+# ---- slave: the relay (63.0 Link) gets the relay as its fall-back path; the file channel too
+function XY70-Attach([string]$code) {
+    $z = $script:C70; $l = $script:C63.Link
+    if (-not $z.Relay -or -not $l -or -not $code) { return $false }
+    if (-not (XY63-Core)) { return $false }
+    $keys = [byte[]][CU45.Wire]::Keys($code)
+    $d = [Xy70.Dock]::new($keys, (XY70-Specs)); $z.Dock = $d
+    $l.Fallback = $d.HubOpener()
+    if ('Xy65.Courier' -as [type]) { try { [Xy65.Courier]::Tunnel = $d.PortOpener(9000) } catch { } }
+    return $true
+}
+# an address is now optional (the relay needs only the pair code); a typed address that is invalid is still an error
+function XY63-ParseJoin([string]$ipText, [string]$pairText) {
+    $r = & $script:C70O['XY63-ParseJoin'] $ipText $pairText
+    if ($script:C70.Relay -and $r.Code -and $r.Error -like '请填写主机地址*') { return [pscustomobject]@{ Code = $r.Code; Targets = @(); Error = '' } }
+    return $r
+}
+function XY63-Zh([string]$e) {
+    if ($e -match '^reached the master through the encrypted relay \((.*)\) in (\d+) ms') { return ('已通过加密中继连上主机（' + $Matches[1] + '），握手 ' + $Matches[2] + ' ms —— 不在同一个网络也能用；直连一旦可用会自动改走直连') }
+    if ($e -match '^no master address answered within (\d+) s: (.*)$' -and $script:C70.Relay) { $x = & $script:C70O['XY63-Zh'] $e; return ($x + ' | 加密中继也没有接通（主机是否已用 70.0 启动？两台电脑是否都能上网？）') }
+    return (& $script:C70O['XY63-Zh'] $e)
+}
+# the test button: direct addresses first (as before), then the relay
+function XY63-Probe([string]$ipText, [string]$pairText) {
+    $z = $script:C70
+    $j = XY63-ParseJoin $ipText $pairText
+    if ($j.Error -or -not $z.Relay) { return (& $script:C70O['XY63-Probe'] $ipText $pairText) }
+    $lines = [Collections.Generic.List[string]]::new(); $ok = $false
+    if (@($j.Targets).Count -gt 0) { $r = & $script:C70O['XY63-Probe'] $ipText $pairText; foreach ($x in @($r.lines)) { $lines.Add([string]$x) }; $ok = [bool]$r.ok }
+    else { $lines.Add('没有填主机地址：这次只测试加密中继（不同网络时这样就够了）。') }
+    if (-not (XY63-Core)) { return [pscustomobject]@{ ok = $ok; lines = @($lines) } }
+    $lines.Add('正在测试加密中继（经公共 MQTT 服务器转发；内容仍由配对码端到端加密，服务器只看到密文；最多约 15 秒）…')
+    $d = $null; $rok = $false
+    try {
+        $keys = [byte[]][CU45.Wire]::Keys($j.Code); $d = [Xy70.Dock]::new($keys, (XY70-Specs)); $sw = [Diagnostics.Stopwatch]::StartNew()
+        $s = $d.Open(0, 12000); $open = [int]$sw.ElapsedMilliseconds
+        $au = XY63-Auth $s $keys
+        if ($au.Ok) { $rok = $true; $lines.Add('✓ 加密中继可用：建立线路 ' + $open + ' ms，往返 ' + $au.Ms + ' ms，经 ' + $d.Via + '，配对码正确') }
+        else { $lines.Add('✗ 中继线路通了，但主机拒绝或没有回答：配对码不对，或主机不是 70.0 / 还没启动') }
+    } catch { $lines.Add('✗ 加密中继不可用：' + $_.Exception.Message) }
+    finally { if ($d) { try { $d.Stop() } catch { } } }
+    $ok = ($ok -or $rok)
+    if ($rok -and -not [bool]($lines -match '^✓ .*可以加入')) { $lines.Add('结论：可以连接。点“加入主机”即可（不在同一网络时自动走加密中继，在同一网络时自动走直连）。') }
+    return [pscustomobject]@{ ok = $ok; lines = @($lines) }
+}
+
+# ---- messages in the console (relay events, clock corrections)
+function CU45-Tick {
+    & $script:C70O['CU45-Tick']
+    try {
+        $z = $script:C70
+        if ([CU45.Wire]::Skew -ne 0 -and ('Xy65.W' -as [type])) { try { [Xy65.W]::Skew = [CU45.Wire]::Skew } catch { } }
+        foreach ($o in @($z.Gate, $z.Dock)) { if ($o) { $e = $null; while ($o.Events.TryDequeue([ref]$e)) { XY70-Say ('  [relay] ' + $e) 'DarkGray' } } }
+        $l = $script:C63.Link
+        if ($l -and $z.Dock -and $l.Via -eq 'relay' -and -not $z.Told) { $z.Told = $true; XY70-Say '  [relay] 这台从机正在走加密中继（和主机不在同一个网络，或直连不通）。' 'Cyan' }
+    } catch { }
+}
+function XY63-Announce {
+    & $script:C70O['XY63-Announce']
+    try {
+        $z = $script:C70
+        if ($z.Relay -and [string]$script:C45.Role -eq 'master') { XY70-Say '  [net] 跨网络加密中继已开启：从机即使和主机不在同一个网络、没有公网 IP，只填配对码也能连上（直连可用时自动走直连）。' 'Cyan' }
+        elseif ($z.Relay -and [string]$script:C45.Role -eq 'slave') { XY70-Say '  [net] 从机：先试直连，直连不通时自动走加密中继，不需要和主机在同一个网络。' 'Cyan' }
+    } catch { }
+}
+
+# ---- /cu70
+function CU70-Status {
+    $z = $script:C70
+    CU-Say ('  CU 70.0 跨网络: ' + $(if (-not $z.On) { '关闭 (CU70=off,与 69.0 相同)' } else { '时钟自动校准 ' + $(if ($z.Applied) { '已启用' } else { '未启用 - ' + $z.Why }) + ';加密中继 ' + $(if ($z.Relay) { '已启用' } else { '未启用 - ' + $z.RelayWhy }) })) 'Cyan'
+    if ($z.Gate) { CU-Say ('    主机网关: 在线的中继服务器 ' + $z.Gate.Up + ' 个,当前中继线路 ' + $z.Gate.Active + ',累计 ' + $z.Gate.Opened + ',拒绝 ' + $z.Gate.Refused) 'Gray'; foreach ($s in $z.Gate.Status()) { CU-Say ('      ' + $s) 'DarkGray' } }
+    if ($z.Dock) { CU-Say ('    从机码头: 在线的中继服务器 ' + $z.Dock.Up + ' 个,当前线路 ' + $z.Dock.Active + ',累计打开 ' + $z.Dock.Opens + ',失败 ' + $z.Dock.Fails + $(if ($z.Dock.LastErr) { ',最近: ' + $z.Dock.LastErr } else { '' })) 'Gray'; foreach ($s in $z.Dock.Status()) { CU-Say ('      ' + $s) 'DarkGray' } }
+    $l = $script:C63.Link; if ($l) { CU-Say ('    从机中继 Link: 路径 ' + $(if ($l.Via) { $l.Via } else { '-' }) + ',直连失败 ' + $l.DirectFails + ' 次,走加密中继 ' + $l.RelayOk + ' 次') 'Gray' }
+    CU-Say ('    时钟校正: ' + [Math]::Round([CU45.Wire]::Skew / 1000.0, 1) + ' s') 'Gray'
+    CU-Say '  命令: /cu70   /test70   关闭: CU70=off   只关中继: CU70_RELAY=off   自备服务器: CU70_BROKERS="host:port[:tls],host:port"' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C70O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu70|test70)(\s|$)') { try { if ($line -match '^/test70') { [void](CU70-SelfTest) } else { CU70-Status } } catch { CU-Say ('  cu70: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test70   or   $env:CU70_TEST = '1'   (loopback + the real public brokers when reachable; no desktop, no browser)
+function CU70-SelfTest {
+    $z = $script:C70; $tally = @{ Ok = 0; Bad = 0; Skip = 0 }
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $fin = { CU-Say ('CU 70.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed' + $(if ($tally.Skip) { ', ' + $tally.Skip + ' skipped' } else { '' })) $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    CU-Say 'CU 70.0 self-test (clock correction, reliable stream over a lossy mailbox, encrypted relay through the real public brokers, security)' 'Cyan'
+    $ed = XY70-Edits
+    if ($z.Applied) { & $t 'engine: every 70.0 edit matched exactly once in the real engine text' ($z.Hits.Count -eq $ed.Count -and @($z.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0) (($z.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ') }
+    $probe = 'AAA ' + $ed[0].Old + ' BBB'
+    $few = XY70-Edit $probe $ed; & $t 'edit: a missing anchor changes NOTHING (all or none)' (-not $few.Ok -and $few.New -ceq $probe)
+    $dup = XY70-Edit ('x ' + $ed[2].Old + ' y ' + $ed[2].Old) @($ed[2]); & $t 'edit: an anchor found twice changes NOTHING' (-not $dup.Ok -and $dup.New -ceq ('x ' + $ed[2].Old + ' y ' + $ed[2].Old))
+    if (-not ('Xy70.Chan' -as [type])) { & $t 'the relay core (C#) is compiled' $false $z.RelayWhy; return (& $fin) }
+    # --- the reliable stream: loss, duplicates, reordering; both directions; byte for byte
+    foreach ($c in @(@(0, 0, 0, 300000, 11), @(15, 8, 25, 400000, 12), @(30, 15, 40, 150000, 13))) {
+        $res = [string][Xy70.Check]::Lossy($c[0], $c[1], $c[2], $c[3], $c[4])
+        & $t ('stream: drop ' + $c[0] + '% / duplicate ' + $c[1] + '% / reorder ' + $c[2] + '% - ' + $c[3] + ' bytes there, half back, identical') ($res -like 'OK*') $res
+    }
+    if (-not $z.Applied) { CU-Say ('  SKIP  the engine core is not patched (' + $z.Why + ') - the scenarios below need it. That state is exactly 69.0.') 'Yellow'; $tally.Skip++; return (& $fin) }
+    $info = '{"name":"T70-SLAVE","os":"Test","cores":2,"mem":4,"win":false,"hasKey":true,"tags":["gui"]}'
+    $wait = { param([scriptblock]$cond, [int]$ms) $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not (& $cond) -and $sw.ElapsedMilliseconds -lt $ms) { Start-Sleep -Milliseconds 40 }; return [bool](& $cond) }
+    $code = 'ABCD-EFGH-JKMN'
+    # --- clock: a slave whose clock is 3 hours off is no longer dropped; it corrects itself and joins
+    $hub = [CU45.Hub]::new($code, 'T70-M'); $hub.SetLocal('T70-M', 'Test', 4, 8, $false, [string[]]@('local')); $hp = $hub.Start(0); $hub.StartMs = 60000
+    $ag = $null; $old = [CU45.Wire]::Skew
+    try {
+        [CU45.Wire]::Skew = -3 * 3600 * 1000
+        $ag = [CU45.Agent]::new($code, 'xy70-clock', $info, [string[]]@('127.0.0.1:' + $hp)); $ag.AutoDiscover = $false; $ag.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $ag.Start()
+        $up = & $wait { $ag.Connected } 15000
+        & $t 'clock: a slave 3 hours off is told the master time, corrects itself and joins (it used to be dropped without a word)' ($up -and [Math]::Abs([CU45.Wire]::Skew) -lt 5000) ('connected=' + $ag.Connected + ' skew=' + [CU45.Wire]::Skew + ' ' + $ag.Fault)
+        & $t 'clock: the master still counted it as a refused attempt (nothing was loosened: its 5-minute window is unchanged)' ($hub.Refused -ge 1) ('refused=' + $hub.Refused)
+    } finally { [CU45.Wire]::Skew = $old; try { if ($ag) { $ag.Stop() } } catch { }; try { $hub.Stop() } catch { } }
+    # --- the relay through the REAL public brokers
+    $specs = XY70-Specs; $net = $false
+    foreach ($sp in $specs) { try { $q = $sp.Split(':'); $tc = [Net.Sockets.TcpClient]::new(); if ($tc.ConnectAsync($q[0], [int]$q[1]).Wait(4000)) { $net = $true }; $tc.Dispose() } catch { }; if ($net) { break } }
+    if (-not $net) { CU-Say '  SKIP  no relay broker is reachable from this PC (no internet?) - the relay scenarios need it' 'Yellow'; $tally.Skip++; return (& $fin) }
+    $keys = [byte[]][CU45.Wire]::Keys($code)
+    $hub = [CU45.Hub]::new($code, 'T70-M2'); $hub.SetLocal('T70-M2', 'Test', 4, 8, $false, [string[]]@('local')); $hp = $hub.Start(0); $hub.StartMs = 60000
+    $gate = [Xy70.Gate]::new($keys, $hp, $specs); $gate.Start()
+    $dock = [Xy70.Dock]::new($keys, $specs); $link = $null; $a1 = $null; $a2 = $null; $a3 = $null; $link2 = $null; $link3 = $null
+    try {
+        [void](& $wait { $gate.Up -ge 1 } 15000)
+        & $t ('relay: the master is connected to ' + $gate.Up + ' public broker(s)') ($gate.Up -ge 1) (($gate.Status()) -join '; ')
+        # A) no direct address at all (two PCs on different networks): the real agent joins through the relay and receives a real step
+        $link = [Xy.Link]::new([string[]]@()); $link.Fallback = $dock.HubOpener(); [void]$link.Start()
+        $a1 = [CU45.Agent]::new($code, 'xy70-a1', $info, [string[]]@('127.0.0.1:' + $link.Port)); $a1.AutoDiscover = $false; $a1.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $a1.Start()
+        $up = & $wait { $a1.Connected } 30000
+        & $t 'relay: a slave with NO address and no common network joins the master through the encrypted relay' ($up -and $link.Via -eq 'relay') ('connected=' + $a1.Connected + ' via=' + $link.Via + ' ' + $a1.Fault + ' ' + $link.LastErr + ' ' + ($dock.LastErr))
+        if ($up) {
+            $hub.AddJob('g70', 'g70.1', 'step one', 'do the work', [string[]]@(), 'T70-SLAVE', [string[]]@(), 2); $hub.Schedule()
+            $item = $null; $got = $a1.Sink.TryTake([ref]$item, 15000)
+            & $t 'relay: a real step is handed to that slave and arrives' $got
+            if ($got) { $a1.MarkStarted(); $a1.Finish('done', 'RESULT-OK-' + ('x' * 20000), 5); $fl = $null; $done = & $wait { ($hub.Jobs('g70') | ConvertFrom-Json)[0].state -eq 'done' } 20000; & $t 'relay: a 20 KB result travels back through the relay and the master accepts it (step done)' $done }
+        }
+        # B) a good direct address wins; the relay is not even started (no public broker is contacted)
+        $dockB = [Xy70.Dock]::new($keys, $specs)
+        $link2 = [Xy.Link]::new([string[]]@('127.0.0.1:' + $hp)); $link2.Fallback = $dockB.HubOpener(); [void]$link2.Start()
+        $a2 = [CU45.Agent]::new($code, 'xy70-a2', $info, [string[]]@('127.0.0.1:' + $link2.Port)); $a2.AutoDiscover = $false; $a2.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $a2.Start()
+        $up2 = & $wait { $a2.Connected } 15000; Start-Sleep -Milliseconds 2200
+        & $t 'direct: with a working address the direct path is used and the relay stays idle' ($up2 -and $link2.Via -ne 'relay' -and $dockB.Up -eq 0 -and $dockB.Opens -eq 0) ('via=' + $link2.Via + ' up=' + $dockB.Up)
+        try { $dockB.Stop() } catch { }
+        # C) a dead address first: after it fails, the relay takes over
+        $dockC = [Xy70.Dock]::new($keys, $specs)
+        $link3 = [Xy.Link]::new([string[]]@('127.0.0.1:1')); $link3.Fallback = $dockC.HubOpener(); [void]$link3.Start()
+        $a3 = [CU45.Agent]::new($code, 'xy70-a3', $info, [string[]]@('127.0.0.1:' + $link3.Port)); $a3.AutoDiscover = $false; $a3.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $a3.Start()
+        $up3 = & $wait { $a3.Connected } 30000
+        & $t 'fallback: the only address is dead -> the slave still joins, through the relay' ($up3 -and $link3.Via -eq 'relay') ('via=' + $link3.Via + ' ' + $a3.Fault + ' ' + $link3.LastErr)
+        # D) security
+        $bad = [Xy70.Dock]::new([byte[]][CU45.Wire]::Keys('QQQQ-QQQQ-QQQQ'), $specs); $threw = $false
+        try { [void]$bad.Open(0, 5000) } catch { $threw = $true } finally { $bad.Stop() }
+        & $t 'security: a wrong pair code lands in another (empty) room - the master never answers' $threw
+        $thr2 = $false; try { [void]$dock.Open(22, 4000) } catch { $thr2 = ($_.Exception.Message -match 'not allowed') }
+        & $t 'security: the relay only reaches the hub (and the file channel) - any other port is refused' $thr2
+        # E) the launcher-level pieces: the test button with an empty address list, the address-less join string, the master's gate started the way the engine start does it
+        $pj = XY63-ParseJoin '' ($code + '@')
+        & $t 'join: a pair code with no address at all is accepted when the relay is on (the address field may stay empty)' ($pj.Code -eq $code -and -not $pj.Error -and @($pj.Targets).Count -eq 0) ($pj.Error)
+        $pbad = XY63-ParseJoin '999.1.1.1' $code
+        & $t 'join: an address that is typed but wrong is still reported' ([bool]$pbad.Error)
+        $pr = XY63-Probe '' $code
+        & $t 'test button: with no address it tests the relay and says the master can be reached' ($pr.ok -and [bool](@($pr.lines) -match '加密中继可用')) ((@($pr.lines) -join ' | '))
+        $keepHub = $script:C45.Hub; $keepGate = $z.Gate
+        try { $script:C45.Hub = $hub; $z.Gate = $null; XY70-GateStart; $g2 = $z.Gate; & $t 'master: the gate is started on the engine hub (same pair keys, hub port, file-channel port allowed)' ($g2 -and (& $wait { $g2.Up -ge 1 } 15000)) }
+        finally { try { if ($z.Gate) { $z.Gate.Stop() } } catch { }; $z.Gate = $keepGate; $script:C45.Hub = $keepHub }
+        Start-Sleep -Milliseconds 1500
+        $names = @($a1, $a2, $a3 | Where-Object { $_ -and $_.Connected }).Count
+        & $t 'all three slaves are connected at the same time (one master, relay + direct side by side)' ($names -eq 3) ('connected=' + $names)
+    } finally {
+        foreach ($a in @($a1, $a2, $a3)) { try { if ($a) { $a.Stop() } } catch { } }
+        foreach ($l in @($link, $link2, $link3)) { try { if ($l) { $l.Stop() } } catch { } }
+        try { $gate.Stop() } catch { }; try { $dock.Stop() } catch { }; try { $hub.Stop() } catch { }
+    }
+    return (& $fin)
+}
+
+# ---- load: compile the relay core; any failure -> the relay is simply off (clock fix and 69.0 are unaffected)
+$script:C70.Relay = $false
+if ($script:C70.On -and $env:CU70_RELAY -ne 'off') {
+    try {
+        if (-not ('Xy70.Gate' -as [type])) { if (-not (CU43-Compile $xy70Cs 'Xy70.Gate')) { throw 'C# compile failed' } }
+        if (-not ('Xy.Link' -as [type]) -or -not ([Xy.Link].GetField('Fallback'))) { throw 'the 63.0 relay has no fall-back hook' }
+        $script:C70.Relay = $true
+    } catch { $script:C70.RelayWhy = $_.Exception.Message }
+} elseif (-not $script:C70.On) { $script:C70.RelayWhy = 'CU70=off' } else { $script:C70.RelayWhy = 'CU70_RELAY=off' }
+Write-Host ('  CU 70.0 any-network: clock fix ' + $(if ($script:C70.Applied) { 'on' } else { 'off (' + $script:C70.Why + ')' }) + ', encrypted relay ' + $(if ($script:C70.Relay) { 'on - slave and master need no common network, no public IP, no port forwarding' } else { 'off (' + $script:C70.RelayWhy + ')' }) + '   (/cu70, /test70, CU70=off)') -ForegroundColor DarkCyan
+'@
+if ($script:C45Cs) {
+    try { . ([scriptblock]::Create($xyL70pre.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 70.0 层没有启用，已退回 69.0：' + $_.Exception.Message) -ForegroundColor Yellow; $script:C70 = @{ On = $false; Applied = $false; Relay = $false; Why = 'load error'; RelayWhy = 'load error' }; function XY70-EditText([string]$t) { return @{ Ok = $false; New = $t; Why = 'load error'; Hits = [ordered]@{} } } }
+}
 if ($env:CU69 -ne 'off' -and $script:C45Cs) {
     try { . ([scriptblock]::Create($xyL69.Replace("`r`n", "`n"))) }
     catch {
         if ($script:C69) { $script:C69.On = $false; $script:C69.Patched = $false }
         Write-Host ('  CU 69.0 层没有启用，已退回 68.0：' + $_.Exception.Message) -ForegroundColor Yellow
     }
+}
+# CU 70.0：69.0 没有编译引擎时（CU69=off 或它的修改没对上），单独做 70.0 的引擎修改；然后装中继
+if ($script:C70 -and $script:C70.On -and -not $script:C70.Applied -and $script:C45Cs -and -not ('CU45.Hub' -as [type])) { try { [void](XY70-ApplyAlone) } catch { $script:C70.Why = $_.Exception.Message } }
+if ($script:C70 -and $script:C70.On -and $xy63) {
+    try { . ([scriptblock]::Create($xyL70.Replace("`r`n", "`n"))) }
+    catch { $script:C70.Relay = $false; $script:C70.RelayWhy = $_.Exception.Message; Write-Host ('  CU 70.0 加密中继没有启用，已退回 69.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+} elseif ($script:C70 -and $script:C70.On) { $script:C70.Relay = $false; $script:C70.RelayWhy = 'the 63.0 net layer is off' }
+# 自检模式：$env:CU70_TEST=1 → 只跑 CU 70.0 的自检（本机回环 + 真实的公共中继服务器），然后退出
+if ($env:CU70_TEST -eq '1') {
+    if ($script:C70 -and $script:C70.On -and (Get-Command CU70-SelfTest -ErrorAction SilentlyContinue)) { $xyOk70 = @(CU70-SelfTest)[-1]; exit $(if ($xyOk70) { 0 } else { 1 }) }
+    Write-Host '  CU 70.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU69_TEST=1 → 只跑 CU 69.0 的自检（本机回环：真实的引擎主机 + 真实从机 + 真实中继 + 会断线/黑洞/延迟的模拟网络，不碰桌面、不开浏览器），然后退出
 if ($env:CU69_TEST -eq '1') {
@@ -4339,14 +5238,14 @@ $xyNonce = CU44-Hex 32
 $xyPage = @'
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>星驿 · 集群配置</title>
 <style>body{background:#080f1e;color:#eef5ff;font:16px/1.65 system-ui;margin:6vh auto;max-width:560px;padding:20px}form{padding:30px;background:#101c31;border:1px solid #263859;border-radius:20px}small,p{color:#a3b7d4}b{color:#64dffd}input:not([type=checkbox]),button{box-sizing:border-box;width:100%;padding:14px;margin:9px 0 18px;border:1px solid #355074;border-radius:10px;background:#081222;color:white;font-size:16px}button{background:#2563eb;cursor:pointer}button:disabled{opacity:.5}#roles{display:flex;gap:12px}#roles button{background:#172641}#roles .on{background:#163566;border-color:#4892ff}output{color:#78eecc;display:block;white-space:pre-line}.box{margin:10px 0 14px;padding:10px 14px;border:1px solid #263859;border-radius:12px;background:#0b172b;font-size:14px;line-height:1.8}.box div{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.k{color:#78eecc;font-size:12px}.warn{color:#ffd37a;font-size:13px}.row{display:flex;gap:8px}.row button{margin:4px 0 12px;padding:10px 6px;font-size:14px;background:#172641}#copy,#test{background:#163566;border-color:#4892ff}</style>
-<form id="setup" autocomplete="off"><b>星驿 / XINGYI　·　CU 64.0</b><h1>配置这台电脑</h1>
+<form id="setup" autocomplete="off"><b>星驿 / XINGYI　·　CU 70.0</b><h1>配置这台电脑</h1>
 <div id="roles"><button type="button" class="on">主机 · 分配任务</button><button type="button">从机 · 执行任务</button></div>
 <section id="primary"><span id="oldips" hidden>主机地址　<b>__IPS__</b></span><p>本次配对码　<b id="secret">读取中…</b><br>请私下交给从机用户，启动后再加入。每次启动生成新码。</p>
 <div id="netbox" hidden><div id="addrs" class="box">正在读取本机网络…</div>
 <div class="row"><button type="button" id="bupnp">自动开放端口 (UPnP)</button><button type="button" id="bpub">查询公网 IP</button><button type="button" id="bfw">放行防火墙</button></div>
 <button type="button" id="copy">复制“连接串”发给从机</button>
-<small>从机和主机在<b>同一个 Wi-Fi / 路由器</b>：用“局域网”地址即可。<b>不在同一个网络</b>：最稳的是两台电脑都装 Tailscale（或 ZeroTier），用“虚拟专网”地址，不用改路由器；也可以点“自动开放端口”，或在路由器里把 TCP 17346 转发到本机，再用公网地址。从机会同时尝试所有地址，自动选最快的一条。</small></div></section>
-<section id="worker" hidden>主机地址（可填多个，逗号分隔：局域网 / VPN / 公网 IP / 域名都行）<input id="ip" placeholder="192.168.1.10, 100.101.2.3, host.example.com">配对码，或主机发来的完整“连接串”<input id="pair" placeholder="XXXX-XXXX-XXXX 或 XXXX-XXXX-XXXX@地址">
+<small>从机和主机在<b>同一个 Wi-Fi / 路由器</b>：用“局域网”地址即可。<b>不在同一个网络</b>：最稳的是两台电脑都装 Tailscale（或 ZeroTier），用“虚拟专网”地址，不用改路由器；也可以点“自动开放端口”，或在路由器里把 TCP 17346 转发到本机，再用公网地址。从机会同时尝试所有地址，自动选最快的一条。<b>跨网络不用再折腾（70.0）：</b>从机只填配对码即可，直连不通时程序自动经加密中继连到主机（两台电脑都只需要能上网，内容仍由配对码端到端加密）。</small></div></section>
+<section id="worker" hidden>主机地址（<b>可以留空</b>：不在同一个网络时只填配对码，程序自动走加密中继；也可填多个，逗号分隔：局域网 / VPN / 公网 IP / 域名）<input id="ip" placeholder="192.168.1.10, 100.101.2.3, host.example.com">配对码，或主机发来的完整“连接串”<input id="pair" placeholder="XXXX-XXXX-XXXX 或 XXXX-XXXX-XXXX@地址">
 <div id="testbox" hidden><button type="button" id="test">测试连接（检查网络、配对码、时间）</button></div></section>
 本机 DeepSeek API Key<input id="api" type="password" autocomplete="new-password" placeholder="__KEY__">
 <small>使用原引擎的本机密钥保存设置，不通过聊天发送。配对码使用 AES-256 + HMAC 加密通信；跨网络时请只把连接串发给可信的人。</small><p><label><input id="agree" type="checkbox" required> 我授权此集群在从机桌面执行任务，已核对设备。</label></p>
@@ -4461,6 +5360,7 @@ try {
             if ($xyJoin.Error) { Send-Xy $ctx 400 $xyJoin.Error; continue }
             $xyCode=$xyJoin.Code
             $env:CU45_MASTER=XY63-SlaveEndpoint ([string[]]$xyJoin.Targets)
+            if ($script:C70 -and $script:C70.Relay) { try { [void](XY70-Attach $xyCode) } catch { Write-Host ('  CU 70.0: 加密中继没有接上，仍可直连：' + $_.Exception.Message) -ForegroundColor Yellow } }
         } elseif ($xyRole -eq 'slave') {
             $addr=$null
             if ($data.ip -notmatch '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)' -or ![Net.IPAddress]::TryParse([string]$data.ip,[ref]$addr) -or $addr.ToString() -ne $data.ip) { Send-Xy $ctx 400 '请输入主机的局域网 IPv4 地址'; continue }
