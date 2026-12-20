@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 71.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 72.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -4183,13 +4183,20 @@ function XY69-Apply {
     if ($script:C71 -and $script:C71.On) {
         try { $r71 = XY71-EditText $txt; $script:C71.Hits = $r71.Hits; if ($r71.Ok) { $txt = $r71.New; $has71 = $true } else { $script:C71.Why = 'engine text is not the expected one: ' + $r71.Why } } catch { $script:C71.Why = $_.Exception.Message }
     }
+    $txt71 = $txt; $has72 = $false
+    if ($has71 -and $script:C72 -and $script:C72.On) {
+        try { $r72 = XY72-EditText $txt; $script:C72.Hits = $r72.Hits; if ($r72.Ok) { $txt = $r72.New; $has72 = $true } else { $script:C72.Why = 'engine text is not the expected one: ' + $r72.Why } } catch { $script:C72.Why = $_.Exception.Message }
+    }
+    elseif ($script:C72 -and $script:C72.On -and -not $has71) { $script:C72.Why = 'the 71.0 layer is off (CU71=off) or its edits did not apply' }
     $script:C45Cs = $txt
     $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -and $has72) { $has72 = $false; $script:C72.Why = 'the 72.0 engine edits did not compile'; $script:C45Cs = $txt71; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has71) { $has71 = $false; $script:C71.Why = 'the 71.0 engine edits did not compile'; $script:C45Cs = $txt70; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has70) { $has70 = $false; $script:C70.Why = 'the 70.0 engine edits did not compile'; $script:C45Cs = $r.New; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -or -not ([CU45.Hub].GetField('ResumeMs'))) { $script:C45Cs = $orig; $c.Why = 'the edited engine text did not compile'; return $false }
     if ($script:C70) { $script:C70.Applied = [bool]($has70 -and [CU45.Wire].GetField('Skew')); if ($script:C70.Applied) { $script:C70.Why = '' } }
     if ($script:C71) { $script:C71.Applied = [bool]($has71 -and [CU45.Agent].GetField('BusyPollMs')); if ($script:C71.Applied) { $script:C71.Why = ''; XY71-Tune } }
+    if ($script:C72) { $script:C72.Applied = [bool]($has72 -and [CU45.Agent].GetField('PendRetryMs')); if ($script:C72.Applied) { $script:C72.Why = '' } }
     return $true
 }
 
@@ -4959,11 +4966,18 @@ function XY70-ApplyAlone {
     if ($script:C71 -and $script:C71.On) {
         try { $r71 = XY71-EditText $txt; $script:C71.Hits = $r71.Hits; if ($r71.Ok) { $txt = $r71.New; $has71 = $true } else { $script:C71.Why = 'engine text is not the expected one: ' + $r71.Why } } catch { $script:C71.Why = $_.Exception.Message }
     }
+    $txt71 = $txt; $has72 = $false
+    if ($has71 -and $script:C72 -and $script:C72.On) {
+        try { $r72 = XY72-EditText $txt; $script:C72.Hits = $r72.Hits; if ($r72.Ok) { $txt = $r72.New; $has72 = $true } else { $script:C72.Why = 'engine text is not the expected one: ' + $r72.Why } } catch { $script:C72.Why = $_.Exception.Message }
+    }
+    elseif ($script:C72 -and $script:C72.On -and -not $has71) { $script:C72.Why = 'the 71.0 layer is off (CU71=off) or its edits did not apply' }
     $script:C45Cs = $txt
     $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -and $has72) { $has72 = $false; $script:C72.Why = 'the 72.0 engine edits did not compile'; $script:C45Cs = $txt71; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has71) { $has71 = $false; $script:C71.Why = 'the 71.0 engine edits did not compile'; $script:C45Cs = $r.New; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -or -not ([CU45.Wire].GetField('Skew'))) { $script:C45Cs = $orig; $c.Why = 'the edited engine text did not compile'; return $false }
     if ($script:C71) { $script:C71.Applied = [bool]($has71 -and [CU45.Agent].GetField('BusyPollMs')); if ($script:C71.Applied) { $script:C71.Why = ''; XY71-Tune } }
+    if ($script:C72) { $script:C72.Applied = [bool]($has72 -and [CU45.Agent].GetField('PendRetryMs')); if ($script:C72.Applied) { $script:C72.Why = '' } }
     $c.Applied = $true; return $true
 }
 '@
@@ -5028,6 +5042,62 @@ function XY71-EditText([string]$txt) {
 # after the engine compiled with the edits: set the two timings (static fields of the compiled engine)
 function XY71-Tune {
     try { [CU45.Agent]::BusyPollMs = [int]$script:C71.BusyPollMs; [CU45.Agent]::TickMs = [int]$script:C71.TickMs } catch { }
+}
+'@
+$xyL72pre = @'
+# CU 72.0 (part 1) = 71.0 + "report wake" (not bigger: one thin, isolated layer, same exit - CU72=off = exactly 71.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 71.0 layers, the wire protocol and every message text: not one byte changed.
+# The master NEVER runs a step (CU 58.0 dispatch-only, untouched): it assigns and watches; every step runs on a slave.
+# What was measured (cu45.cs Agent.Loop, a real hub + a real agent on loopback; 71.0 baseline: next step after a report = median 181 ms):
+#   While a step runs, the slave's poll is a SERVER-side wait (BusyPollMs). The step finishes -> Finish() queues the report -> but the loop is still blocked inside that wait,
+#   so the report leaves up to 0.3 s late (0.15 s on average). That gap is pure idling, and it sits between EVERY two steps of a chain.
+# 72.0: while busy, the wait moves to the slave itself (a wake signal). The poll to the master returns at once (heartbeat, progress lines, cancels, "started" all still flow at the same
+#   cadence), and Finish() wakes the loop the same instant -> the report is sent at once -> the idle poll that follows is answered with the next step (71.0's idle-schedule).
+#   Result: report -> next step = about two network round trips (a few ms on a LAN) instead of up to 0.3 s.
+# Nothing is spun: the loop waits at most BusyPollMs (71.0's value) between polls, 50 ms only while a received step is still being handed to the web deck bridge.
+# Cost, said plainly: a cancel from the master now reaches a busy slave at its next poll (at most BusyPollMs + one round trip, 0.3 s by default) instead of waking a server-side wait.
+# Safety: exactly like 69.0 / 70.0 / 71.0 - exact matches that must hit exactly ONCE each (else nothing is changed), compiled before use (else the 71.0 text is put back).
+# New slave + old hub, old slave + new hub: nothing on the wire changed (wait = 0 is an ordinary value the hub always accepted) -> both work.   Commands: /cu72  /test72   env: CU72=off
+
+$script:C72 = @{ On = ($env:CU72 -ne 'off'); Ver = '72.0'; Applied = $false; Why = 'not reached'; Hits = [ordered]@{} }
+
+# the edits of the engine's C# text (applied AFTER the 71.0 edits: the anchors below are the engine's own lines and 71.0's lines)
+function XY72-Edits {
+    return @(
+        @{ Name = 'agent: a wake signal for the moment a step is reported'
+           Old = 'public static int BusyPollMs = 600, TickMs = 500;'
+           New = 'public static int BusyPollMs = 600, TickMs = 500, PendRetryMs = 50; readonly AutoResetEvent wake72 = new AutoResetEvent(false);' },
+        @{ Name = 'agent: Finish() wakes the loop the instant the report is queued'
+           Old = 'reports.Enqueue(o);'
+           New = 'reports.Enqueue(o); wake72.Set();' },
+        @{ Name = 'agent: the poll while busy no longer waits at the master (the wait moves to the slave)'
+           Old = 'po["wait"] = (CurId != "" || !Pending.IsEmpty || !reports.IsEmpty) ? BusyPollMs : 6000;'
+           New = 'bool got72 = false; po["wait"] = (CurId != "" || !Pending.IsEmpty || !reports.IsEmpty) ? 0 : 6000;' },
+        @{ Name = 'agent: remember that a step arrived in this answer'
+           Old = 'Ev("Cyan", "job received: " + Wire.Str(jn, "title"));'
+           New = 'Ev("Cyan", "job received: " + Wire.Str(jn, "title")); got72 = true;' },
+        @{ Name = 'agent: the busy wait, on the slave, woken by Finish()'
+           Old = 'string k2 = Wire.Str(r, "key"); if (k2 != "" && !HasKey) GotKey = k2;'
+           New = 'string k2 = Wire.Str(r, "key"); if (k2 != "" && !HasKey) GotKey = k2; if (!got72 && reports.IsEmpty && (CurId != "" || !Pending.IsEmpty)) wake72.WaitOne(Pending.IsEmpty ? BusyPollMs : PendRetryMs);' }
+    )
+}
+# pure: all edits or none (same rule as 69.0 / 70.0 / 71.0)
+function XY72-Edit([string]$src, $edits) {
+    $hits = [ordered]@{}; $bad = ''
+    foreach ($e in $edits) {
+        $n = 0; $i = 0; $len = ([string]$e.Old).Length
+        while (($i = $src.IndexOf([string]$e.Old, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $len }
+        $hits[[string]$e.Name] = $n
+        if ($n -ne 1 -and -not $bad) { $bad = [string]$e.Name + ' (found ' + $n + ' times, expected 1)' }
+    }
+    if ($bad) { return @{ Ok = $false; New = $src; Why = $bad; Hits = $hits } }
+    $out = $src
+    foreach ($e in $edits) { $k = $out.IndexOf([string]$e.Old, [StringComparison]::Ordinal); $out = $out.Substring(0, $k) + [string]$e.New + $out.Substring($k + ([string]$e.Old).Length) }
+    return @{ Ok = $true; New = $out; Why = ''; Hits = $hits }
+}
+function XY72-EditText([string]$txt) {
+    if (-not $script:C72.On) { return @{ Ok = $false; New = $txt; Why = 'CU72=off'; Hits = [ordered]@{} } }
+    return (XY72-Edit $txt (XY72-Edits))
 }
 '@
 $xyL71 = @'
@@ -5102,6 +5172,114 @@ function CU71-SelfTest {
     return (& $fin)
 }
 Write-Host ('  CU 71.0 instant dispatch: ' + $(if (-not $script:C71.On) { 'off (CU71=off, same as 70.0)' } elseif ($script:C71.Applied) { 'on - the next step leaves the moment a slave is idle (tick ' + $script:C71.TickMs + ' ms, busy poll ' + $script:C71.BusyPollMs + ' ms)' } else { 'off (' + $script:C71.Why + ', same as 70.0)' }) + '   (/cu71, /test71, CU71=off)') -ForegroundColor DarkCyan
+'@
+$xyL72 = @'
+# CU 72.0 (part 2): commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
+$script:C72O = @{ 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+
+function CU72-Status {
+    $z = $script:C72
+    CU-Say ('  CU 72.0 即时回报: ' + $(if (-not $z.On) { '关闭 (CU72=off,与 71.0 相同)' } elseif ($z.Applied) { '已启用' } else { '未启用 - ' + $z.Why + ',行为与 71.0 完全相同' })) 'Cyan'
+    if ($z.Applied) {
+        CU-Say '    主机: 只分配任务 + 监控从机,自己不执行任务(CU 58.0,没有改动);从机空闲的那一刻,下一个步骤就随应答发出(71.0)' 'Gray'
+        CU-Say ('    从机: 步骤一做完,回报立刻发出(不再等最多 ' + [CU45.Agent]::BusyPollMs + ' ms 的轮询);执行中仍每 ' + [CU45.Agent]::BusyPollMs + ' ms 报一次心跳 / 进度 / 取消') 'Gray'
+    }
+    CU-Say '  命令: /cu72   /test72   关闭: CU72=off(= 精确的 71.0)   轮询: CU71_BUSY_POLL_MS=<100..2000>   节拍: CU71_TICK_MS=<50..1000>' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C72O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu72|test72)(\s|$)') { try { if ($line -match '^/test72') { [void](CU72-SelfTest) } else { CU72-Status } } catch { CU-Say ('  cu72: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test72   or   $env:CU72_TEST = '1'   (loopback only: a real engine hub + real engine agents; no desktop, no browser, no internet)
+function CU72-SelfTest {
+    $z = $script:C72; $tally = @{ Ok = 0; Bad = 0 }
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; CU-Say ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; CU-Say ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $fin = { CU-Say ('CU 72.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    CU-Say 'CU 72.0 self-test (report wake: a real engine hub + real engine agents on loopback)' 'Cyan'
+    # --- pure: the edit function is all-or-nothing
+    $ed = XY72-Edits
+    if ($z.Applied) { & $t 'engine: every edit matched exactly once in the real engine text' ($z.Hits.Count -eq $ed.Count -and @($z.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0) (($z.Hits.GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) -join '; ') }
+    $probe = 'AAA ' + $ed[0].Old + ' BBB ' + $ed[1].Old
+    $few = XY72-Edit $probe $ed; & $t 'edit: a missing anchor changes NOTHING (all or none)' (-not $few.Ok -and $few.New -ceq $probe)
+    $one = XY72-Edit ('x ' + $ed[0].Old + ' y') @($ed[0]); & $t 'edit: an anchor found once is replaced exactly there' ($one.Ok -and $one.New -ceq ('x ' + $ed[0].New + ' y'))
+    $dup = XY72-Edit ('x ' + $ed[0].Old + ' y ' + $ed[0].Old) @($ed[0]); & $t 'edit: an anchor found twice changes NOTHING' (-not $dup.Ok -and $dup.Hits[$ed[0].Name] -eq 2 -and $dup.New -ceq ('x ' + $ed[0].Old + ' y ' + $ed[0].Old))
+    $old = $true; try { $old = -not ([CU45.Agent].GetField('PendRetryMs')) } catch { $old = $true }
+    if ($old -or -not $z.Applied) { CU-Say ('  SKIP  the engine core is not edited (' + $(if ($z.Why) { $z.Why } else { 'CU72=off' }) + ') - the scenarios below need it. That state is exactly 71.0.') 'Yellow'; return (& $fin) }
+    $wait = { param([scriptblock]$cond, [int]$ms) $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not (& $cond) -and $sw.ElapsedMilliseconds -lt $ms) { Start-Sleep -Milliseconds 10 }; return [bool](& $cond) }
+    $mk = { param($name) '{"name":"' + $name + '","os":"Test","cores":2,"mem":4,"win":false,"hasKey":true,"tags":["gui"]}' }
+    $hub = $null; $agent = $null; $agent2 = $null
+    try {
+        $hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T72-M'); $hub.SetLocal('T72-M', 'Test', 4, 8, $false, [string[]]@('local')); $hp = $hub.Start(0); CU58-Exclude $hub   # the master only dispatches (CU 58.0): it is never a candidate
+        $agent = [CU45.Agent]::new('ABCD-EFGH-JKMN', 'xy72', (& $mk 'T72-SLAVE'), [string[]]@('127.0.0.1:' + $hp)); $agent.AutoDiscover = $false; $agent.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $agent.Start()
+        $up = & $wait { $agent.Connected } 10000
+        & $t 'rig: the slave joined the hub' $up
+        if (-not $up) { return (& $fin) }
+        # --- 1. a chain of dependent steps on ONE slave: how long does the next step wait after the previous one is reported?
+        $g = 'g72'; $n = 8
+        for ($i = 1; $i -le $n; $i++) { $needs = if ($i -eq 1) { [string[]]@() } else { [string[]]@($g + '.' + ($i - 1)) }; $hub.AddJob($g, $g + '.' + $i, 'step ' + $i, 'do the work', $needs, 'T72-SLAVE', [string[]]@(), 2) }
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $hub.Schedule()
+        $gaps = [Collections.Generic.List[int]]::new(); $first = -1; $got = 0
+        for ($i = 1; $i -le $n; $i++) {
+            $item = $null; $ok = $agent.Sink.TryTake([ref]$item, 6000)
+            if (-not $ok) { break }
+            $got++; if ($i -eq 1) { $first = [int]$sw.ElapsedMilliseconds } else { $gaps.Add([int]$sw.ElapsedMilliseconds) }
+            $agent.MarkStarted(); Start-Sleep -Milliseconds 120
+            $sw.Restart(); $agent.Finish('done', 'ok ' + $i, 5)
+        }
+        $done = & $wait { $hub.GroupDone($g) } 6000
+        $js = @($hub.Jobs($g) | ConvertFrom-Json)
+        & $t ('a chain of ' + $n + ' dependent steps on one slave: all delivered, in order, each exactly once') ($got -eq $n -and $done -and @($js | Where-Object { $_.state -eq 'done' }).Count -eq $n -and @($js | Where-Object { $_.attempts -ne 1 }).Count -eq 0) ('got=' + $got + ' done=' + $done)
+        $sorted = @($gaps | Sort-Object); $med = if ($sorted.Count) { $sorted[[int][Math]::Floor($sorted.Count / 2)] } else { 99999 }; $max = if ($sorted.Count) { $sorted[-1] } else { 99999 }
+        CU-Say ('  info  first step reached the slave after ' + $first + ' ms; the next step after a report: median ' + $med + ' ms, worst ' + $max + ' ms   (71.0 on the same rig, measured: median about 181 ms; 70.0: about 880 ms)') 'DarkGray'
+        & $t 'the first step of a command reaches an idle slave at once (< 250 ms)' ($first -ge 0 -and $first -lt 250) ($first.ToString() + ' ms')
+        & $t 'the next step leaves at once after the report (median < 100 ms, worst < 250 ms)' ($sorted.Count -eq ($n - 1) -and $med -lt 100 -and $max -lt 250) ('median ' + $med + ' ms, worst ' + $max + ' ms')
+        # --- 2. a busy slave does not spin, and the master can still stop a running step
+        $p0 = [Diagnostics.Process]::GetCurrentProcess(); Start-Sleep -Milliseconds 500; $p0.Refresh(); $i0 = $p0.TotalProcessorTime.TotalMilliseconds; Start-Sleep -Milliseconds 2000; $p0.Refresh(); $idleCpu = $p0.TotalProcessorTime.TotalMilliseconds - $i0
+        CU-Say ('  info  CPU of this process over 2 s with the slave IDLE (baseline of this test process): ' + ([int]$idleCpu).ToString() + ' ms') 'DarkGray'
+        $hub.AddJob('g72b', 'g72b.1', 'long step', 'long work', [string[]]@(), 'T72-SLAVE', [string[]]@(), 2); $hub.Schedule()
+        $item = $null; $ok = $agent.Sink.TryTake([ref]$item, 6000); & $t 'a long step reached the slave' $ok
+        if ($ok) {
+            $agent.MarkStarted()
+            $p = [Diagnostics.Process]::GetCurrentProcess(); Start-Sleep -Milliseconds 700
+            $p.Refresh(); $c0 = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep -Milliseconds 2000; $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalMilliseconds - $c0
+            CU-Say ('  info  CPU of this process over 2 s of a running step: ' + ([int]$cpu).ToString() + ' ms (a spinning loop would be about 2000 ms per spinning thread)') 'DarkGray'
+            & $t 'a busy slave does not spin (CPU of this process over 2 s of a running step < 1000 ms)' ($cpu -lt 1000) (([int]$cpu).ToString() + ' ms')
+            $sc = [Diagnostics.Stopwatch]::StartNew(); $hub.CancelGroup('g72b')
+            $seen = & $wait { $agent.CancelFlag } 3000
+            & $t 'the master can still stop a running step (reaches the busy slave within 1.5 s)' ($seen -and $sc.ElapsedMilliseconds -lt 1500) ($sc.ElapsedMilliseconds.ToString() + ' ms')
+            $agent.Finish('stopped', 'stopped', 5)
+            $idle = & $wait { $agent.CurId -eq '' } 3000
+            & $t 'the slave is idle again after the stop' $idle
+        }
+        # --- 3. two slaves, independent steps: every step runs exactly once, on a slave (never on the master)
+        $agent2 = [CU45.Agent]::new('ABCD-EFGH-JKMN', 'xy72b', (& $mk 'T72-SLAVE-2'), [string[]]@('127.0.0.1:' + $hp)); $agent2.AutoDiscover = $false; $agent2.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $agent2.Start()
+        $up2 = & $wait { $agent2.Connected } 10000; & $t 'rig: a second slave joined the hub' $up2
+        if ($up2) {
+            $m = 8
+            $worker = { param($ag) $c = 0; $end = [DateTime]::Now.AddSeconds(20); while ([DateTime]::Now -lt $end) { $i = ''; if ($ag.Sink.TryTake([ref]$i, 100)) { $c++; $ag.MarkStarted(); Start-Sleep -Milliseconds 60; $ag.Finish('done', 'ok', 60) } else { if ($c -ge 1 -and $ag.CurId -eq '' -and [DateTime]::Now -gt $end.AddSeconds(-16)) { } } }; $c }
+            $ps1 = [powershell]::Create(); [void]$ps1.AddScript($worker).AddArgument($agent); $h1 = $ps1.BeginInvoke()
+            $ps2 = [powershell]::Create(); [void]$ps2.AddScript($worker).AddArgument($agent2); $h2 = $ps2.BeginInvoke()
+            for ($i = 1; $i -le $m; $i++) { $hub.AddJob('g72c', 'g72c.' + $i, 'par ' + $i, 'do the work', [string[]]@(), '', [string[]]@(), 2) }
+            $sw2 = [Diagnostics.Stopwatch]::StartNew(); $hub.Schedule()
+            $d3 = & $wait { $hub.GroupDone('g72c') } 15000; $t3 = [int]$sw2.ElapsedMilliseconds
+            $js3 = @($hub.Jobs('g72c') | ConvertFrom-Json)
+            $onMaster = @($js3 | Where-Object { [string]$_.node -eq 'T72-M' }).Count
+            & $t ('two slaves, ' + $m + ' independent steps: all done, each exactly once, none on the master') ($d3 -and @($js3 | Where-Object { $_.state -eq 'done' }).Count -eq $m -and @($js3 | Where-Object { $_.attempts -ne 1 }).Count -eq 0 -and $onMaster -eq 0) ('done=' + $d3 + ' master=' + $onMaster)
+            CU-Say ('  info  ' + $m + ' steps x 60 ms on two slaves took ' + $t3 + ' ms in total') 'DarkGray'
+            $ps1.Stop(); $ps2.Stop(); $ps1.Dispose(); $ps2.Dispose()
+        }
+        $ev = @($hub.Events.ToArray()) -join "`n"
+        & $t 'nothing was re-queued, nothing failed (except the step that was stopped on purpose)' ($ev -notmatch 'step re-queued' -and ($ev -split "`n" | Where-Object { $_ -match 'step failed' -and $_ -notmatch 'long step' }).Count -eq 0)
+    } finally {
+        try { if ($agent2) { $agent2.Stop() } } catch { }; try { if ($agent) { $agent.Stop() } } catch { }; try { if ($hub) { $hub.Stop() } } catch { }
+    }
+    return (& $fin)
+}
+Write-Host ('  CU 72.0 report wake: ' + $(if (-not $script:C72.On) { 'off (CU72=off, same as 71.0)' } elseif ($script:C72.Applied) { 'on - a finished step is reported the same instant, the next one leaves at once (the master only dispatches)' } else { 'off (' + $script:C72.Why + ', same as 71.0)' }) + '   (/cu72, /test72, CU72=off)') -ForegroundColor DarkCyan
 '@
 $xyL70 = @'
 # CU 70.0 (part 2): the relay itself + commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
@@ -5331,6 +5509,10 @@ if ($script:C45Cs) {
     try { . ([scriptblock]::Create($xyL71pre.Replace("`r`n", "`n"))) }
     catch { Write-Host ('  CU 71.0 层没有启用，已退回 70.0：' + $_.Exception.Message) -ForegroundColor Yellow; $script:C71 = @{ On = $false; Applied = $false; Why = 'load error'; Hits = [ordered]@{} }; function XY71-EditText([string]$t) { return @{ Ok = $false; New = $t; Why = 'load error'; Hits = [ordered]@{} } }; function XY71-Tune { } }
 }
+if ($script:C45Cs) {
+    try { . ([scriptblock]::Create($xyL72pre.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 72.0 层没有启用，已退回 71.0：' + $_.Exception.Message) -ForegroundColor Yellow; $script:C72 = @{ On = $false; Applied = $false; Why = 'load error'; Hits = [ordered]@{} }; function XY72-EditText([string]$t) { return @{ Ok = $false; New = $t; Why = 'load error'; Hits = [ordered]@{} } } }
+}
 if ($env:CU69 -ne 'off' -and $script:C45Cs) {
     try { . ([scriptblock]::Create($xyL69.Replace("`r`n", "`n"))) }
     catch {
@@ -5348,6 +5530,16 @@ if ($script:C70 -and $script:C70.On -and $xy63) {
 if ($script:C71 -and $script:C45Cs) {
     try { . ([scriptblock]::Create($xyL71.Replace("`r`n", "`n"))) }
     catch { Write-Host ('  CU 71.0 命令层没有启用：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 72.0 第二部分：命令与自检（引擎的修改已在 69.0 / 70.0 编译引擎时一并完成）
+if ($script:C72 -and $script:C45Cs) {
+    try { . ([scriptblock]::Create($xyL72.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 72.0 命令层没有启用：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU72_TEST=1 → 只跑 CU 72.0 的自检（本机回环：真实的引擎主机 + 真实从机，不碰桌面、不开浏览器），然后退出
+if ($env:CU72_TEST -eq '1') {
+    if ($script:C72 -and $script:C72.On -and (Get-Command CU72-SelfTest -ErrorAction SilentlyContinue)) { $xyOk72 = @(CU72-SelfTest)[-1]; exit $(if ($xyOk72) { 0 } else { 1 }) }
+    Write-Host '  CU 72.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU71_TEST=1 → 只跑 CU 71.0 的自检（本机回环：真实的引擎主机 + 真实从机，不碰桌面、不开浏览器），然后退出
 if ($env:CU71_TEST -eq '1') {
