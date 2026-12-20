@@ -1,0 +1,26 @@
+[package]
+name = "xy-core"
+version = "1.0.0"
+edition = "2021"
+description = "Xingyi 68.0 accelerator: byte-exact Rust port of Xy65.Office.Check (optional; the launcher falls back to C# on any doubt)"
+license = "MIT"
+
+[lib]
+name = "xy_core"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "xy-core"
+path = "src/main.rs"
+
+[dependencies]
+miniz_oxide = "=0.9.1"
+crc32fast = "=1.5.6"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
