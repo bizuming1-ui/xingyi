@@ -7783,6 +7783,7 @@ $script:C77 = @{ On = ($env:CU77 -ne 'off'); Ver = '77.0'; Applied = [ordered]@{
 $script:C77O = @{ 'EDA-Helpers' = ${function:EDA-Helpers}; 'EDA-PcbStage' = ${function:EDA-PcbStage}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
 
 # the JavaScript repair (no dollar sign and no back-tick in it; no comments; every statement ends with ';' because the bridge may flatten the code to one line)
+# 77.0 perf: bounding-box pre-check in the repair scan() and route() - same results, far fewer distance calls (CU77=off still = exactly 76.0)
 $script:C77J = @"
 (function(){
 var G=globalThis.__cu77;
@@ -7834,14 +7835,17 @@ return out;};
 var segLen=function(s){return Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);};
 var flatPads=function(cs){var f=[];cs.forEach(function(c){c.pads.forEach(function(p){f.push({ref:c.ref,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,lay:p.lay,net:p.net});});});return f;};
 
+var farSS=function(a,b,c,d,t){return Math.max(a[0],b[0])<Math.min(c[0],d[0])-t||Math.min(a[0],b[0])>Math.max(c[0],d[0])+t||Math.max(a[1],b[1])<Math.min(c[1],d[1])-t||Math.min(a[1],b[1])>Math.max(c[1],d[1])+t;};
+var farSR=function(a,b,r,t){return Math.max(a[0],b[0])<r.x0-t||Math.min(a[0],b[0])>r.x1+t||Math.max(a[1],b[1])<r.y0-t||Math.min(a[1],b[1])>r.y1+t;};
+var farPS=function(x,y,a,b,t){return x<Math.min(a[0],b[0])-t||x>Math.max(a[0],b[0])+t||y<Math.min(a[1],b[1])-t||y>Math.max(a[1],b[1])+t;};
 var scan=function(P,M,clr,B,edge){
 var out=[],pr=M.pads.map(P.rect);
 var add=function(o){if(out.length<200){out.push(o);}};
 M.segs.forEach(function(s,i){if(s.dead||s.fixed){return;}
 if(B&&(Math.min(s.a[0],s.b[0])<B.x0+edge+s.w/2-1e-6||Math.max(s.a[0],s.b[0])>B.x1-edge-s.w/2+1e-6||Math.min(s.a[1],s.b[1])<B.y0+edge+s.w/2-1e-6||Math.max(s.a[1],s.b[1])>B.y1-edge-s.w/2+1e-6)){add({k:'edge',s:i});}
-M.pads.forEach(function(p,k){if(p.net&&p.net===s.net){return;}if(P.layersOf(p).indexOf(s.L)<0){return;}if(P.dSR(s.a,s.b,pr[k])<clr+s.w/2-1e-6){add({k:'pad-track',s:i});}});
-M.segs.forEach(function(t,j){if(t.dead||j===i||t.L!==s.L||t.net===s.net){return;}if(t.fixed||j>i){if(P.dSS(s.a,s.b,t.a,t.b)<clr+(s.w+t.w)/2-1e-6){add({k:'track-track',s:i,s2:j});}}});
-M.vias.forEach(function(v,j){if(v.dead||v.net===s.net){return;}if(P.dPS(v.x,v.y,s.a,s.b)<clr+s.w/2+v.d/2-1e-6){add({k:'via-track',s:i,v:j});}});});
+M.pads.forEach(function(p,k){if(p.net&&p.net===s.net){return;}if(P.layersOf(p).indexOf(s.L)<0){return;}if(!farSR(s.a,s.b,pr[k],clr+s.w/2)&&P.dSR(s.a,s.b,pr[k])<clr+s.w/2-1e-6){add({k:'pad-track',s:i});}});
+M.segs.forEach(function(t,j){if(t.dead||j===i||t.L!==s.L||t.net===s.net){return;}if(t.fixed||j>i){if(!farSS(s.a,s.b,t.a,t.b,clr+(s.w+t.w)/2)&&P.dSS(s.a,s.b,t.a,t.b)<clr+(s.w+t.w)/2-1e-6){add({k:'track-track',s:i,s2:j});}}});
+M.vias.forEach(function(v,j){if(v.dead||v.net===s.net){return;}if(!farPS(v.x,v.y,s.a,s.b,clr+s.w/2+v.d/2)&&P.dPS(v.x,v.y,s.a,s.b)<clr+s.w/2+v.d/2-1e-6){add({k:'via-track',s:i,v:j});}});});
 M.vias.forEach(function(v,i){if(v.dead){return;}
 M.pads.forEach(function(p,k){if(p.net&&p.net===v.net){return;}if(P.dPR(v.x,v.y,pr[k])<clr+v.d/2-1e-6){add({k:'via-pad',v:i});}});
 M.vias.forEach(function(u,j){if(u.dead||j<=i||u.net===v.net){return;}if(Math.hypot(u.x-v.x,u.y-v.y)<clr+(v.d+u.d)/2-1e-6){add({k:'via-via',v:i,v2:j});}});});
@@ -7865,13 +7869,13 @@ M.pads.forEach(function(p){if(p.net===net){return;}var r=P.rect(p);if(r.x1<x0-E|
 M.segs.forEach(function(s){if(s.dead||s.net===net){return;}if(Math.max(s.a[0],s.b[0])<x0-E||Math.min(s.a[0],s.b[0])>x1+E||Math.max(s.a[1],s.b[1])<y0-E||Math.min(s.a[1],s.b[1])>y1+E){return;}OS.push(s);});
 M.vias.forEach(function(v){if(v.dead||v.net===net){return;}if(v.x<x0-E||v.x>x1+E||v.y<y0-E||v.y>y1+E){return;}OV.push(v);});
 var okSeg=function(p,q,L,c){var i,t;
-for(i=0;i<OP.length;i++){if(OP[i].Ls.indexOf(L)<0){continue;}if(P.dSR(p,q,OP[i].r)<c+w/2-1e-6){return false;}}
-for(i=0;i<OS.length;i++){t=OS[i];if(t.L!==L){continue;}if(P.dSS(p,q,t.a,t.b)<c+(w+t.w)/2-1e-6){return false;}}
-for(i=0;i<OV.length;i++){t=OV[i];if(P.dPS(t.x,t.y,p,q)<c+w/2+t.d/2-1e-6){return false;}}
+for(i=0;i<OP.length;i++){if(OP[i].Ls.indexOf(L)<0){continue;}if(!farSR(p,q,OP[i].r,c+w/2)&&P.dSR(p,q,OP[i].r)<c+w/2-1e-6){return false;}}
+for(i=0;i<OS.length;i++){t=OS[i];if(t.L!==L){continue;}if(!farSS(p,q,t.a,t.b,c+(w+t.w)/2)&&P.dSS(p,q,t.a,t.b)<c+(w+t.w)/2-1e-6){return false;}}
+for(i=0;i<OV.length;i++){t=OV[i];if(!farPS(t.x,t.y,p,q,c+w/2+t.d/2)&&P.dPS(t.x,t.y,p,q)<c+w/2+t.d/2-1e-6){return false;}}
 return true;};
 var okVia=function(x,y){var i,t;
 for(i=0;i<OP.length;i++){if(P.dPR(x,y,OP[i].r)<clr+vr-1e-6){return false;}}
-for(i=0;i<OS.length;i++){t=OS[i];if(P.dPS(x,y,t.a,t.b)<clr+t.w/2+vr-1e-6){return false;}}
+for(i=0;i<OS.length;i++){t=OS[i];if(!farPS(x,y,t.a,t.b,clr+t.w/2+vr)&&P.dPS(x,y,t.a,t.b)<clr+t.w/2+vr-1e-6){return false;}}
 for(i=0;i<OV.length;i++){t=OV[i];if(Math.hypot(t.x-x,t.y-y)<clr+vr+t.d/2-1e-6){return false;}}
 return true;};
 var N=W*Hh;
