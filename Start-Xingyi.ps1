@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 74.0 网页启动器
-# 基于 CU 58.0 · 32f4592 · 只替换本文件（74.0 = 73.0 + 稳定出板：PCB 阶段掉线后原地续做、版图合格就不再重画、旧铜皮先清再排、内置布线器不再用更差的结果替换好的铜皮；引擎一个字节没动，CU74=off 即精确的 73.0；73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
+# 星驿 Xingyi · CU 75.0 网页启动器
+# 基于 CU 58.0 · 32f4592 · 只替换本文件（75.0 = 74.0 + 快速屏幕墙：主机一看哪台从机，那台就立刻进入高帧率，不论同不同网络；74.0 = 73.0 + 稳定出板：PCB 阶段掉线后原地续做、版图合格就不再重画、旧铜皮先清再排、内置布线器不再用更差的结果替换好的铜皮；引擎一个字节没动，CU74=off 即精确的 73.0；73.0 = 72.0 + EDA 屏幕后备：嘉立创EDA 的 API 通道（扩展 Run API Gateway）没连上时，不再 150 秒后直接失败，而是把同一个任务交给屏幕代理，用鼠标和键盘直接操作网页版嘉立创EDA专业版（附带官方文档里的专业版快捷键）；扩展一次都没敲过桥就不再干等；等扩展 / 等编辑器的轮询加快；只改两个 EDA 函数的文本（精确匹配、命中必须为 1）并包装两个函数，引擎一个字节没动，CU73=off 即精确的 72.0；72.0 = 71.0 + 即时回报：从机一做完步骤，回报立刻发出（不再等最多 0.3 秒的轮询），主机只调度、只监控、不执行，下一个步骤随下一次应答发出；引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动，CU72=off 即精确的 71.0；71.0 = 70.0 + 瞬发调度：从机一空闲，下一个步骤就在同一次应答里发出，不再等调度节拍；调度节拍 500→200 ms，执行中的轮询 600→300 ms（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁，线路协议一个字节没动），CU71=off 即精确的 70.0；70.0 = 69.0 + 任何网络都能连：加密中继（两台电脑只需各自能上网，不需要同一网络 / 公网 IP / 端口转发 / VPN）+ 时钟自动校准（电脑时间或时区不对也能连），CU70=off 即精确的 69.0；69.0 = 68.0 + 断线续跑：跨网络时一次掉线不再让正在执行的步骤作废（引擎 C# 在内存里做“精确匹配、命中必须为 1”的补丁），中继加静默看门狗，CU69=off 即精确的 68.0；68.0 = 67.0 + 可选的 Rust 加速核心 xy-core：只加速大型 Office 文件的完整性检查，任何疑问一律交回 67.0 的 C# 检查，CU68=off 即精确的 67.0；67.0 = 66.0 的“交接验证”加深：Office 文件完整性检查 + /verify67 无模型端到端验证，CU67=off 即精确的 66.0；66.0 = 65.0 的文件通道“加深”：快车道 + 提前交件，CU66=off 即精确的 65.0；65.0 = 64.0 + 文件接力层：同一出口，CU65=off 即 64.0，CU64=off 即 63.0，CU63=off 即 62.0，CU62=off 即 58.1；引擎与 computer use 一个字节没动）
 # 保留原引擎、网页、语音、屏幕共享与调度器
 
 $ErrorActionPreference = 'Stop'
@@ -5987,6 +5987,1202 @@ function CU74-SelfTest {
 Write-Host ('  CU 74.0 steady PCB: ' + $(if (-not $script:C74.On) { 'off (CU74=off, same as 73.0)' } else { 'on - the PCB stage repeats a step after a dropped link instead of starting over; a laid-out board is never laid out again; the built-in router can no longer replace better copper' + $(if ($script:C74.Why) { ' [' + $script:C74.Why + ']' } else { '' }) }) + '   (/cu74, /test74, CU74=off)') -ForegroundColor DarkCyan
 
 '@
+$xyW75Cs = @'
+    // ======================================================================================================================================
+    // CU 75.0: the wall deepened (same classes, same public surface; CU75=off = the exact 74.0 text is compiled instead).
+    //   WallServer  now (a) tells every slave how fast the master WANTS its picture (header X-Wall on every /push answer + a /ctl long-poll that wakes a slave
+    //               within one network round trip), (b) lets the wall page wait for the next frame (/api/wait) instead of polling every 600 ms.
+    //   Grab        GDI StretchBlt (HALFTONE) straight from the screen into a reused bitmap; the old CopyFromScreen path stays as the automatic fall-back.
+    //   Pusher      one persistent connection with pipelined frames (the next frame leaves before the last one is acknowledged), the master is reached over
+    //               ANY path: every real master address in parallel (LAN / VPN / public), else the encrypted relay tunnel (70.0); an adaptive picture ladder
+    //               (width / JPEG quality / frame rate) keeps the preview fluid on whatever the line can carry. Nobody watching = the old calm 0.5 - 2 fps.
+    // ======================================================================================================================================
+    public sealed class WallServer
+    {
+        readonly byte[] keys; TcpListener lsn; Thread acc; volatile bool stop; int conns;
+        readonly ConcurrentDictionary<string, Tile> tiles = new ConcurrentDictionary<string, Tile>();
+        public byte[] Page; public string MasterName = ""; public int Port; public bool Idle = true;
+        public long Accepted, Rejected; public volatile string LastReject = "";
+        const int MaxBody = 4 * 1024 * 1024, MaxTiles = 64, MaxConns = 192;
+        static readonly Regex HostRe = new Regex(@"^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$", RegexOptions.IgnoreCase);
+        static readonly Regex IdRe = new Regex(@"^[A-Za-z0-9._\-]{1,64}$");
+        // 75.0: who is looking, and how fast the slaves should therefore send
+        readonly object gate = new object(); long ver; long viewMs = -100000; string focus = ""; int viewW = 480, focusW = 1280;
+        public int FpsMax = 24; public long CtlOpen, CtlServed, Waits; public const int ViewStaleMs = 4000;
+
+        public WallServer(byte[] k, string masterName) { keys = k; MasterName = masterName ?? ""; }
+
+        public int Start(int port)
+        {
+            lsn = new TcpListener(IPAddress.Any, port); lsn.Start(128);
+            Port = ((IPEndPoint)lsn.LocalEndpoint).Port;
+            acc = new Thread(AcceptLoop) { IsBackground = true, Name = "cu50-wall" }; acc.Start();
+            return Port;
+        }
+        public void Stop() { stop = true; try { lsn.Stop(); } catch { } lock (gate) Monitor.PulseAll(gate); }
+        public int Count { get { return tiles.Count; } }
+        public bool Watched { get { return Environment.TickCount64 - Interlocked.Read(ref viewMs) < ViewStaleMs; } }
+        public string FocusId { get { return focus; } }
+
+        void AcceptLoop()
+        {
+            while (!stop)
+            {
+                TcpClient c = null;
+                try { c = lsn.AcceptTcpClient(); }
+                catch { if (stop) return; Thread.Sleep(50); continue; }
+                if (Interlocked.Increment(ref conns) > MaxConns) { Interlocked.Decrement(ref conns); try { c.Close(); } catch { } continue; }
+                var cc = c;
+                ThreadPool.QueueUserWorkItem(_ => { try { Serve(cc); } finally { Interlocked.Decrement(ref conns); } });
+            }
+        }
+
+        static int HeaderEnd(byte[] b, int n)
+        {
+            for (int i = 0; i + 3 < n; i++) if (b[i] == 13 && b[i + 1] == 10 && b[i + 2] == 13 && b[i + 3] == 10) return i;
+            return -1;
+        }
+
+        void Serve(TcpClient c)
+        {
+            try
+            {
+                c.ReceiveTimeout = 45000; c.SendTimeout = 15000; c.NoDelay = true;
+                try { c.ReceiveBufferSize = 512 * 1024; } catch { }
+                var ns = c.GetStream();
+                var ip = ((IPEndPoint)c.Client.RemoteEndPoint).Address;
+                if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+                bool local = IPAddress.IsLoopback(ip);
+                var buf = new byte[8192]; int have = 0;
+                while (!stop)
+                {
+                    int he;
+                    while ((he = HeaderEnd(buf, have)) < 0)
+                    {
+                        if (have >= buf.Length) { if (buf.Length >= 65536) return; Array.Resize(ref buf, buf.Length * 2); }
+                        int n = ns.Read(buf, have, buf.Length - have); if (n <= 0) return; have += n;
+                    }
+                    var lines = Encoding.ASCII.GetString(buf, 0, he).Split(new[] { "\r\n" }, StringSplitOptions.None);
+                    var rl = lines[0].Split(' ');
+                    if (rl.Length < 2) return;
+                    string method = rl[0].ToUpperInvariant(), target = rl[1];
+                    var hd = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 1; i < lines.Length; i++) { int k = lines[i].IndexOf(':'); if (k > 0) hd[lines[i].Substring(0, k).Trim()] = lines[i].Substring(k + 1).Trim(); }
+                    int clen = 0; string cl; if (hd.TryGetValue("Content-Length", out cl)) int.TryParse(cl, out clen);
+                    if (clen < 0 || clen > MaxBody) { Reply(ns, 413, "text/plain", new byte[0], false, null); return; }
+                    var body = new byte[clen];
+                    int start = he + 4, already = Math.Min(clen, Math.Max(0, have - start));
+                    if (already > 0) Buffer.BlockCopy(buf, start, body, 0, already);
+                    int got = already;
+                    while (got < clen) { int n = ns.Read(body, got, clen - got); if (n <= 0) return; got += n; }
+                    int used = start + clen, left = Math.Max(0, have - used);
+                    if (left > 0) Buffer.BlockCopy(buf, used, buf, 0, left);
+                    have = left;
+                    string conn; bool keep = !(hd.TryGetValue("Connection", out conn) && conn.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (!Handle(ns, method, target, hd, body, local, keep)) return;
+                    if (!keep) return;
+                }
+            }
+            catch { }
+            finally { try { c.Close(); } catch { } }
+        }
+
+        const string Csp = "default-src 'none'; img-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors http://127.0.0.1:* http://localhost:* https://bizuming1-ui.github.io";
+
+        static void Reply(NetworkStream ns, int code, string ctype, byte[] body, bool keep, string extra)
+        {
+            string st = code == 200 ? "OK" : code == 204 ? "No Content" : code == 400 ? "Bad Request" : code == 401 ? "Unauthorized" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 413 ? "Payload Too Large" : "Error";
+            var h = "HTTP/1.1 " + code + " " + st + "\r\nContent-Type: " + ctype + "\r\nContent-Length: " + body.Length + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: " + (keep ? "keep-alive" : "close") + "\r\n" + (extra ?? "") + "\r\n";
+            var hb = Encoding.ASCII.GetBytes(h);
+            if (body.Length == 0) { ns.Write(hb, 0, hb.Length); ns.Flush(); return; }
+            var all = new byte[hb.Length + body.Length];   // one write: no half-sent answer, no Nagle / delayed-ACK stall between header and body
+            Buffer.BlockCopy(hb, 0, all, 0, hb.Length); Buffer.BlockCopy(body, 0, all, hb.Length, body.Length);
+            ns.Write(all, 0, all.Length); ns.Flush();
+        }
+
+        // ---- who is looking -> how fast every slave should send  ("f=<fps>;w=<px>;q=<jpeg quality>"; f=0 = nobody needs more than the calm preview)
+        public string Demand(string id)
+        {
+            long now = Environment.TickCount64;
+            if (now - Interlocked.Read(ref viewMs) >= ViewStaleMs) return "f=0;w=0;q=0";
+            string fo = focus; bool me = fo.Length > 0 && fo == id;
+            if (fo.Length > 0 && !me) return "f=0;w=0;q=0";            // another tile is enlarged: this one is not on the screen
+            int n = 0; foreach (var t in tiles.Values) if (now - t.LastMs < 9000) n++; if (n < 1) n = 1;
+            int fm = Math.Max(5, Math.Min(60, FpsMax));
+            int fps = me || n <= 2 ? fm : n <= 4 ? Math.Min(fm, 20) : n <= 9 ? Math.Min(fm, 12) : n <= 16 ? Math.Min(fm, 8) : Math.Min(fm, 5);
+            int w = Math.Max(320, Math.Min(1600, me ? focusW : viewW));
+            return "f=" + fps + ";w=" + w + ";q=" + (me ? 58 : 48);
+        }
+
+        void Mark(bool visible, string foc, int w, int fw)
+        {
+            bool was = Watched; string of = focus; int ow = viewW, ofw = focusW;
+            if (foc == null) foc = ""; if (foc.Length > 64 || !(foc.Length == 0 || IdRe.IsMatch(foc))) foc = "";
+            focus = foc; if (w >= 64 && w <= 8000) viewW = w; if (fw >= 64 && fw <= 8000) focusW = fw;
+            if (visible) Interlocked.Exchange(ref viewMs, Environment.TickCount64);
+            else if (was) Interlocked.Exchange(ref viewMs, -100000);
+            bool changed = was != Watched || of != focus || Math.Abs(ow - viewW) >= 64 || Math.Abs(ofw - focusW) >= 64;
+            if (changed) lock (gate) Monitor.PulseAll(gate);
+        }
+
+        static string Q(string target, string name)
+        {
+            int q = target.IndexOf('?'); if (q < 0) return "";
+            foreach (var part in target.Substring(q + 1).Split('&'))
+            {
+                int e = part.IndexOf('='); if (e <= 0) continue;
+                if (part.Substring(0, e) == name) { try { return Uri.UnescapeDataString(part.Substring(e + 1)); } catch { return ""; } }
+            }
+            return "";
+        }
+        static int QI(string target, string name, int dflt) { int v; return int.TryParse(Q(target, name), out v) ? v : dflt; }
+
+        bool Handle(NetworkStream ns, string method, string target, Dictionary<string, string> hd, byte[] body, bool local, bool keep)
+        {
+            string path = target; int q = target.IndexOf('?'); if (q >= 0) path = target.Substring(0, q);
+            if (method == "POST" && path == "/push")
+            {
+                string id; int code = Push(body, out id);
+                Reply(ns, code, "text/plain", new byte[0], keep, (code == 204 && id != null) ? "X-Wall: " + Demand(id) + "\r\n" : null); return true;
+            }
+            if (method == "POST" && path == "/ctl") { Ctl(ns, body, keep); return true; }
+            if (!local) { Reply(ns, 403, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("the screen wall can only be opened on the master PC itself"), keep, null); return true; }
+            string host; if (!hd.TryGetValue("Host", out host) || !HostRe.IsMatch(host)) { Reply(ns, 403, "text/plain", Encoding.UTF8.GetBytes("bad Host header"), keep, null); return true; }
+            if (method != "GET") { Reply(ns, 404, "text/plain", new byte[0], keep, null); return true; }
+            if (path == "/" || path == "/wall" || path == "/index.html")
+            {
+                if (Page == null) { Reply(ns, 404, "text/plain", new byte[0], keep, null); return true; }
+                Reply(ns, 200, "text/html; charset=utf-8", Page, keep, "Content-Security-Policy: " + Csp + "\r\n"); return true;
+            }
+            if (path == "/api/ping")
+            {
+                Reply(ns, 200, "application/json", Encoding.UTF8.GetBytes("{\"ok\":true,\"wall\":true,\"v\":75,\"n\":" + tiles.Count + "}"), keep, "Access-Control-Allow-Origin: *\r\n"); return true;
+            }
+            if (path == "/api/list") { Reply(ns, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(ListJson()), keep, null); return true; }
+            if (path == "/api/wait")
+            {
+                // the wall page: "tell me when something newer than v exists" (answers at once if it already does; else within t ms)
+                long since = 0; long.TryParse(Q(target, "v"), out since);
+                int tmo = Math.Max(200, Math.Min(4000, QI(target, "t", 2500)));
+                bool vis = Q(target, "h") != "1";
+                Mark(vis, Q(target, "f"), QI(target, "w", 0), QI(target, "fw", 0));
+                Interlocked.Increment(ref Waits);
+                long end = Environment.TickCount64 + tmo;
+                lock (gate)
+                {
+                    while (Interlocked.Read(ref ver) <= since && !stop)
+                    {
+                        long left = end - Environment.TickCount64; if (left <= 0) break;
+                        Monitor.Wait(gate, (int)Math.Min(250, left));
+                        if (vis) Interlocked.Exchange(ref viewMs, Environment.TickCount64);
+                    }
+                }
+                if (vis) Interlocked.Exchange(ref viewMs, Environment.TickCount64);
+                Reply(ns, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(ListJson()), keep, null); return true;
+            }
+            if (path.StartsWith("/api/frame/"))
+            {
+                string id = Uri.UnescapeDataString(path.Substring(11)); Tile t; byte[] j = null;
+                if (tiles.TryGetValue(id, out t)) lock (t) j = t.Jpg;
+                if (j == null) { Reply(ns, 404, "text/plain", new byte[0], keep, null); return true; }
+                Reply(ns, 200, "image/jpeg", j, keep, null); return true;
+            }
+            Reply(ns, 404, "text/plain", new byte[0], keep, null); return true;
+        }
+
+        // a slave parks here (sealed request, so only a PC with the pair code can ask) until the demand for it changes: the wake-up costs one network trip
+        void Ctl(NetworkStream ns, byte[] body, bool keep)
+        {
+            var plain = Box.Open(keys, body, "cu75-ctl");
+            if (plain == null) { Interlocked.Increment(ref Rejected); LastReject = "bad signature on a control request"; Reply(ns, 401, "text/plain", new byte[0], keep, null); return; }
+            JsonElement m; try { m = JsonDocument.Parse(new ReadOnlyMemory<byte>(plain, 0, plain.Length)).RootElement; } catch { Reply(ns, 400, "text/plain", new byte[0], keep, null); return; }
+            string id = S(m, "id", 64); if (!IdRe.IsMatch(id)) { Reply(ns, 400, "text/plain", new byte[0], keep, null); return; }
+            long now0 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); if (Math.Abs(now0 - L(m, "ts")) > 30L * 60 * 1000) { Reply(ns, 403, "text/plain", new byte[0], keep, null); return; }
+            string last = S(m, "k", 64), cur; long end = Environment.TickCount64 + 20000;
+            Interlocked.Increment(ref CtlOpen);
+            try
+            {
+                lock (gate)
+                {
+                    while (true)
+                    {
+                        cur = Demand(id); long left = end - Environment.TickCount64;
+                        if (cur != last || left <= 0 || stop) break;
+                        Monitor.Wait(gate, (int)Math.Min(200, left));
+                    }
+                }
+            }
+            finally { Interlocked.Decrement(ref CtlOpen); }
+            Interlocked.Increment(ref CtlServed);
+            Reply(ns, 200, "text/plain", new byte[0], keep, "X-Wall: " + cur + "\r\n");
+        }
+
+        static string S(JsonElement e, string n, int max)
+        {
+            JsonElement v; if (!e.TryGetProperty(n, out v) || v.ValueKind != JsonValueKind.String) return "";
+            var s = v.GetString() ?? ""; return s.Length > max ? s.Substring(0, max) : s;
+        }
+        static long L(JsonElement e, string n)
+        {
+            JsonElement v; long r; if (e.TryGetProperty(n, out v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out r)) return r; return 0;
+        }
+
+        int Push(byte[] body, out string idOut)
+        {
+            idOut = null;
+            var plain = Box.Open(keys, body, "cu50-frame");
+            if (plain == null) { Interlocked.Increment(ref Rejected); LastReject = "bad signature (a different pair code, or a damaged frame)"; return 401; }
+            if (plain.Length < 8) return 400;
+            int ml = (plain[0] << 24) | (plain[1] << 16) | (plain[2] << 8) | plain[3];
+            if (ml < 2 || ml > 4096 || 4 + ml >= plain.Length) return 400;
+            JsonElement m;
+            try { m = JsonDocument.Parse(new ReadOnlyMemory<byte>(plain, 4, ml)).RootElement; } catch { return 400; }
+            string id = S(m, "id", 64); if (!IdRe.IsMatch(id)) return 400;
+            long ts = L(m, "ts"), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (Math.Abs(now - ts) > 30L * 60 * 1000) { Interlocked.Increment(ref Rejected); LastReject = "the clock of that PC differs by more than 30 minutes"; return 403; }
+            if (tiles.Count >= MaxTiles && !tiles.ContainsKey(id)) return 403;
+            var t = tiles.GetOrAdd(id, k => new Tile { Id = k });
+            var j = new byte[plain.Length - 4 - ml]; Buffer.BlockCopy(plain, 4 + ml, j, 0, j.Length);
+            if (j.Length < 100 || j[0] != 0xFF || j[1] != 0xD8) return 400;
+            idOut = id;
+            lock (t)
+            {
+                if (ts <= t.LastTs) return 204;       // replayed or duplicate frame: ignored
+                t.Name = S(m, "name", 64); t.State = S(m, "state", 16); t.Task = S(m, "task", 160);
+                t.W = (int)L(m, "w"); t.H = (int)L(m, "h"); t.Jpg = j; t.LastTs = ts; t.Seq++; t.Frames++; t.Bytes += j.Length;
+                t.LastMs = Environment.TickCount64;
+            }
+            Interlocked.Increment(ref Accepted);
+            lock (gate) { Interlocked.Increment(ref ver); Monitor.PulseAll(gate); }
+            return 204;
+        }
+
+        public string ListJson()
+        {
+            long now = Environment.TickCount64;
+            var sb = new StringBuilder("{\"master\":" + Box.Js(MasterName) + ",\"idle\":" + (Idle ? "true" : "false") + ",\"port\":" + Port + ",\"ver\":" + Interlocked.Read(ref ver) + ",\"watched\":" + (Watched ? "true" : "false") + ",\"tiles\":[");
+            bool first = true;
+            foreach (var t in tiles.Values.OrderBy(x => x.Name).ThenBy(x => x.Id))
+            {
+                lock (t)
+                {
+                    if (!first) sb.Append(','); first = false;
+                    sb.Append("{\"id\":" + Box.Js(t.Id) + ",\"name\":" + Box.Js(t.Name) + ",\"state\":" + Box.Js(t.State) + ",\"task\":" + Box.Js(t.Task) +
+                              ",\"w\":" + t.W + ",\"h\":" + t.H + ",\"seq\":" + t.Seq + ",\"age\":" + Math.Max(0, now - t.LastMs) + ",\"frames\":" + t.Frames + ",\"kb\":" + (t.Bytes / 1024) + "}");
+                }
+            }
+            return sb.Append("]}").ToString();
+        }
+        public string[] Names() { return tiles.Values.Select(t => t.Name + "(" + ((Environment.TickCount64 - t.LastMs) / 1000) + "s)").ToArray(); }
+    }
+
+    public static class Grab
+    {
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr hdc, int mode);
+        [DllImport("gdi32.dll")] static extern bool SetBrushOrgEx(IntPtr hdc, int x, int y, IntPtr old);
+        [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr hdcDest, int x, int y, int w, int h, IntPtr hdcSrc, int xs, int ys, int ws, int hs, int rop);
+        static ImageCodecInfo enc; static Bitmap cache; static int cw, ch; static readonly object gl = new object(); static bool checkedFast;
+        public static volatile bool FastOk = true; public static volatile string FastWhy = ""; public static long FastN, SlowN;
+
+        // primary screen = the screen CU itself works on. Returns a JPEG no wider than maxW and a cheap signature to skip unchanged frames.
+        public static byte[] Jpeg(int maxW, long quality, out int w, out int h, out ulong sig)
+        {
+            lock (gl)
+            {
+                if (FastOk)
+                {
+                    try { var r = Fast(maxW, quality, out w, out h, out sig); FastN++; return r; }
+                    catch (Exception e) { FastOk = false; FastWhy = e.GetType().Name + ": " + e.Message; }
+                }
+                SlowN++; return Slow(maxW, quality, out w, out h, out sig);
+            }
+        }
+
+        static byte[] Fast(int maxW, long quality, out int w, out int h, out ulong sig)
+        {
+            int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
+            if (sw <= 0 || sh <= 0) throw new InvalidOperationException("no screen to grab");
+            double k = Math.Min(1.0, (double)maxW / sw); w = Math.Max(16, (int)(sw * k)); h = Math.Max(16, (int)(sh * k));
+            if (cache == null || cw != w || ch != h) { if (cache != null) cache.Dispose(); cache = new Bitmap(w, h, PixelFormat.Format24bppRgb); cw = w; ch = h; }
+            using (var g = Graphics.FromImage(cache))
+            {
+                IntPtr dst = g.GetHdc(), src = GetDC(IntPtr.Zero);
+                try
+                {
+                    if (src == IntPtr.Zero) throw new InvalidOperationException("no screen DC");
+                    SetStretchBltMode(dst, 4); SetBrushOrgEx(dst, 0, 0, IntPtr.Zero);
+                    if (!StretchBlt(dst, 0, 0, w, h, src, 0, 0, sw, sh, 0x00CC0020)) throw new InvalidOperationException("StretchBlt failed");
+                }
+                finally { if (src != IntPtr.Zero) ReleaseDC(IntPtr.Zero, src); g.ReleaseHdc(dst); }
+            }
+            if (!checkedFast) { checkedFast = true; if (Blank(cache)) throw new InvalidOperationException("the fast grab returned a blank picture"); }   // some drivers: the old path decides
+            sig = Signature(cache);
+            return Encode(cache, quality);
+        }
+
+        static byte[] Slow(int maxW, long quality, out int w, out int h, out ulong sig)
+        {
+            int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
+            if (sw <= 0 || sh <= 0) throw new InvalidOperationException("no screen to grab");
+            using (var full = new Bitmap(sw, sh, PixelFormat.Format32bppRgb))
+            {
+                using (var g = Graphics.FromImage(full)) g.CopyFromScreen(0, 0, 0, 0, new Size(sw, sh), CopyPixelOperation.SourceCopy);
+                double k = Math.Min(1.0, (double)maxW / sw); w = Math.Max(16, (int)(sw * k)); h = Math.Max(16, (int)(sh * k));
+                using (var small = new Bitmap(w, h, PixelFormat.Format24bppRgb))
+                {
+                    using (var g2 = Graphics.FromImage(small))
+                    {
+                        g2.InterpolationMode = InterpolationMode.HighQualityBilinear; g2.PixelOffsetMode = PixelOffsetMode.HighQuality; g2.CompositingMode = CompositingMode.SourceCopy;
+                        g2.DrawImage(full, 0, 0, w, h);
+                    }
+                    sig = Signature(small);
+                    return Encode(small, quality);
+                }
+            }
+        }
+
+        static byte[] Encode(Bitmap b, long quality)
+        {
+            if (enc == null) enc = ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == "image/jpeg");
+            using (var ep = new EncoderParameters(1))
+            using (var ms = new MemoryStream(64 * 1024))
+            {
+                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                b.Save(ms, enc, ep); return ms.ToArray();
+            }
+        }
+
+        static bool Blank(Bitmap b)
+        {
+            var bd = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                int len = b.Width * 3; var row = new byte[len];
+                for (int y = 0; y < b.Height; y += 9) { Marshal.Copy(IntPtr.Add(bd.Scan0, y * bd.Stride), row, 0, len); for (int x = 0; x < len; x += 11) if (row[x] != 0) return false; }
+                return true;
+            }
+            finally { b.UnlockBits(bd); }
+        }
+
+        // denser than 50.0 (every 2nd row, every 5th byte): a typed character or a moved cursor still changes it, an unchanged screen never does
+        static ulong Signature(Bitmap b)
+        {
+            var bd = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                ulong h = 1469598103934665603UL; int rows = b.Height, len = b.Width * 3;
+                var row = new byte[len];
+                for (int y = 0; y < rows; y += 2)
+                {
+                    Marshal.Copy(IntPtr.Add(bd.Scan0, y * bd.Stride), row, 0, len);
+                    for (int x = 0; x < len; x += 5) { h ^= row[x]; h *= 1099511628211UL; }
+                }
+                return h;
+            }
+            finally { b.UnlockBits(bd); }
+        }
+    }
+
+    public sealed class Pusher
+    {
+        readonly byte[] keys; readonly string id, name; Thread th, thCtl; volatile bool stop;
+        public object Agent; public string Fixed = ""; public int PortOffset = 2, PortForce = 0;
+        public volatile string State = "idle", Task = "", LastError = "", Target = "", LastFail = "";
+        public long Sent, Skipped, Failed; public volatile bool Paused;
+        public int MaxW = 960, Quality = 50; public double BusyFps = 2.0, IdleFps = 0.5;
+        public byte[] TestJpg;   // test hook: when set, this picture is sent instead of grabbing the screen (lets the whole path be tested on any OS)
+        // ---- 75.0
+        public Func<int, Socket> Tunnel;                 // opens a socket to the master's wall port through the encrypted relay (70.0); null = direct only
+        public int TunnelPort = 17348;                   // the master's wall port (what the relay line is opened to)
+        public volatile bool RelayHint;                  // the hub line itself runs through the relay: do not wait before trying the tunnel
+        public bool LiveOn = true; public int LiveFpsMax = 30, LiveMaxW = 1600, RelayKBps = 140, DirectWindow = 4, RelayWindow = 3;
+        public volatile string Via = "", Mode = "calm"; public volatile int Level, DemandFps, DemandW; public double LiveFps, RttMs, Kbps; public long Dials, Upgrades, CtlWakes, Live;
+        string[] hosts = new string[0]; readonly AutoResetEvent wake = new AutoResetEvent(false);
+        long dAt, penalty; volatile int dF, dW, dQ;
+        static readonly int[] LadW = { 480, 640, 800, 960, 1280, 1600 }, LadQ = { 32, 40, 45, 50, 55, 60 };
+
+        sealed class Sess
+        {
+            public Socket S; public NetworkStream Ns; public string Path = "", Host = ""; public bool Relay; public volatile bool Dead; public string Err = "";
+            public readonly ConcurrentQueue<long> Tx = new ConcurrentQueue<long>(); public int InFlight; public Thread Rd;
+            public void Close() { Dead = true; try { S.Close(); } catch { } }
+        }
+        volatile Sess cur; int dialing, upgrading; long nextDial, lastProbe;
+        FieldInfo fAddr, fConn;
+
+        public Pusher(byte[] k, string nodeId, string nodeName) { keys = k; id = nodeId; name = nodeName; }
+        public void SetHosts(string[] h) { hosts = h ?? new string[0]; }
+        public string[] GetHosts() { return hosts; }
+
+        // 50.0 behaviour kept: the address the engine agent is connected to (+2). Through the 63.0 relay that address is the PC itself (127.0.0.1:link) and means nothing there.
+        public string Resolve()
+        {
+            if (!string.IsNullOrEmpty(Fixed)) return Fixed;
+            if (Agent == null) return "";
+            try
+            {
+                var t = Agent.GetType();
+                if (fAddr == null) { fAddr = t.GetField("MasterAddr"); fConn = t.GetField("Connected"); }
+                bool conn = fConn != null && (bool)fConn.GetValue(Agent);
+                string a = fAddr == null ? "" : (string)fAddr.GetValue(Agent);
+                if (!conn || string.IsNullOrEmpty(a)) return "";
+                int k = a.LastIndexOf(':'), port = 17346; string host = a;
+                if (k > 0) { int p; if (int.TryParse(a.Substring(k + 1), out p)) { port = p; host = a.Substring(0, k); } }
+                if (host.Contains(":") && !host.StartsWith("[")) host = "[" + host + "]";
+                return host + ":" + (PortForce > 0 ? PortForce : port + PortOffset);
+            }
+            catch { return ""; }
+        }
+        bool AgentUp()
+        {
+            if (Agent == null) return true;
+            try { var t = Agent.GetType(); if (fConn == null) { fAddr = t.GetField("MasterAddr"); fConn = t.GetField("Connected"); } return fConn == null || (bool)fConn.GetValue(Agent); } catch { return true; }
+        }
+        static bool IsLoop(string hp)
+        {
+            string h; int p; Split(hp, out h, out p); h = h.Trim('[', ']');
+            return h == "localhost" || h == "127.0.0.1" || h == "::1";
+        }
+        static void Split(string hp, out string host, out int port)
+        {
+            host = hp; port = 17346; int k = hp.LastIndexOf(':'); bool br = hp.StartsWith("[");
+            if (k > 0 && ((!br && hp.IndexOf(':') == k) || (br && hp.IndexOf("]:") == k - 1))) { int p; if (int.TryParse(hp.Substring(k + 1), out p)) { port = p; host = hp.Substring(0, k); } }
+        }
+        // every direct address worth trying, best first: "host:wallPort"
+        List<string> DirectCands()
+        {
+            var l = new List<string>();
+            if (!string.IsNullOrEmpty(Fixed)) { l.Add(Fixed); return l; }
+            foreach (var hp in hosts)
+            {
+                if (string.IsNullOrWhiteSpace(hp)) continue; string h; int p; Split(hp.Trim(), out h, out p);
+                string c = (h.Contains(":") && !h.StartsWith("[") ? "[" + h + "]" : h) + ":" + (PortForce > 0 ? PortForce : p + PortOffset);
+                if (!l.Contains(c)) l.Add(c);
+            }
+            string a = Resolve();
+            if (!string.IsNullOrEmpty(a) && !(IsLoop(a) && (hosts.Length > 0 || Tunnel != null)) && !l.Contains(a)) l.Add(a);
+            long now = Environment.TickCount64; l.RemoveAll(x => { long u; return badUntil.TryGetValue(x, out u) && u > now; });
+            return l;
+        }
+
+        public void Start()
+        {
+            th = new Thread(Loop) { IsBackground = true, Name = "cu50-push" }; th.Start();
+            thCtl = new Thread(CtlLoop) { IsBackground = true, Name = "cu75-ctl" }; thCtl.Start();
+        }
+        public void Stop() { stop = true; try { wake.Set(); } catch { } var s = cur; if (s != null) s.Close(); try { th.Join(1500); } catch { } }
+
+        // ------------------------------------------------------------------ the demand the master reports
+        void ApplyDemand(string h)
+        {
+            if (string.IsNullOrEmpty(h)) return;
+            int f = 0, w = 0, q = 0;
+            foreach (var kv in h.Split(';')) { int e = kv.IndexOf('='); if (e <= 0) continue; int v; if (!int.TryParse(kv.Substring(e + 1), out v)) continue; var k = kv.Substring(0, e); if (k == "f") f = v; else if (k == "w") w = v; else if (k == "q") q = v; }
+            bool wasOn = dF > 0 && Environment.TickCount64 - Interlocked.Read(ref dAt) < 6000;
+            dF = Math.Max(0, Math.Min(60, f)); dW = w; dQ = q; DemandFps = dF; DemandW = w; Interlocked.Exchange(ref dAt, Environment.TickCount64);
+            if (!wasOn && dF > 0) wake.Set();
+        }
+        bool IsLive() { return LiveOn && dF > 0 && Environment.TickCount64 - Interlocked.Read(ref dAt) < 6000; }
+
+        // ------------------------------------------------------------------ reaching the master: every direct address in parallel, else the relay tunnel
+        static Socket ConnectTcp(string hp, int ms)
+        {
+            string host; int port; Split(hp, out host, out port); host = host.Trim('[', ']');
+            IPAddress[] addrs; IPAddress ipa;
+            if (IPAddress.TryParse(host, out ipa)) addrs = new[] { ipa }; else addrs = Dns.GetHostAddresses(host);
+            Exception last = null;
+            foreach (var a in addrs.OrderBy(x => x.AddressFamily == AddressFamily.InterNetwork ? 0 : 1))
+            {
+                var s = new Socket(a.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    s.NoDelay = true;
+                    var ar = s.BeginConnect(a, port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(ms)) { try { s.Close(); } catch { } last = new TimeoutException("timed out"); continue; }
+                    s.EndConnect(ar);
+                    if (!s.Connected) { try { s.Close(); } catch { } continue; }
+                    Tune(s); return s;
+                }
+                catch (Exception e) { last = e is AggregateException && e.InnerException != null ? e.InnerException : e; try { s.Close(); } catch { } }
+            }
+            throw last ?? new SocketException(10061);
+        }
+        static void Tune(Socket s)
+        {
+            try { s.NoDelay = true; s.SendBufferSize = 512 * 1024; s.ReceiveBufferSize = 64 * 1024; s.SendTimeout = 10000; } catch { }
+            try { s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true); s.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 15); s.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 5); } catch { }
+        }
+
+        Sess Connect(bool tryRelay, int directMs)
+        {
+            var cands = DirectCands(); var tun = tryRelay ? Tunnel : null;
+            var g = new object(); Socket win = null; string winPath = ""; bool winRelay = false, done = false; int running = 0; var errs = new List<string>();
+            for (int i = 0; i < cands.Count; i++)
+            {
+                string c = cands[i]; int d = i * 200; Interlocked.Increment(ref running);
+                new Thread(() =>
+                {
+                    try
+                    {
+                        Thread.Sleep(d); if (done) return;
+                        var sk = ConnectTcp(c, directMs);
+                        string pw; if (!Probe(sk, Math.Max(2500, directMs), out pw)) { try { sk.Close(); } catch { } throw new IOException("connected, but nothing answers there (a proxy or a wrong address?)"); }
+                        lock (g) { if (win == null && !done) { win = sk; winPath = c; sk = null; done = true; ApplyDemand(pw); Monitor.PulseAll(g); } }
+                        if (sk != null) try { sk.Close(); } catch { }
+                    }
+                    catch (Exception e) { lock (g) errs.Add(c + " -> " + e.Message); }
+                    finally { Interlocked.Decrement(ref running); lock (g) Monitor.PulseAll(g); }
+                }) { IsBackground = true }.Start();
+            }
+            if (tun != null)
+            {
+                Interlocked.Increment(ref running);
+                new Thread(() =>
+                {
+                    try
+                    {
+                        int dly = (cands.Count == 0 || RelayHint) ? 0 : 1200;
+                        for (int wt = 0; wt < dly && !done && !stop; wt += 20) Thread.Sleep(20);
+                        if (done || stop) return;
+                        var sk = tun(TunnelPort); Tune(sk);
+                        lock (g) { if (win == null && !done) { win = sk; winPath = "relay"; winRelay = true; sk = null; done = true; Monitor.PulseAll(g); } }
+                        if (sk != null) try { sk.Close(); } catch { }
+                    }
+                    catch (Exception e) { lock (g) errs.Add("relay -> " + e.Message); }
+                    finally { Interlocked.Decrement(ref running); lock (g) Monitor.PulseAll(g); }
+                }) { IsBackground = true }.Start();
+            }
+            long end = Environment.TickCount64 + 16000;
+            lock (g) { while (win == null && running > 0 && Environment.TickCount64 < end && !stop) Monitor.Wait(g, 100); done = true; }
+            if (win == null) { LastFail = LastError = errs.Count == 0 ? "no address of the master is known yet" : string.Join("; ", errs.Take(4)); return null; }
+            var ss = new Sess { S = win, Ns = new NetworkStream(win, false), Path = winPath, Relay = winRelay };
+            string hh; int pp; Split(winPath, out hh, out pp); ss.Host = winRelay ? "127.0.0.1" : hh;
+            return ss;
+        }
+
+        // a fresh line must PROVE it reaches a wall: one sealed control request that the master answers at once (any HTTP answer will do: an older master answers 404).
+        // A fake address that merely accepts TCP (a proxy, a "fake-ip" VPN) never answers and is dropped here instead of eating the pictures.
+        bool Probe(Socket sk, int ms, out string wall)
+        {
+            wall = null;
+            try
+            {
+                var plain = Encoding.UTF8.GetBytes("{\"id\":" + Box.Js(id) + ",\"ts\":" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ",\"k\":\"probe\"}");
+                var body = Box.Seal(keys, plain, "cu75-ctl");
+                var hdr = Encoding.ASCII.GetBytes("POST /ctl HTTP/1.1\r\nHost: probe\r\nContent-Length: " + body.Length + "\r\nConnection: keep-alive\r\n\r\n");
+                var all = new byte[hdr.Length + body.Length]; Buffer.BlockCopy(hdr, 0, all, 0, hdr.Length); Buffer.BlockCopy(body, 0, all, hdr.Length, body.Length);
+                sk.ReceiveTimeout = ms; var ns = new NetworkStream(sk, false); ns.Write(all, 0, all.Length); ns.Flush();
+                var buf = new byte[1024]; int have = 0; int code;
+                bool ok = ReadResp(ns, ref buf, ref have, out code, out wall) && have == 0;
+                sk.ReceiveTimeout = 0; if (code == 200 || code == 404 || code == 401 || code == 403) { if (code != 200) wall = null; return ok; }
+                return false;
+            }
+            catch { return false; }
+        }
+        readonly ConcurrentDictionary<string, long> badUntil = new ConcurrentDictionary<string, long>();
+
+        void Install(Sess s)
+        {
+            s.Rd = new Thread(() => ReadLoop(s)) { IsBackground = true, Name = "cu75-push-rx" }; s.Rd.Start();
+            var old = cur; cur = s; Target = s.Relay ? "relay (encrypted tunnel via the 70.0 relay)" : s.Path; Via = s.Relay ? "relay" : "direct " + s.Path; Dials++;
+            if (old != null) old.Close();
+            wake.Set();
+        }
+
+        void DialThread()
+        {
+            try
+            {
+                if (!AgentUp() && string.IsNullOrEmpty(Fixed)) return;
+                var s = Connect(true, 3000);
+                if (s != null) { Install(s); LastError = ""; nextDial = 0; }
+                else nextDial = Environment.TickCount64 + 2000;
+            }
+            catch (Exception e) { LastError = LastFail = e.GetType().Name + ": " + e.Message; nextDial = Environment.TickCount64 + 2000; }
+            finally { Interlocked.Exchange(ref dialing, 0); wake.Set(); }
+        }
+        Sess Ensure()
+        {
+            var s = cur; if (s != null && !s.Dead) return s;
+            if (!AgentUp() && string.IsNullOrEmpty(Fixed)) { Target = ""; return null; }
+            if (Environment.TickCount64 >= nextDial && Interlocked.CompareExchange(ref dialing, 1, 0) == 0) new Thread(DialThread) { IsBackground = true, Name = "cu75-dial" }.Start();
+            return null;
+        }
+        // on the relay: now and then look for a direct path again (a direct path that works always wins)
+        void MaybeUpgrade(Sess s)
+        {
+            if (!s.Relay || Environment.TickCount64 - lastProbe < 45000 || DirectCands().Count == 0) return;
+            lastProbe = Environment.TickCount64;
+            if (Interlocked.CompareExchange(ref upgrading, 1, 0) != 0) return;
+            new Thread(() =>
+            {
+                try { var n = Connect(false, 2000); if (n != null && !stop) { Upgrades++; Install(n); } }
+                catch { }
+                finally { Interlocked.Exchange(ref upgrading, 0); }
+            }) { IsBackground = true, Name = "cu75-upgrade" }.Start();
+        }
+
+        // ------------------------------------------------------------------ answers to the pipelined pushes (in order)
+        static bool ReadResp(NetworkStream ns, ref byte[] buf, ref int have, out int code, out string wall)
+        {
+            code = 0; wall = null; int he;
+            while ((he = HeaderEnd(buf, have)) < 0)
+            {
+                if (have >= buf.Length) { if (buf.Length >= 65536) throw new IOException("answer too long"); Array.Resize(ref buf, buf.Length * 2); }
+                int n = ns.Read(buf, have, buf.Length - have); if (n <= 0) return false; have += n;
+            }
+            var lines = Encoding.ASCII.GetString(buf, 0, he).Split(new[] { "\r\n" }, StringSplitOptions.None);
+            var sp = lines[0].Split(' '); if (sp.Length < 2 || !int.TryParse(sp[1], out code)) throw new IOException("bad answer");
+            int clen = 0;
+            for (int i = 1; i < lines.Length; i++)
+            {
+                int k = lines[i].IndexOf(':'); if (k <= 0) continue; string hn = lines[i].Substring(0, k).Trim(), hv = lines[i].Substring(k + 1).Trim();
+                if (hn.Equals("X-Wall", StringComparison.OrdinalIgnoreCase)) wall = hv; else if (hn.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(hv, out clen);
+            }
+            int total = he + 4 + Math.Max(0, clen);
+            while (have < total)
+            {
+                if (total > buf.Length) Array.Resize(ref buf, Math.Max(total, buf.Length * 2));
+                int n = ns.Read(buf, have, buf.Length - have); if (n <= 0) return false; have += n;
+            }
+            int left = have - total; if (left > 0) Buffer.BlockCopy(buf, total, buf, 0, left); have = left;
+            return true;
+        }
+        static int HeaderEnd(byte[] b, int n)
+        {
+            for (int i = 0; i + 3 < n; i++) if (b[i] == 13 && b[i + 1] == 10 && b[i + 2] == 13 && b[i + 3] == 10) return i;
+            return -1;
+        }
+        void ReadLoop(Sess s)
+        {
+            var buf = new byte[4096]; int have = 0;
+            try
+            {
+                while (!stop && !s.Dead)
+                {
+                    int code; string wall;
+                    if (!ReadResp(s.Ns, ref buf, ref have, out code, out wall)) throw new IOException("the master closed the line");
+                    long t0; if (s.Tx.TryDequeue(out t0)) { double ms = Environment.TickCount64 - t0; RttMs = RttMs <= 0 ? ms : RttMs * 0.8 + ms * 0.2; }
+                    Interlocked.Decrement(ref s.InFlight);
+                    if (code == 204) { Sent++; LastError = ""; }
+                    else { Failed++; LastError = LastFail = code == 401 ? "the master refused the frame: different pair code" : "the master answered HTTP " + code; if (code == 401 || code == 403) penalty = Environment.TickCount64 + 3000; }
+                    if (wall != null) ApplyDemand(wall);
+                    wake.Set();
+                }
+            }
+            catch (Exception e) { if (!s.Dead && !stop) { s.Err = e.Message; Failed++; LastError = LastFail = e.GetType().Name + ": " + e.Message; } }
+            finally { s.Dead = true; try { s.S.Close(); } catch { } wake.Set(); }
+        }
+
+        bool SendFrame(Sess s, byte[] body)
+        {
+            var hdr = Encoding.ASCII.GetBytes("POST /push HTTP/1.1\r\nHost: " + s.Host + "\r\nContent-Type: application/octet-stream\r\nContent-Length: " + body.Length + "\r\nConnection: keep-alive\r\n\r\n");
+            var all = new byte[hdr.Length + body.Length]; Buffer.BlockCopy(hdr, 0, all, 0, hdr.Length); Buffer.BlockCopy(body, 0, all, hdr.Length, body.Length);
+            Interlocked.Increment(ref s.InFlight); s.Tx.Enqueue(Environment.TickCount64);
+            try { s.Ns.Write(all, 0, all.Length); s.Ns.Flush(); return true; }
+            catch (Exception e) { s.Dead = true; Failed++; LastError = LastFail = e.GetType().Name + ": " + e.Message; try { s.S.Close(); } catch { } return false; }
+        }
+
+        // ------------------------------------------------------------------ the control line: "tell me the moment someone starts / stops looking"
+        void CtlLoop()
+        {
+            Socket ck = null; NetworkStream cn = null; string ckPath = "", last = ""; var rbuf = new byte[1024]; int rhave = 0; long unsupported = 0; int back = 500;
+            while (!stop)
+            {
+                try
+                {
+                    var s = cur;
+                    if (s == null || s.Dead || Paused || !LiveOn || Environment.TickCount64 < unsupported) { if (ck != null) { try { ck.Close(); } catch { } ck = null; } Thread.Sleep(250); continue; }
+                    if (ck == null || ckPath != s.Path)
+                    {
+                        if (ck != null) try { ck.Close(); } catch { }
+                        ck = s.Relay ? Tunnel(TunnelPort) : ConnectTcp(s.Path, 3000); Tune(ck); ck.ReceiveTimeout = 32000; cn = new NetworkStream(ck, false); ckPath = s.Path; rhave = 0; last = "";
+                    }
+                    long ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    var plain = Encoding.UTF8.GetBytes("{\"id\":" + Box.Js(id) + ",\"ts\":" + ts + ",\"k\":" + Box.Js(last) + "}");
+                    var body = Box.Seal(keys, plain, "cu75-ctl");
+                    var hdr = Encoding.ASCII.GetBytes("POST /ctl HTTP/1.1\r\nHost: " + s.Host + "\r\nContent-Length: " + body.Length + "\r\nConnection: keep-alive\r\n\r\n");
+                    var all = new byte[hdr.Length + body.Length]; Buffer.BlockCopy(hdr, 0, all, 0, hdr.Length); Buffer.BlockCopy(body, 0, all, hdr.Length, body.Length);
+                    cn.Write(all, 0, all.Length); cn.Flush();
+                    int code; string wall;
+                    if (!ReadResp(cn, ref rbuf, ref rhave, out code, out wall)) throw new IOException("control line closed");
+                    if (code == 200 && wall != null) { if (wall != last) CtlWakes++; last = wall; ApplyDemand(wall); back = 500; }
+                    else if (code == 404 || code == 403) { unsupported = Environment.TickCount64 + 60000; try { ck.Close(); } catch { } ck = null; }    // an older master: no control line, the push answers still carry the demand
+                    else { Thread.Sleep(2000); }
+                }
+                catch (Exception)
+                {
+                    if (ck != null) { try { ck.Close(); } catch { } ck = null; }
+                    for (int i = 0; i < back / 50 && !stop; i++) Thread.Sleep(50); back = Math.Min(back * 2, 5000);
+                }
+            }
+            if (ck != null) try { ck.Close(); } catch { }
+        }
+
+        // ------------------------------------------------------------------ the capture loop
+        void Loop()
+        {
+            ulong lastSig = 0; bool have = false; long lastSend = 0, lastTs = 0; byte[] lastJpg = null; int lw = 0, lh = 0;
+            double scale = 1.0, tokens = 0; int level = 3, ceil = 5; long ceilUntil = 0, evalAt = 0, tokAt = Environment.TickCount64; int blocked = 0, sentN = 0; double capEma = 0, szEma = 20000; bool wasLive = false;
+            var sw = new Stopwatch(); long kbAt = Environment.TickCount64, kbBytes = 0;
+            while (!stop)
+            {
+                sw.Restart(); int rest = 100; bool skipSleep = false;
+                try
+                {
+                    if (Paused) { wake.WaitOne(700); continue; }
+                    var s = Ensure();
+                    if (s == null) { wake.WaitOne(300); continue; }
+                    long now = Environment.TickCount64;
+                    if (now < penalty) { wake.WaitOne(300); continue; }
+                    long oldest; if (Volatile.Read(ref s.InFlight) > 0 && s.Tx.TryPeek(out oldest) && now - oldest > (s.Relay ? 25000 : 8000))
+                    {   // sent, never answered: the path is dead without saying so (roaming, a black hole): drop it, redial, and do not pick the same address again for a while
+                        if (!s.Relay) badUntil[s.Path] = now + 20000; s.Err = "no answer"; Failed++; LastError = LastFail = "no answer from " + s.Path + " for " + ((now - oldest) / 1000) + " s - reconnecting"; s.Close(); nextDial = 0; continue;
+                    }
+                    bool live = IsLive(); Mode = live ? "live" : "calm";
+                    int window = s.Relay ? RelayWindow : DirectWindow; if (!live) window = 2;
+                    MaybeUpgrade(s);
+                    double fps; int width, quality;
+                    if (live)
+                    {
+                        if (!wasLive) { Live++; scale = 1.0; ceil = 5; ceilUntil = 0; blocked = sentN = 0; evalAt = now + 500; level = s.Relay ? 0 : (RttMs > 0 && RttMs < 20 ? 3 : (RttMs > 0 && RttMs < 80 ? 2 : 1)); }
+                        int maxLevel = 5; if (dW > 0) { for (int i = 0; i <= 5; i++) { if (LadW[i] >= dW) { maxLevel = i; break; } } }
+                        if (ceilUntil > now) maxLevel = Math.Min(maxLevel, ceil);
+                        level = Math.Max(0, Math.Min(level, maxLevel));
+                        fps = Math.Max(2.0, Math.Min(dF, LiveFpsMax) * scale);
+                        width = Math.Min(LadW[level], Math.Max(320, LiveMaxW)); quality = Math.Min(LadQ[level], dQ > 0 ? Math.Max(dQ, 40) : 100); Level = level; LiveFps = fps;
+                    }
+                    else { fps = State == "busy" ? BusyFps : IdleFps; width = MaxW; quality = Quality; Level = 3; LiveFps = 0; }
+                    wasLive = live;
+                    int wait = (int)(1000 / Math.Max(0.1, fps));
+                    // flow control: the line is full -> do not even grab (the newest picture is always grabbed next time: nothing old queues up)
+                    if (Volatile.Read(ref s.InFlight) >= window) { if (live) blocked++; wake.WaitOne(25); skipSleep = true; goto adapt; }
+                    if (s.Relay)
+                    {
+                        long t1 = Environment.TickCount64; tokens = Math.Min(RelayKBps * 1024.0, tokens + (t1 - tokAt) * RelayKBps * 1.024); tokAt = t1;
+                        if (live && tokens < szEma * 0.6) { blocked++; wake.WaitOne(30); skipSleep = true; goto adapt; }
+                    }
+                    int w, h; ulong sig; byte[] cap;
+                    long g0 = Environment.TickCount64;
+                    if (TestJpg != null) { cap = TestJpg; w = 960; h = 600; sig = (ulong)(DateTime.UtcNow.Ticks / (live ? 100000L : 30000000L)); }
+                    else cap = Grab.Jpeg(width, quality, out w, out h, out sig);
+                    double capMs = Environment.TickCount64 - g0; capEma = capEma <= 0 ? capMs : capEma * 0.7 + capMs * 0.3;
+                    bool beat = now - lastSend > (live ? 1000 : 4000);
+                    byte[] jpg = null;
+                    if (have && sig == lastSig && !beat) { Skipped++; }
+                    else
+                    {
+                        if (have && sig == lastSig && lastJpg != null) { jpg = lastJpg; w = lw; h = lh; } else { jpg = cap; lastJpg = cap; lw = w; lh = h; }
+                        lastSig = sig; have = true;
+                        long ts = Math.Max(lastTs + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); lastTs = ts;
+                        var body = Box.Frame(keys, id, name, State, Task, w, h, jpg, ts);
+                        if (SendFrame(s, body))
+                        {
+                            lastSend = now; sentN++; szEma = szEma * 0.7 + body.Length * 0.3; kbBytes += body.Length;
+                            if (s.Relay) tokens -= body.Length;
+                        }
+                    }
+                    long t2 = Environment.TickCount64; if (t2 - kbAt >= 1000) { Kbps = kbBytes * 8.0 / 1000.0 / ((t2 - kbAt) / 1000.0); kbBytes = 0; kbAt = t2; }
+                    // the preview never steals the CPU from the work: calm = at most 25 % of the time, live = at most 2/3
+                    long el = sw.ElapsedMilliseconds; long busy = live ? el * 3 / 2 : el * 4; if (busy > wait) wait = (int)Math.Min(8000, busy);
+                    rest = wait - (int)sw.ElapsedMilliseconds;
+                    if (live && capEma * 1.6 > 1000.0 / Math.Max(1.0, fps) && level > 0 && now > evalAt) { level--; ceil = level; ceilUntil = now + 8000; evalAt = now + 500; }
+                }
+                catch (Exception e) { Failed++; LastError = LastFail = e.GetType().Name + ": " + e.Message; rest = 2500; }
+                adapt:
+                if (Mode == "live")
+                {
+                    long n2 = Environment.TickCount64;
+                    if (n2 >= evalAt)
+                    {
+                        evalAt = n2 + 500; double frac = blocked / (double)Math.Max(1, blocked + sentN);
+                        if (blocked >= 3 && frac > 0.3) { if (level > 1) { level--; ceil = level; ceilUntil = n2 + 6000; } else scale = Math.Max(0.25, scale * 0.7); }
+                        else if (blocked == 0 && sentN > 0) { if (scale < 1.0) scale = Math.Min(1.0, scale * 1.3); else if (level < 5 && !(ceilUntil > n2 && level >= ceil)) level++; }
+                        blocked = 0; sentN = 0;
+                    }
+                }
+                if (skipSleep) continue;
+                if (rest > 0) wake.WaitOne(rest);
+            }
+            var cs = cur; if (cs != null) cs.Close();
+        }
+    }
+}
+'@
+$xyW75Js = @'
+// CU 75.0: the wall waits for the next frame (/api/wait) instead of asking every 600 ms, and tells the master how big the pictures are on screen and which tile is enlarged,
+// so the master can tell the slaves how fast to send (nobody looking = they stay calm). Hidden / zero-size window = "not watching".
+var ver=-1,ac=null,lf=null,fails0=0;
+function vis(){return document.visibilityState==='visible'&&innerWidth>60&&innerHeight>60}
+function kick(){try{if(ac)ac.abort()}catch(x){}}
+var mark0=mark;mark=function(){mark0();if(focus!==lf){lf=focus;kick()}};
+function load(e,id,seq){
+  e.want=seq;
+  if(e.loading)return;e.loading=true;
+  var s=seq;
+  fetch('/api/frame/'+encodeURIComponent(id)+'?s='+s,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('http');return r.blob()}).then(function(b){
+    var u=URL.createObjectURL(b),im=new Image();
+    im.onload=function(){
+      var o=e.q.im.src;e.q.im.src=u;if(o&&o.indexOf('blob:')===0)URL.revokeObjectURL(o);
+      e.seq=s;e.loading=false;
+      var t=Date.now();e.ft=(e.ft||[]);e.ft.push(t);while(e.ft.length&&t-e.ft[0]>2000)e.ft.shift();
+      e.fps=e.ft.length>1?(e.ft.length-1)*1000/Math.max(1,t-e.ft[0]):0;
+      if(e.want!==e.seq&&vis())load(e,id,e.want);
+    };
+    im.onerror=function(){URL.revokeObjectURL(u);e.loading=false};
+    im.src=u;
+  }).catch(function(){e.loading=false});
+}
+function apply(j){
+  var seen={},list=j.tiles||[];
+  for(var i=0;i<list.length;i++){
+    var t=list[i];seen[t.id]=1;
+    var e=els[t.id]||mk(t.id);
+    var off=t.age>9000;
+    e.classList.toggle('off',off);e.classList.toggle('busy',!off&&t.state==='busy');
+    e.q.nm.textContent=t.name||t.id;
+    e.q.tk.textContent=off?'':(t.state==='busy'?('▶ '+(t.task||'working')):'idle · 空闲');
+    var live=(!off&&e.fps>=1.5&&e.ft&&Date.now()-e.ft[e.ft.length-1]<2500);
+    e.q.ag.textContent=(t.w&&t.h?t.w+'×'+t.h+' · ':'')+(off?Math.round(t.age/1000)+'s ago':(live?Math.round(e.fps)+' fps':'live'));
+    if(t.seq!==e.seq&&vis())load(e,t.id,t.seq);
+  }
+  for(var k in els)if(!seen[k]){grid.removeChild(els[k]);delete els[k];if(focus===k)focus=null}
+  var n=list.length,c=cols(n);
+  grid.style.setProperty('--c',c);grid.style.setProperty('--r',Math.max(1,Math.ceil(n/c)));
+  empty.style.display=n?'none':'flex';
+  var busy=list.filter(function(t){return t.age<=9000&&t.state==='busy'}).length;
+  sum.textContent='主机 '+(j.master||'')+(j.idle?'(只调度,不执行)':'')+' · 从机 '+n+' 台 · 工作中 '+busy;
+  mark();
+}
+function poll(){
+  var dpr=window.devicePixelRatio||1,w=0,fw=0,k,fe=(focus&&els[focus])?els[focus]:null;
+  for(k in els){var vw=els[k].q.im.parentNode;if(vw&&vw.clientWidth>0)w=Math.round(vw.clientWidth*dpr);break}
+  if(fe){var fv=fe.q.im.parentNode;if(fv)fw=Math.round(fv.clientWidth*dpr)}
+  var u='/api/wait?v='+ver+'&t=2500&w='+w+'&fw='+fw+'&f='+encodeURIComponent(fe?focus:'')+(vis()?'':'&h=1');
+  ac=window.AbortController?new AbortController():null;
+  fetch(u,{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){if(!r.ok)throw new Error('http');return r.json()})
+   .then(function(j){fails=0;err.textContent='';if(typeof j.ver==='number')ver=j.ver;apply(j)})
+   .catch(function(x){if(x&&x.name==='AbortError')return;fails++;if(fails>2)err.textContent='与主机断开 / lost the master'})
+   .then(function(){setTimeout(poll,fails?600:0)});
+}
+window.addEventListener('resize',kick);document.addEventListener('visibilitychange',kick);
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){focus=null;mark()}});
+poll();
+'@
+$xyT75Cs = @'
+using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+namespace Xy75T
+{
+    // a stand-in for the encrypted relay: every call opens a NEW loopback line to 127.0.0.1:target that has latency and a byte rate limit (like a public MQTT broker in the middle)
+    public static class Net
+    {
+        public static Func<int, Socket> Loop(int target, int latencyMs, int bytesPerSec)
+        {
+            return port =>
+            {
+                var l = new TcpListener(IPAddress.Loopback, 0); l.Start(1);
+                int lp = ((IPEndPoint)l.LocalEndpoint).Port;
+                var cli = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); cli.Connect(IPAddress.Loopback, lp);
+                var a = l.AcceptSocket(); l.Stop();
+                var b = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); b.Connect(IPAddress.Loopback, target);
+                Pump(a, b, latencyMs, bytesPerSec); Pump(b, a, latencyMs, bytesPerSec);
+                return cli;
+            };
+        }
+        static void Pump(Socket from, Socket to, int lat, int bps)
+        {
+            new Thread(() =>
+            {
+                var buf = new byte[16384];
+                try
+                {
+                    while (true)
+                    {
+                        int n = from.Receive(buf); if (n <= 0) break;
+                        if (lat > 0) Thread.Sleep(lat);
+                        int o = 0;
+                        while (o < n) { int m = Math.Min(n - o, 1400); to.Send(buf, o, m, SocketFlags.None); o += m; if (bps > 0) Thread.Sleep(Math.Max(1, m * 1000 / bps)); }
+                    }
+                }
+                catch { }
+                finally { try { to.Shutdown(SocketShutdown.Send); } catch { } try { from.Close(); to.Close(); } catch { } }
+            }) { IsBackground = true }.Start();
+        }
+    }
+}
+'@
+$xyL75 = @'
+# CU 75.0 = 74.0 + "fast wall" (not bigger: one thin, isolated layer, same exit - CU75=off = exactly 74.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 74.0 layers, the cluster wire protocol and every message text: not one byte changed.
+# What was found (reading the engine's CU50 slave-screen wall, the 63.0 Link and the 70.0 relay, then measuring them on loopback):
+#   (1) The wall pictures never reached the master across networks. The slave's Pusher sends to  <the address the engine agent is connected to> + 2.  Since 63.0 the agent is connected
+#       to the slave's OWN relay (127.0.0.1:<link port>), so the picture went to 127.0.0.1:<link port + 2> = nowhere. And the wall port is not in the 70.0 relay either, so a slave
+#       with only the pair code (a different network, no port forwarding) could never show its screen.
+#   (2) Even where it worked the wall was a slide show: 0.5 - 2 fps on the slave, one request at a time (1 round trip per picture), and the wall page asked for news every 600 ms
+#       and then loaded the picture: about 1.6 fps at the very best, and the picture was re-grabbed with a full copy + bilinear resize (slow).
+# 75.0:
+#   A. WHO IS LOOKING decides the speed. The wall page now waits for the next frame (/api/wait) and reports "visible, N px wide, tile X enlarged". The master turns that into
+#      "f=<fps>;w=<px>" and puts it on every answer to a push + on a /ctl long-poll that every slave keeps open: a slave learns "someone is looking" within ONE network trip
+#      (LAN: a few ms) and jumps to up to CU75_FPS (24) fps. Nobody looking (page hidden / closed) = the old calm 0.5 - 2 fps. One enlarged tile = full speed for that slave only.
+#   B. REACHING THE MASTER FROM ANY NETWORK. The slave now tries every REAL master address in parallel (LAN / VPN / public, from the join string and the 63.0 Link: address + 2),
+#      and in parallel the encrypted relay (70.0 Dock -> Gate, the wall port is allowed on the master like the depot port). A direct path that works always wins; on the relay it
+#      looks for a direct path again every 45 s. The picture stays sealed with the pair code end to end (the relay brokers only see ciphertext).
+#   C. A FAST LANE. One persistent connection, pictures pipelined (the next one leaves before the last one is acknowledged: the frame rate no longer depends on the round trip),
+#      only the NEWEST picture is ever grabbed (nothing old queues up), GDI StretchBlt grab into a reused bitmap (the old grab stays as automatic fall-back), and a picture ladder
+#      (width 480..1600, JPEG 32..60, frame rate) that steps down when the line is full and up again when there is room. Relay: a byte budget (CU75_RELAY_KBPS, 140 KB/s) so the
+#      cluster's own traffic is never starved.
+# How: exactly like 69.0 - 74.0, at the text level: the engine's C# text of the wall classes and the page script are replaced IN MEMORY, but only when the text being replaced is
+#      byte-for-byte the 50.0 text (SHA-256 checked); then it must compile, else the exact 74.0 text is compiled instead. All or nothing. Old and new PCs can be mixed:
+#      an old master simply never asks for more than the calm rate (the slave still gets through now); an old slave still sends calm pictures to a new master.
+# Cost, said plainly: a watched slave uses CPU (up to 2/3 of ONE core for the grab + JPEG) and bandwidth (LAN: a few Mbit/s per slave; relay: <= CU75_RELAY_KBPS) only while someone watches.
+# Switches: CU75=off (nothing is loaded = exactly 74.0) | CU75_LIVE=off (no demand-driven speed, the faster path stays) | CU75_FPS=5..60 (master, default 24) | CU75_FPS_LIVE=2..60 (slave cap, 30)
+#           CU75_WIDTH=320..1920 (slave cap, 1600) | CU75_RELAY_KBPS=20..2000 (140).   Commands: /cu75  /test75   (and /wall status shows the live numbers)
+
+$script:C75 = @{ On = ($env:CU75 -ne 'off'); Ver = '75.0'; Live = ($env:CU75_LIVE -ne 'off'); Fps = 24; Patched = $false; Tried = $false; Why = ''; OrigCs = [string]$script:C50Cs; OrigPage = [string]$script:C50Page
+                 Hits = [ordered]@{}; Upnp = $null; HostKey = ''; Fed = $null; DockRef = $null; HasTunnel = $false; Told = $false }
+if ($env:CU75_FPS -match '^\d{1,2}$') { $script:C75.Fps = [Math]::Max(5, [Math]::Min(60, [int]$env:CU75_FPS)) }
+# SHA-256 of the exact 50.0 text that is replaced: the wall classes (WallServer .. end of the namespace) and the wall page script (function load .. poll();)
+$script:C75Sha = @{ Cs = '459342505F966BA62ED7B97532740F60597DCAB7B8612B1F200455E3C6782210'; Page = '0B4DC15F1AA75C3CECC7FE7E208BAAED120E786A55BF87236C361DC8568BFD9B' }
+$script:C75O = @{
+    'CU50-Compile' = ${function:CU50-Compile}; 'CU50-Status' = ${function:CU50-Status}; 'CU45-StartMaster' = ${function:CU45-StartMaster}; 'CU45-Tick' = ${function:CU45-Tick}
+    'CUV-ReadTask' = ${function:CUV-ReadTask}; 'XY63-UpnpGo' = ${function:XY63-UpnpGo}; 'XY63-Stop' = ${function:XY63-Stop}
+}
+
+function XY75-Sha([string]$s) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($s))) }
+function XY75-Count([string]$src, [string]$what) {
+    $n = 0; $i = 0
+    while (($i = $src.IndexOf($what, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $what.Length }
+    return $n
+}
+# pure: all or nothing. $cs / $pg = the engine's wall C# text and wall page; $newCs / $newPg = what replaces the (SHA-checked) old regions
+function XY75-EditText([string]$cs, [string]$pg, [string]$newCs, [string]$newPg) {
+    $cs = $cs.Replace("`r`n", "`n"); $pg = $pg.Replace("`r`n", "`n"); $hits = [ordered]@{}
+    $mC = '    public sealed class WallServer' + "`n"; $mP = 'function load(e,id,seq){'; $mE = 'poll();'
+    $hits['wall classes'] = XY75-Count $cs $mC; $hits['page script'] = XY75-Count $pg $mP
+    $fail = { param($why) return @{ Ok = $false; Cs = $cs; Page = $pg; Why = $why; Hits = $hits } }
+    if ($hits['wall classes'] -ne 1) { return (& $fail ('wall classes: found ' + $hits['wall classes'] + ' times, expected 1')) }
+    if ($hits['page script'] -ne 1) { return (& $fail ('page script: found ' + $hits['page script'] + ' times, expected 1')) }
+    $a = $cs.IndexOf($mC, [StringComparison]::Ordinal); $oldC = $cs.Substring($a)
+    $p0 = $pg.IndexOf($mP, [StringComparison]::Ordinal); $p1 = $pg.IndexOf($mE, $p0, [StringComparison]::Ordinal)
+    if ($p1 -lt 0) { return (& $fail 'page script: end not found') }
+    $p1 += $mE.Length; $oldP = $pg.Substring($p0, $p1 - $p0)
+    if ((XY75-Sha $oldC) -ne $script:C75Sha.Cs) { return (& $fail 'the wall classes are not the 50.0 text this layer was written for') }
+    if ((XY75-Sha $oldP) -ne $script:C75Sha.Page) { return (& $fail 'the wall page script is not the 50.0 text this layer was written for') }
+    $nc = $newCs.Replace("`r`n", "`n").TrimEnd("`n"); $np = $newPg.Replace("`r`n", "`n").TrimEnd("`n")
+    return @{ Ok = $true; Cs = ($cs.Substring(0, $a) + $nc); Page = ($pg.Substring(0, $p0) + $np + $pg.Substring($p1)); Why = ''; Hits = $hits }
+}
+
+# the engine compiles the wall lazily (CU50-OnMaster / CU50-OnSlave / CU50-SelfTest all call CU50-Compile): swap the texts right before, and swap back if they do not compile
+function CU50-Compile {
+    $z = $script:C75
+    if ($script:C50.Compiled) { return $true }
+    if ($z.On -and -not $z.Tried) {
+        $z.Tried = $true
+        try {
+            $r = XY75-EditText ([string]$z.OrigCs) ([string]$z.OrigPage) ([string]$xyW75Cs) ([string]$xyW75Js); $z.Hits = $r.Hits
+            if ($r.Ok) {
+                $script:C50Cs = $r.Cs; $script:C50Page = $r.Page
+                $ok = $false; try { $ok = [bool](& $script:C75O['CU50-Compile']) } catch { $ok = $false }
+                if ($ok -and ('CU50.Pusher' -as [type]) -and [CU50.Pusher].GetField('Tunnel') -and [CU50.WallServer].GetMethod('Demand')) { $z.Patched = $true; return $true }
+                $z.Why = 'the faster wall did not compile'
+                $script:C50Cs = $z.OrigCs; $script:C50Page = $z.OrigPage; $script:C50.Compiled = $false
+            } else { $z.Why = $r.Why }
+        } catch { $z.Why = $_.Exception.Message; $script:C50Cs = $z.OrigCs; $script:C50Page = $z.OrigPage; $script:C50.Compiled = $false }
+    }
+    return (& $script:C75O['CU50-Compile'])
+}
+
+# ---- master: the relay gate lets the wall port through (like the depot port); the wall knows the fastest rate it may ask for
+function XY75-MasterHook {
+    $z = $script:C75; if (-not $z.Patched) { return }
+    $w = $script:C50.Wall; if (-not $w) { return }
+    try { $w.FpsMax = [int]$z.Fps } catch { }
+    $g = $null; try { $g = $script:C70.Gate } catch { }
+    if ($g -and $w.Port) { try { $g.Allow([int]$w.Port); if ([int]$g.MaxLines -lt 96) { $g.MaxLines = 96 } } catch { } }
+    CU-Say ('  CU 75.0 fast wall: a slave you are looking at sends up to ' + $z.Fps + ' fps, from any network' + $(if ($g) { ' (direct, or through the encrypted relay)' } else { ' (direct)' }) + '; nobody looking = the calm preview.   (/cu75, /test75, CU75=off)') -ForegroundColor DarkCyan
+}
+function CU45-StartMaster {
+    & $script:C75O['CU45-StartMaster']
+    try { XY75-MasterHook } catch { }
+}
+
+# ---- slave: tell the Pusher where the REAL master is (the engine agent only knows the local relay) and how to reach it through the 70.0 relay
+function XY75-Feed {
+    $z = $script:C75; if (-not $z.Patched) { return }
+    $p = $script:C50.Pusher; if (-not $p) { return }
+    if (-not $z.HasTunnel) { try { $z.HasTunnel = [bool][CU50.Pusher].GetField('Tunnel') } catch { } ; if (-not $z.HasTunnel) { return } }
+    if (-not [object]::ReferenceEquals($z.Fed, $p)) {
+        $z.Fed = $p; $z.HostKey = ''; $z.DockRef = $null
+        try { $p.LiveOn = [bool]$z.Live } catch { }
+        try { if ($env:CU75_FPS_LIVE -match '^\d{1,2}$') { $p.LiveFpsMax = [Math]::Max(2, [Math]::Min(60, [int]$env:CU75_FPS_LIVE)) } } catch { }
+        try { if ($env:CU75_WIDTH -match '^\d{3,4}$') { $p.LiveMaxW = [Math]::Max(320, [Math]::Min(1920, [int]$env:CU75_WIDTH)) } } catch { }
+        try { if ($env:CU75_RELAY_KBPS -match '^\d{2,4}$') { $p.RelayKBps = [Math]::Max(20, [Math]::Min(2000, [int]$env:CU75_RELAY_KBPS)) } } catch { }
+        try { $p.TunnelPort = [int](CU50-WallPort) } catch { }
+    }
+    $l = $null; try { $l = $script:C63.Link } catch { }
+    $h = [Collections.Generic.List[string]]::new()
+    try { if ($l -and $l.Good) { $h.Add([string]$l.Good) } } catch { }
+    try { foreach ($t in @($script:C63.Targets)) { $t = [string]$t; if ($t -and -not $h.Contains($t)) { $h.Add($t) } } } catch { }
+    $key = ($h -join ',')
+    if ($key -ne $z.HostKey) { $z.HostKey = $key; try { $p.SetHosts([string[]]$h.ToArray()) } catch { } }
+    try { $p.RelayHint = [bool]($l -and [string]$l.Via -eq 'relay') } catch { }
+    $d = $null; try { $d = $script:C70.Dock } catch { }
+    if ($d -and -not [object]::ReferenceEquals($z.DockRef, $d)) { try { $p.Tunnel = $d.PortOpener(9000); $z.DockRef = $d } catch { } }
+}
+function CU45-Tick {
+    & $script:C75O['CU45-Tick']
+    try { XY75-Feed } catch { }
+}
+
+# ---- UPnP: the wall port is mapped together with the hub port (only when the user asked for the automatic port opening, like the depot port; removed on exit)
+if ($script:C75O['XY63-UpnpGo']) {
+    function XY63-UpnpGo {
+        $o = & $script:C75O['XY63-UpnpGo']; $z = $script:C75
+        try {
+            if ($o.ok -and $z.Patched -and $script:C50.Port -and ('Xy.Upnp' -as [type]) -and -not $z.Upnp) {
+                $u = [Xy.Upnp]::Open([int]$script:C50.Port, 'Xingyi wall (CU75)', [string]$env:CU63_UPNP_URL)
+                if ($u.Mapped) { $z.Upnp = $u; try { [void](Register-EngineEvent -SourceIdentifier PowerShell.Exiting -MessageData $u -Action { try { $Event.MessageData.Remove() } catch { } }) } catch { } }
+            }
+        } catch { }
+        return $o
+    }
+}
+if ($script:C75O['XY63-Stop']) { function XY63-Stop { try { $u = $script:C75.Upnp; if ($u) { $u.Remove() } } catch { }; & $script:C75O['XY63-Stop'] } }
+
+# ---- /wall status: the live numbers
+function CU50-Status {
+    & $script:C75O['CU50-Status']
+    try {
+        $z = $script:C75; if (-not $z.On) { return }
+        if (-not $z.Patched) { CU-Say ('  [75.0] the fast wall is not active here: ' + $(if ($z.Why) { $z.Why } else { 'not compiled yet' })) 'DarkGray'; return }
+        $w = $script:C50.Wall; $p = $script:C50.Pusher
+        if ($w) { CU-Say ('  [75.0] master: ' + $(if ($w.Watched) { 'someone is LOOKING at the wall' + $(if ($w.FocusId) { ' (tile ' + $w.FocusId + ' enlarged)' } else { '' }) } else { 'nobody is looking (slaves stay calm)' }) + ' | asks up to ' + $w.FpsMax + ' fps | control lines open ' + $w.CtlOpen + ', answered ' + $w.CtlServed) 'Gray' }
+        if ($p) { CU-Say ('  [75.0] this slave: ' + $p.Mode + $(if ($p.Mode -eq 'live') { ' ' + [Math]::Round($p.LiveFps, 1) + ' fps target, level ' + $p.Level + '/5' } else { '' }) + ' | path: ' + $(if ($p.Via) { $p.Via } else { '-' }) + ' | master asks ' + $p.DemandFps + ' fps | RTT ' + [Math]::Round($p.RttMs) + ' ms | ' + [Math]::Round($p.Kbps) + ' kbit/s | control wake-ups ' + $p.CtlWakes + ' | fast grab ' + $(if ([CU50.Grab]::FastOk) { 'on' } else { 'off (' + [CU50.Grab]::FastWhy + ')' })) 'Gray' }
+    } catch { }
+}
+
+function CU75-Status {
+    $z = $script:C75
+    CU-Say ('  CU 75.0 fast wall: ' + $(if (-not $z.On) { 'off (CU75=off, same as 74.0)' } elseif ($z.Patched) { 'on' + $(if (-not $z.Live) { ' (CU75_LIVE=off: no demand-driven speed)' } else { '' }) } elseif ($z.Tried) { 'NOT active - ' + $z.Why + ' (the 74.0 wall runs)' } else { 'ready - takes effect when the wall starts (master / slave)' })) 'Cyan'
+    foreach ($k in $z.Hits.Keys) { CU-Say ('    edit ' + $k + ': matched ' + $z.Hits[$k] + ' time(s)') 'DarkGray' }
+    CU-Say ('    master asks up to ' + $z.Fps + ' fps while someone looks (CU75_FPS), slave cap ' + $(if ($env:CU75_FPS_LIVE) { $env:CU75_FPS_LIVE } else { '30' }) + ' (CU75_FPS_LIVE), relay budget ' + $(if ($env:CU75_RELAY_KBPS) { $env:CU75_RELAY_KBPS } else { '140' }) + ' KB/s (CU75_RELAY_KBPS)') 'Gray'
+    try { CU50-Status } catch { }
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C75O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu75|test75)(\s|$)') { try { if ($line -match '^/test75') { [void](CU75-SelfTest) } else { CU75-Status } } catch { CU-Say ('  cu75: ' + $_.Exception.Message) 'Red' }; continue }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test75   or   $env:CU75_TEST = '1'   (loopback only: a real wall server + real pushers; no desktop, no browser, no internet)
+function CU75-SelfTest {
+    CU-Say 'CU 75.0 self-test (the fast wall on loopback: real wall server, real slaves, a relay-like slow tunnel; no window is touched)' 'Cyan'
+    $tally = @{ Ok = 0; Bad = 0 }
+    $t = { param([string]$name, $cond, [string]$info = '') if ($cond) { $tally.Ok++; CU-Say ('  PASS  ' + $name) 'Green' } else { $tally.Bad++; CU-Say ('  FAIL  ' + $name + $(if ($info) { '   [' + $info + ']' } else { '' })) 'Red' } }
+    $z = $script:C75
+    # 1. the text edits: all or nothing, only on the exact 50.0 text
+    $r = XY75-EditText ([string]$z.OrigCs) ([string]$z.OrigPage) ([string]$xyW75Cs) ([string]$xyW75Js)
+    & $t 'engine: both replaced regions are the exact 50.0 text (SHA-256) and each anchor matched once' $r.Ok ($r.Why)
+    $r2 = XY75-EditText (([string]$z.OrigCs).Replace('MaxTiles = 64', 'MaxTiles = 65')) ([string]$z.OrigPage) ([string]$xyW75Cs) ([string]$xyW75Js)
+    & $t 'edit: a changed engine text changes NOTHING (all or none)' (-not $r2.Ok -and -not $r2.Cs.Contains('FpsMax') -and $r2.Why -like '*50.0 text*')
+    $r3 = XY75-EditText ([string]$z.OrigCs) (([string]$z.OrigPage) + "`nfunction load(e,id,seq){") ([string]$xyW75Cs) ([string]$xyW75Js)
+    & $t 'edit: an anchor found twice changes NOTHING' (-not $r3.Ok)
+    # 2. it compiles and is the one that is loaded
+    $ok = CU50-Compile
+    & $t 'core: the faster wall compiles (WallServer + Grab + Pusher in one unit)' ($ok -and $z.Patched) ($z.Why)
+    if (-not ($ok -and $z.Patched)) { CU-Say ('CU 75.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') 'Red'; return $false }
+    & $t 'page: the wall page now waits for frames (/api/wait) and reports what is on screen' ($script:C50Page.Contains('/api/wait?v=') -and -not $script:C50Page.Contains("setTimeout(poll,600)"))
+    $sec = 'TEST-PAIR-CODE-0075'; $keys = [CU45.Wire]::Keys($sec); $bad = [CU45.Wire]::Keys('OTHER-PAIR-CODE-9999')
+    $jpg = [byte[]](@(0xFF, 0xD8) + @(1..2400 | ForEach-Object { ($_ * 7) % 251 }) + @(0xFF, 0xD9))
+    $srv = [CU50.WallServer]::new($keys, 'MASTER-75'); $srv.Page = [Text.Encoding]::UTF8.GetBytes($script:C50Page); $srv.FpsMax = 24; $port = $srv.Start(0)
+    $http = [Net.Http.HttpClient]::new(); $http.Timeout = [TimeSpan]::FromSeconds(10)
+    $pus = [Collections.Generic.List[object]]::new(); $tun = $null
+    $watch = {   # the wall page: wait for news, report "visible, 960 px, tile $focus enlarged"; returns the ms until the pusher $who went live (or -1)
+        param([int]$ms, [string]$focus, $who)
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $v = -1; $live = -1
+        while ($sw.ElapsedMilliseconds -lt $ms) {
+            $txt = $http.GetStringAsync("http://127.0.0.1:$port/api/wait?v=$v&t=250&w=960&fw=1280&f=$focus").GetAwaiter().GetResult()
+            $m = [regex]::Match($txt, '"ver":(-?\d+)'); if ($m.Success) { $v = [long]$m.Groups[1].Value }
+            if ($who -and $live -lt 0 -and $who.Mode -eq 'live') { $live = [int]$sw.ElapsedMilliseconds }
+        }
+        return $live
+    }
+    try {
+        # 3. calm: nobody looks -> the old calm rate, and the master's answer says "no demand"
+        $a = [CU50.Pusher]::new($keys, 'slave-a', 'SLAVE-A'); $a.Fixed = '127.0.0.1:' + $port; $a.TestJpg = $jpg; $a.IdleFps = 4; $a.Start(); $pus.Add($a)
+        $sw = [Diagnostics.Stopwatch]::StartNew(); while ($srv.Accepted -lt 1 -and $sw.ElapsedMilliseconds -lt 6000) { Start-Sleep -Milliseconds 50 }
+        & $t 'calm: the first picture arrives (one persistent line)' ($srv.Accepted -ge 1) ('accepted=' + $srv.Accepted + ' err=' + $a.LastError)
+        Start-Sleep -Milliseconds 2500
+        & $t 'calm: nobody looks -> the slave stays calm (mode calm, demand 0)' ($a.Mode -eq 'calm' -and $a.DemandFps -eq 0) ('mode=' + $a.Mode + ' demand=' + $a.DemandFps)
+        & $t 'calm: the wall answers /api/ping with v 75' ($http.GetStringAsync("http://127.0.0.1:$port/api/ping").GetAwaiter().GetResult() -match '"v":75')
+        $c0 = $srv.Accepted
+        Start-Sleep -Milliseconds 2000
+        $calmN = $srv.Accepted - $c0
+        & $t 'calm: a static screen sends almost nothing (<= 3 pictures in 2 s)' ($calmN -le 3) ('pictures=' + $calmN)
+        # 4. someone starts looking -> the slave goes live within one trip (control line), then runs fast
+        $liveMs = & $watch 700 '' $a
+        & $t 'live: the slave is told within 600 ms that someone is looking (control line wake-up)' ($liveMs -ge 0 -and $liveMs -lt 600) ('went live after ' + $liveMs + ' ms; mode=' + $a.Mode + ' ctlWakes=' + $a.CtlWakes + ' ctlOpen=' + $srv.CtlOpen)
+        $c1 = $srv.Accepted; $null = & $watch 3000 '' $null; $fps = ($srv.Accepted - $c1) / 3.0
+        CU-Say ('  info  looking started -> the slave was live after ' + $liveMs + ' ms; then ' + [Math]::Round($fps, 1) + ' pictures/s on loopback (74.0 wall: 0.5 - 2 pictures/s)') 'Gray'
+        & $t 'live: a watched slave sends fast (>= 10 pictures/s on loopback; the old wall: 0.5 - 2)' ($fps -ge 10) ('fps=' + [Math]::Round($fps, 1) + ' level=' + $a.Level + ' rtt=' + [Math]::Round($a.RttMs, 1) + ' ms')
+        & $t 'live: pictures are pipelined (several in flight, answers keep up)' ($a.Failed -eq 0 -and $a.Sent -gt 20) ('sent=' + $a.Sent + ' failed=' + $a.Failed + ' err=' + $a.LastError)
+        # 5. a second slave: the master splits attention (focus on A -> B is told f=0)
+        $b = [CU50.Pusher]::new($keys, 'slave-b', 'SLAVE-B'); $b.Fixed = '127.0.0.1:' + $port; $b.TestJpg = $jpg; $b.IdleFps = 4; $b.Start(); $pus.Add($b)
+        $null = & $watch 2500 'slave-a' $null
+        & $t 'focus: the enlarged slave is asked for full speed, the hidden one for nothing' ($srv.Demand('slave-a') -like 'f=24;*' -and $srv.Demand('slave-b') -like 'f=0;*') ('A: ' + $srv.Demand('slave-a') + '  B: ' + $srv.Demand('slave-b'))
+        & $t 'focus: the hidden slave stays calm' ($b.Mode -eq 'calm') ('B mode=' + $b.Mode)
+        $null = & $watch 2500 '' $null
+        & $t 'two tiles: both are asked for a fast, equal rate' ($srv.Demand('slave-b') -like 'f=24;*') ($srv.Demand('slave-b'))
+        # 6. looking stops -> back to calm (no CPU / bandwidth spent for nobody)
+        $sw = [Diagnostics.Stopwatch]::StartNew(); while (($a.Mode -ne 'calm' -or $b.Mode -ne 'calm') -and $sw.ElapsedMilliseconds -lt 9000) { Start-Sleep -Milliseconds 100 }
+        & $t 'calm again: nobody looks -> both slaves calm within 9 s' ($a.Mode -eq 'calm' -and $b.Mode -eq 'calm') ('A=' + $a.Mode + ' B=' + $b.Mode + ' after ' + $sw.ElapsedMilliseconds + ' ms')
+        # 7. a PC on ANOTHER network: no direct address works for the first candidate (black hole), the second does; and a slave with ONLY the relay (a slow tunnel)
+        $c = [CU50.Pusher]::new($keys, 'slave-c', 'SLAVE-C'); $c.TestJpg = $jpg; $c.IdleFps = 4; $c.SetHosts([string[]]@('203.0.113.7:17346', ('127.0.0.1:' + ($port - 2)))); $c.Start(); $pus.Add($c)
+        $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not ($c.Via -like 'direct*') -and $sw.ElapsedMilliseconds -lt 12000) { Start-Sleep -Milliseconds 50 }
+        & $t 'any network: the unreachable address does not hold things up - the reachable one is used (parallel race)' ($c.Via -eq ('direct 127.0.0.1:' + $port)) ('via=' + $c.Via + ' after ' + $sw.ElapsedMilliseconds + ' ms err=' + $c.LastError)
+        Add-Type -TypeDefinition $xyT75Cs -ErrorAction Stop
+        $d = [CU50.Pusher]::new($keys, 'slave-d', 'SLAVE-D'); $d.TestJpg = $jpg; $d.IdleFps = 4; $d.TunnelPort = $port; $d.Tunnel = [Xy75T.Net]::Loop($port, 30, 220000); $d.RelayKBps = 140; $d.Start(); $pus.Add($d)
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $liveD = & $watch 5000 'slave-d' $d
+        & $t 'any network: only the pair code (no address) -> the encrypted relay tunnel carries the wall' ($d.Via -eq 'relay') ('via=' + $d.Via + ' err=' + $d.LastError)
+        $tile = $http.GetStringAsync("http://127.0.0.1:$port/api/list").GetAwaiter().GetResult()
+        & $t 'any network: the relay slave shows up on the wall and was asked for speed' (($tile -match 'slave-d') -and $liveD -ge 0) ('liveAfter=' + $liveD + ' list=' + $tile.Substring(0, [Math]::Min(160, $tile.Length)))
+        $kbOf = { param([string]$json) $mm = [regex]::Match($json, '"id":"slave-d".*?"kb":(\d+)', [Text.RegularExpressions.RegexOptions]::Singleline); if ($mm.Success) { return [long]$mm.Groups[1].Value } else { return [long]0 } }
+        $d0 = $srv.Accepted; $kb0 = & $kbOf $tile; $null = & $watch 4000 'slave-d' $null
+        $tile2 = $http.GetStringAsync("http://127.0.0.1:$port/api/list").GetAwaiter().GetResult()
+        $kb1 = & $kbOf $tile2
+        $rate = ($kb1 - $kb0) / 4.0
+        & $t 'relay: the byte budget holds (the cluster is never starved): <= 1.6 x CU75_RELAY_KBPS' ($rate -le 140 * 1.6 -and $d.Level -le 3) ('KB/s=' + [Math]::Round($rate, 1) + ' level=' + $d.Level + ' fps target=' + [Math]::Round($d.LiveFps, 1))
+        CU-Say ('  info  slow tunnel (30 ms each way, 220 KB/s): ' + [Math]::Round(($srv.Accepted - $d0) / 4.0, 1) + ' pictures/s at ' + [Math]::Round($rate, 1) + ' KB/s, picture level ' + $d.Level + '/5') 'Gray'
+        & $t 'relay: the picture still moves (>= 2 pictures/s over a slow tunnel)' (($srv.Accepted - $d0) / 4.0 -ge 2.0) ('pictures/s=' + [Math]::Round(($srv.Accepted - $d0) / 4.0, 1) + ' kb/s=' + [Math]::Round($rate, 1))
+        # 8. security: a PC with another pair code is refused, no frame, no control line
+        $e = [CU50.Pusher]::new($bad, 'evil', 'EVIL'); $e.Fixed = '127.0.0.1:' + $port; $e.TestJpg = $jpg; $e.IdleFps = 4; $e.Start(); $pus.Add($e)
+        Start-Sleep -Milliseconds 2500
+        $listing = $http.GetStringAsync("http://127.0.0.1:$port/api/list").GetAwaiter().GetResult()
+        & $t 'security: a PC with another pair code is refused (401) and never appears on the wall' (($listing -notmatch '"evil"') -and $srv.Rejected -ge 1 -and $e.LastError -like '*different pair code*') ('rejected=' + $srv.Rejected + ' err=' + $e.LastError)
+        $nolocal = $null; try { $nolocal = $http.GetStringAsync("http://127.0.0.1:$port/wall").GetAwaiter().GetResult() } catch { }
+        & $t 'page: the wall page is served to this PC and carries the new script' ($nolocal -and $nolocal.Contains('/api/wait'))
+    } catch {
+        & $t ('self-test aborted: ' + $_.Exception.Message) $false ($_.ScriptStackTrace -replace "`n", ' | ')
+    } finally {
+        foreach ($x in $pus) { try { $x.Stop() } catch { } }
+        try { $srv.Stop() } catch { }; try { $http.Dispose() } catch { }
+    }
+    # 9. the engine's own wall self-test (/test50) must still pass on the new classes
+    try { $o50 = @(CU50-SelfTest); & $t 'regression: the engine''s own /test50 (sealed frames, replay, bad pair code, end to end) passes on the new wall' ([bool]$o50[-1]) } catch { & $t 'regression: /test50' $false $_.Exception.Message }
+    CU-Say ('CU 75.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+Write-Host ('  CU 75.0 fast wall: ' + $(if ($script:C75.Live) { 'on - a slave you are looking at sends up to ' + $script:C75.Fps + ' fps (calm 0.5 - 2 fps when nobody looks); the wall is reached over LAN / VPN / public address or the encrypted relay' } else { 'on (CU75_LIVE=off: faster path, no demand-driven speed)' }) + '   (/cu75, /test75, CU75=off)') -ForegroundColor DarkCyan
+'@
 $xyL70 = @'
 # CU 70.0 (part 2): the relay itself + commands + self-test. Part 1 (the engine edits) was loaded before the 69.0 layer compiled the engine.
 $script:C70O = @{
@@ -6251,6 +7447,16 @@ if ($env:CU73 -ne 'off') {
 if ($env:CU74 -ne 'off') {
     try { . ([scriptblock]::Create($xyL74.Replace("`r`n", "`n"))) }
     catch { Write-Host ('  CU 74.0 层没有启用，已退回 73.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 75.0：快速屏幕墙层（从机屏幕墙：谁在看就多快；任何网络都能到主机；引擎一个字节没动；只在引擎里的墙类文本与 50.0 逐字节相同、且能编译时才替换；任何一步失败 → 保持 74.0；CU75=off 即精确的 74.0）
+if ($env:CU75 -ne 'off' -and $script:C50Cs -and $script:C50) {
+    try { . ([scriptblock]::Create($xyL75.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 75.0 层没有启用，已退回 74.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU75_TEST=1 → 只跑 CU 75.0 的自检（本机回环：真实的墙服务器 + 真实从机 + 一条慢速的“中继”隧道，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU75_TEST -eq '1') {
+    if ($script:C75 -and $script:C75.On -and (Get-Command CU75-SelfTest -ErrorAction SilentlyContinue)) { $xyOk75 = @(CU75-SelfTest)[-1]; exit $(if ($xyOk75) { 0 } else { 1 }) }
+    Write-Host '  CU 75.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU74_TEST=1 → 只跑 CU 74.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU74_TEST -eq '1') {
