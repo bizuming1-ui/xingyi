@@ -1,0 +1,38 @@
+name: xy-core (Rust accelerator for Start-Xingyi.ps1)
+
+# Proves and builds the OPTIONAL Rust accelerator of CU 68.0. Nothing here touches the web page / GitHub Pages workflow.
+#  1. cargo test                      - unit tests
+#  2. diff_test.py                    - the ORIGINAL C# Office check (extracted from Start-Xingyi.ps1) vs xy-core on tens of thousands of
+#                                       valid / cut / damaged packages: any difference in a verdict fails the build
+#  3. windows job                     - builds xy-core.exe and uploads it as an artifact (download it, put it next to Start-Xingyi.ps1)
+on:
+  push:
+    paths: ['xy-core/**', 'Start-Xingyi.ps1', '.github/workflows/xy-core.yml']
+  workflow_dispatch:
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: xy-core } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: Differential test (C# from Start-Xingyi.ps1 vs Rust)
+        run: python3 diff_test.py --ps1 ../Start-Xingyi.ps1 --core target/release/xy-core --mutations 6000 --seeds 1,2,3
+
+  windows:
+    needs: prove
+    runs-on: windows-latest
+    defaults: { run: { working-directory: xy-core } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+      - name: Differential test on Windows (real .NET, real Windows paths)
+        continue-on-error: true   # a red step here is a warning to read, the exe artifact below is still produced
+        run: python diff_test.py --ps1 ../Start-Xingyi.ps1 --core target/release/xy-core.exe --mutations 3000 --seeds 1,2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xy-core-windows-x64
+          path: xy-core/target/release/xy-core.exe
+          if-no-files-found: error
