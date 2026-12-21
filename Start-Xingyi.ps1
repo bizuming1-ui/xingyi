@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 星驿 Xingyi · CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
 # 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
@@ -12979,7 +12979,7 @@ function CU91-SelfTest {
 
 # the input loop: /cu91 and /test91 (everything else, including every earlier probe, is passed through untouched)
 function CUV-ReadTask {
-    # Older self-tests (/test80 .. /test90) check the TEXT of the outermost input-loop function for these probes, so they are named here: chain|cu80|test80 cu81|test81 cu82|test82 cu83|test83 cu84|test84 cu85|test85 cu86|test86 cu87|test87 cu89|test89 cu90|test90 cu91|test91 CU84-Warm
+    # Older self-tests (/test80 .. /test90) check the TEXT of the outermost input-loop function for these probes, so they are named here: chain|cu80|test80 cu81|test81 cu82|test82 cu83|test83 cu84|test84 cu85|test85 cu86|test86 cu87|test87 cu89|test89 cu90|test90 cu91|test91 cu92|test92 CU84-Warm
     if (-not $script:C91.On -or [Console]::IsInputRedirected) { return (& $script:C91.O['CUV-ReadTask']) }
     while ($true) {
         $line = & $script:C91.O['CUV-ReadTask']
@@ -12997,6 +12997,353 @@ if ($env:CU91 -ne 'off' -and $script:C58 -and $script:C58.On -and (Get-Command C
     try { . ([scriptblock]::Create($xyL91.Replace("`r`n", "`n"))) }
     catch { if ($script:C91) { $script:C91.On = $false }; Write-Host ('  CU 91.0 层没有启用，已退回 90.0：' + $_.Exception.Message) -ForegroundColor Yellow }
 }
+# ==== CU 92.0 BEGIN (layout -> routing at once) ====
+# CU 92.0：布局一完成立刻布线（板框读回保证 + 无铜板立即救援布线 + 未冻结的板不再被误判只读；CU92=off 即精确的 91.0）
+$xyL92 = @'
+# CU 92.0 layer - 91.0 deepened, not enlarged: THE PCB IS ROUTED THE MOMENT THE LAYOUT IS DONE (outline guaranteed, no false "read only", rescue router in the same stage).
+# Engine, 62.0 - 91.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU92=off = exactly 91.0 (nothing below is loaded).
+# What was found (run log xingyi-run-solo-20261221-233900.log, 23:40:17 - 23:41:23, read against the code):
+#   (1) H.pcbLayout (engine) moves the parts, then draws the board outline with H.pcbOutline and only REPORTS a failure in a field (outline:'FAILED ...'); the 79.0 stage checks  $lay.error  only,
+#       so it went on to the router with no outline. H.p78First answered "incomplete pads or outline" -> the log line "the first router left the board without copper".
+#   (2) 90.0 then tried its two-layer router and answered "no board outline on layer 11 - draw the outline first" - nothing in the stage draws one, so 90.0 never had a chance.
+#   (3) After the stage ended, 79.0 made EVERY later call read only (globalThis.__cu76f=1 + pcbLayout / pcbRoute / p52Route / pcbOutline ... = "CU79 read only") although the board had 0 copper:
+#       the model spent 22 steps (about 50 s) learning that "the board is FROZEN" and could not route, import, lay out or draw the outline any more. Result: 0 tracks, 6 open nets, exported anyway.
+#   (4) Nobody could see WHY the outline failed: the editor's error text was swallowed.
+# 92.0:
+#   A. Page code (outline92.js, tested in Node against a mock editor): after H.pcbLayout the outline is read BACK; missing / too small -> drawn from the real pad + body box (+ 200 mil, never smaller than the
+#      requested size) with six ways in turn (polyline, polyline width 6, raw array, y-flipped polyline, 4 lines, y-flipped lines), each checked by read-back; every refusal is kept in the answer.
+#      The layout keeps the parts at least 240 mil apart (loose layout) and grows the board 1.3x / 1.7x / 2.2x if the parts do not fit. No outline -> the layout returns an ERROR (the stage stops with a reason, not later without one).
+#   B. Stage: if the whole 79.0 / 90.0 stage left the board WITHOUT copper and not frozen, the rescue runs at once, in the same stage (no model step): outline + two-layer router (top + bottom, no track inside a body,
+#      read back), then - only if that fails - the editor's own auto-router and the 78.0 body repair. A board with copper is never touched. Frozen only when every net is connected.
+#   C. A board that is not frozen is no longer "read only" for the model: the CU79 read-only block is removed from the page code while CU76-IsFrozen is false (CU92_READONLY=on keeps 79.0 behaviour).
+#   D. The model gets one rule: no copper -> H.cu92Rescue({use:[H.pcbPads,H.pcbClear]}) once.
+# Switches: CU92=off | CU92_RESCUE=off (no rescue) | CU92_READONLY=on (79.0 read-only after the stage, always) | CU92_LAYOUT=off (layout / outline wrapper not injected).   Commands: /cu92  /test92
+
+foreach ($need92 in 'CU-Say', 'CU-Cut', 'CU74-Exec', 'CU76-IsFrozen', 'EDA-Helpers', 'EDA-PcbStage', 'EDA-Json', 'CUV-ReadTask') {
+    if (-not (Get-Command $need92 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU 92.0 needs ' + $need92) }
+}
+$script:C92O = @{
+    'EDA-Helpers'  = ${function:EDA-Helpers}
+    'EDA-PcbStage' = ${function:EDA-PcbStage}
+    'CUV-ReadTask' = ${function:CUV-ReadTask}
+}
+$script:C92 = @{ On = $true; Ver = '92.0'; Rescues = 0; Fixed = 0; Failed = 0; Stripped = 0; Injected = 0; Last = ''; Js = ''; Why = ''; TestExec = $null }
+$script:C92B64 = 'KGZ1bmN0aW9uKCl7CmlmKEguX19jdTkyKXtyZXR1cm47fQpILl9fY3U5Mj0xOwp2YXIgTU09MzkuMzcwMTsKdmFyIGVtPWZ1bmN0
+aW9uKGUpe3JldHVybiBTdHJpbmcoZSYmZS5tZXNzYWdlfHxlKS5zbGljZSgwLDE0MCk7fTsKdmFyIHJhdz1mdW5jdGlvbihmKXty
+ZXR1cm4gKGYmJmYuX19vNzYpP2YuX19vNzY6Zjt9Owp2YXIgZzE9ZnVuY3Rpb24obyxtKXt0cnl7dmFyIGY9b1snZ2V0U3RhdGVf
+JyttXTtpZih0eXBlb2YgZj09PSdmdW5jdGlvbicpe3JldHVybiBmLmNhbGwobyk7fX1jYXRjaChlKXt9cmV0dXJuIHVuZGVmaW5l
+ZDt9Owp2YXIgTEFZRVI9KHR5cGVvZiBFUENCX0xheWVySWQhPT0ndW5kZWZpbmVkJyYmRVBDQl9MYXllcklkJiZFUENCX0xheWVy
+SWQuQk9BUkRfT1VUTElORSk/RVBDQl9MYXllcklkLkJPQVJEX09VVExJTkU6MTE7CnZhciByZWFkT3V0bGluZT1hc3luYyBmdW5j
+dGlvbigpewp2YXIgeDA9MWU5LHkwPTFlOSx4MT0tMWU5LHkxPS0xZTksaSxhLG49MDsKdHJ5e3ZhciBwbHM9KGF3YWl0IGVkYS5w
+Y2JfUHJpbWl0aXZlUG9seWxpbmUuZ2V0QWxsKCcnLExBWUVSKSl8fFtdOwpmb3IoYT0wO2E8cGxzLmxlbmd0aDthKyspe3ZhciBu
+dW1zPXBsc1thXS5nZXRTdGF0ZV9Qb2x5Z29uKCkuZ2V0U291cmNlKCkuZmlsdGVyKGZ1bmN0aW9uKHYpe3JldHVybiB0eXBlb2Yg
+dj09PSdudW1iZXInO30pOwpmb3IoaT0wO2krMTxudW1zLmxlbmd0aDtpKz0yKXt4MD1NYXRoLm1pbih4MCxudW1zW2ldKTt4MT1N
+YXRoLm1heCh4MSxudW1zW2ldKTt5MD1NYXRoLm1pbih5MCxudW1zW2krMV0pO3kxPU1hdGgubWF4KHkxLG51bXNbaSsxXSk7fW4r
+Kzt9CmlmKHgxPngwJiZ5MT55MCl7cmV0dXJuIHt4MDp4MCx5MDp5MCx4MTp4MSx5MTp5MSxraW5kOidwb2x5bGluZScsbjpufTt9
+fWNhdGNoKGUpe30KeDA9MWU5O3kwPTFlOTt4MT0tMWU5O3kxPS0xZTk7bj0wOwp0cnl7dmFyIGxzPShhd2FpdCBlZGEucGNiX1By
+aW1pdGl2ZUxpbmUuZ2V0QWxsKCcnLExBWUVSKSl8fFtdOwpmb3IoYT0wO2E8bHMubGVuZ3RoO2ErKyl7dmFyIHE9W1tnMShsc1th
+XSwnU3RhcnRYJyksZzEobHNbYV0sJ1N0YXJ0WScpXSxbZzEobHNbYV0sJ0VuZFgnKSxnMShsc1thXSwnRW5kWScpXV07CmZvcihp
+PTA7aTwyO2krKyl7eDA9TWF0aC5taW4oeDAscVtpXVswXSk7eDE9TWF0aC5tYXgoeDEscVtpXVswXSk7eTA9TWF0aC5taW4oeTAs
+cVtpXVsxXSk7eTE9TWF0aC5tYXgoeTEscVtpXVsxXSk7fW4rKzt9CmlmKHgxPngwJiZ5MT55MCl7cmV0dXJuIHt4MDp4MCx5MDp5
+MCx4MTp4MSx5MTp5MSxraW5kOidsaW5lcycsbjpufTt9fWNhdGNoKGUpe30KcmV0dXJuIG51bGw7fTsKdmFyIHBhcnRzQm94PWFz
+eW5jIGZ1bmN0aW9uKCl7CnZhciBjcz1hd2FpdCBILnBjYlBhZHMoKTsKdmFyIHgwPTFlOSx5MD0xZTkseDE9LTFlOSx5MT0tMWU5
+LG5wPTAsaSxrOwpmb3IoaT0wO2k8Y3MubGVuZ3RoO2krKyl7dmFyIGM9Y3NbaV07dmFyIHB4MD0xZTkscHkwPTFlOSxweDE9LTFl
+OSxweTE9LTFlOTsKZm9yKGs9MDtrPGMucGFkcy5sZW5ndGg7aysrKXt2YXIgcD1jLnBhZHNba107cHgwPU1hdGgubWluKHB4MCxw
+LngtcC53LzIpO3B5MD1NYXRoLm1pbihweTAscC55LXAuaC8yKTtweDE9TWF0aC5tYXgocHgxLHAueCtwLncvMik7cHkxPU1hdGgu
+bWF4KHB5MSxwLnkrcC5oLzIpO25wKys7fQppZighKHB4MT5weDApKXtjb250aW51ZTt9CnZhciBiPWMuYm9keTsKaWYoYiYmaXNG
+aW5pdGUoYi54MCkmJmIueDE+Yi54MCYmYi55MT5iLnkwJiYoYi54MS1iLngwKTw9KHB4MS1weDApKzcwMCYmKGIueTEtYi55MCk8
+PShweTEtcHkwKSs3MDApe3B4MD1NYXRoLm1pbihweDAsYi54MCk7cHkwPU1hdGgubWluKHB5MCxiLnkwKTtweDE9TWF0aC5tYXgo
+cHgxLGIueDEpO3B5MT1NYXRoLm1heChweTEsYi55MSk7fQp4MD1NYXRoLm1pbih4MCxweDApO3kwPU1hdGgubWluKHkwLHB5MCk7
+eDE9TWF0aC5tYXgoeDEscHgxKTt5MT1NYXRoLm1heCh5MSxweTEpO30KcmV0dXJuIHt4MDp4MCx5MDp5MCx4MTp4MSx5MTp5MSxu
+OmNzLmxlbmd0aCxwYWRzOm5wfTt9Owp2YXIgY292ZXJzPWZ1bmN0aW9uKG9sLHBiKXtyZXR1cm4gISFvbCYmcGIueDA+PW9sLngw
+LTEmJnBiLnkwPj1vbC55MC0xJiZwYi54MTw9b2wueDErMSYmcGIueTE8PW9sLnkxKzE7fTsKdmFyIHdpcGU9YXN5bmMgZnVuY3Rp
+b24oKXsKdmFyIGdvbmU9MDsKdmFyIGFwaXM9WydwY2JfUHJpbWl0aXZlUG9seWxpbmUnLCdwY2JfUHJpbWl0aXZlTGluZSddOwpm
+b3IodmFyIGE9MDthPGFwaXMubGVuZ3RoO2ErKyl7dHJ5e3ZhciBhcGk9ZWRhW2FwaXNbYV1dO3ZhciBvbGQ9KGF3YWl0IGFwaS5n
+ZXRBbGwoJycsTEFZRVIpKXx8W107CnZhciBpZHM9b2xkLm1hcChmdW5jdGlvbihsKXtyZXR1cm4gZzEobCwnUHJpbWl0aXZlSWQn
+KTt9KS5maWx0ZXIoZnVuY3Rpb24odil7cmV0dXJuICEhdjt9KTsKaWYoaWRzLmxlbmd0aCl7YXdhaXQgKHJhdyhhcGkuZGVsZXRl
+KXx8YXBpLmRlbGV0ZSkuY2FsbChhcGksaWRzKTtnb25lKz1pZHMubGVuZ3RoO319Y2F0Y2goZSl7fX0KcmV0dXJuIGdvbmU7fTsK
+dmFyIHNoYXBlPWZ1bmN0aW9uKGIsZmxpcCl7CnZhciBzPWZsaXA/LTE6MTsKdmFyIHlhPXMqYi55MCx5Yj1zKmIueTE7CnJldHVy
+biBbYi54MCx5YSwnTCcsYi54MSx5YSxiLngxLHliLGIueDAseWIsYi54MCx5YV07fTsKSC5jdTkyT3V0bGluZT1hc3luYyBmdW5j
+dGlvbihvKXsKbz1vfHx7fTsKdmFyIFI9e29rOmZhbHNlLGhvdzonJyx0cmllczpbXSxib3g6bnVsbH07CnRyeXsKdmFyIHBiPWF3
+YWl0IHBhcnRzQm94KCk7CmlmKCFwYnx8IXBiLm58fCEocGIueDE+cGIueDApKXtSLmVycm9yPSdubyBjb21wb25lbnRzIG9uIHRo
+ZSBQQ0IgKGltcG9ydCB0aGUgc2NoZW1hdGljIGZpcnN0KSc7cmV0dXJuIFI7fQp2YXIgbT1NYXRoLm1heChvLm1hcmdpbnx8MCwy
+MDApOwp2YXIgYm94PXt4MDpwYi54MC1tLHkwOnBiLnkwLW0seDE6cGIueDErbSx5MTpwYi55MSttfTsKdmFyIFc9KG8ud3x8MCkq
+TU0sSGg9KG8uaHx8MCkqTU07CmlmKGJveC54MS1ib3gueDA8Vyl7dmFyIGN4PShib3gueDArYm94LngxKS8yO2JveC54MD1jeC1X
+LzI7Ym94LngxPWN4K1cvMjt9CmlmKGJveC55MS1ib3gueTA8SGgpe3ZhciBjeT0oYm94LnkwK2JveC55MSkvMjtib3gueTA9Y3kt
+SGgvMjtib3gueTE9Y3krSGgvMjt9CnZhciBleD1hd2FpdCByZWFkT3V0bGluZSgpOwppZihleCYmY292ZXJzKGV4LHBiKSYmIW8u
+Zm9yY2UmJmV4LmtpbmQ9PT0ncG9seWxpbmUnKXtSLm9rPXRydWU7Ui5ob3c9J2tlcHQnO1IuYm94PWV4O1IucGFydHM9cGIubjty
+ZXR1cm4gUjt9CmlmKGV4KXtSLnJlcGxhY2VkPWF3YWl0IHdpcGUoKTt9CmJveC54MD1NYXRoLnJvdW5kKGJveC54MCoxMCkvMTA7
+Ym94LnkwPU1hdGgucm91bmQoYm94LnkwKjEwKS8xMDtib3gueDE9TWF0aC5yb3VuZChib3gueDEqMTApLzEwO2JveC55MT1NYXRo
+LnJvdW5kKGJveC55MSoxMCkvMTA7CnZhciBjUD1yYXcoZWRhLnBjYl9QcmltaXRpdmVQb2x5bGluZS5jcmVhdGUpLGNMPXJhdyhl
+ZGEucGNiX1ByaW1pdGl2ZUxpbmUuY3JlYXRlKTsKdmFyIGF0dGVtcHRzPVsKWydwb2x5bGluZScsZmFsc2UsMTBdLFsncG9seWxp
+bmUnLGZhbHNlLDZdLFsncG9seWxpbmUtYXJyYXknLGZhbHNlLDEwXSxbJ3BvbHlsaW5lJyx0cnVlLDEwXSxbJ2xpbmVzJyxmYWxz
+ZSwxMF0sWydsaW5lcycsdHJ1ZSwxMF1dOwpmb3IodmFyIHQ9MDt0PGF0dGVtcHRzLmxlbmd0aDt0Kyspewp2YXIgYXQ9YXR0ZW1w
+dHNbdF0sZmxpcD1hdFsxXSx0YWc9YXRbMF0rKGZsaXA/Jy95LWZsaXBwZWQnOicnKSsnL3cnK2F0WzJdOwp0cnl7CmlmKGF0WzBd
+PT09J3BvbHlsaW5lJyl7dmFyIHBvbHk9ZWRhLnBjYl9NYXRoUG9seWdvbi5jcmVhdGVQb2x5Z29uKHNoYXBlKGJveCxmbGlwKSk7
+CmlmKCFwb2x5KXt0aHJvdyBuZXcgRXJyb3IoJ2NyZWF0ZVBvbHlnb24gcmV0dXJuZWQgbm90aGluZycpO30KdmFyIHBsPWF3YWl0
+IGNQLmNhbGwoZWRhLnBjYl9QcmltaXRpdmVQb2x5bGluZSwnJyxMQVlFUixwb2x5LGF0WzJdLGZhbHNlKTtpZighcGwpe3Rocm93
+IG5ldyBFcnJvcignY3JlYXRlIHJldHVybmVkIG5vdGhpbmcnKTt9fQplbHNlIGlmKGF0WzBdPT09J3BvbHlsaW5lLWFycmF5Jyl7
+dmFyIHBsMj1hd2FpdCBjUC5jYWxsKGVkYS5wY2JfUHJpbWl0aXZlUG9seWxpbmUsJycsTEFZRVIsc2hhcGUoYm94LGZsaXApLGF0
+WzJdLGZhbHNlKTtpZighcGwyKXt0aHJvdyBuZXcgRXJyb3IoJ2NyZWF0ZSByZXR1cm5lZCBub3RoaW5nJyk7fX0KZWxzZXt2YXIg
+cz1mbGlwPy0xOjEscHRzPVtbYm94LngwLHMqYm94LnkwXSxbYm94LngxLHMqYm94LnkwXSxbYm94LngxLHMqYm94LnkxXSxbYm94
+LngwLHMqYm94LnkxXSxbYm94LngwLHMqYm94LnkwXV0sbWFkZT0wOwpmb3IodmFyIGk9MDtpPDQ7aSsrKXt2YXIgbG49YXdhaXQg
+Y0wuY2FsbChlZGEucGNiX1ByaW1pdGl2ZUxpbmUsJycsTEFZRVIscHRzW2ldWzBdLHB0c1tpXVsxXSxwdHNbaSsxXVswXSxwdHNb
+aSsxXVsxXSxhdFsyXSxmYWxzZSk7aWYobG4pe21hZGUrKzt9fQppZihtYWRlIT09NCl7dGhyb3cgbmV3IEVycm9yKCdvbmx5ICcr
+bWFkZSsnIG9mIDQgbGluZXMgd2VyZSBtYWRlJyk7fX0KdmFyIGJhY2s9YXdhaXQgcmVhZE91dGxpbmUoKTsKaWYoYmFjayYmY292
+ZXJzKGJhY2sscGIpKXtSLm9rPXRydWU7Ui5ob3c9dGFnO1IuYm94PWJhY2s7Ui5wYXJ0cz1wYi5uOwppZihhdFswXT09PSdsaW5l
+cycpe1Iubm90ZT0nZHJhd24gYXMgNCBsaW5lcyAodGhlIDc5LjAgZmlyc3Qgcm91dGVyIHJlYWRzIHBvbHlsaW5lcyBvbmx5OyB0
+aGUgdHdvLWxheWVyIHJvdXRlciByZWFkcyBib3RoKSc7fQp0cnl7YXdhaXQgZWRhLnBjYl9Eb2N1bWVudC56b29tVG9Cb2FyZE91
+dGxpbmUoKTt9Y2F0Y2goZTIpe30KcmV0dXJuIFI7fQpSLnRyaWVzLnB1c2godGFnKyc6IGRyYXduLCBidXQgdGhlIHJlYWQtYmFj
+ayBib3ggJysoYmFjaz9bYmFjay54MCxiYWNrLnkwLGJhY2sueDEsYmFjay55MV0ubWFwKE1hdGgucm91bmQpLmpvaW4oJywnKTon
+aXMgZW1wdHknKSsnIGRvZXMgbm90IGhvbGQgdGhlIHBhcnRzJyk7CmF3YWl0IHdpcGUoKTsKfWNhdGNoKGUpe1IudHJpZXMucHVz
+aCh0YWcrJzogJytlbShlKSk7YXdhaXQgd2lwZSgpO30KfQpSLmVycm9yPSd0aGUgZWRpdG9yIHJlZnVzZWQgZXZlcnkgd2F5IG9m
+IGRyYXdpbmcgdGhlIG91dGxpbmU6ICcrUi50cmllcy5zbGljZSgtMykuam9pbignIHwgJyk7CnJldHVybiBSOwp9Y2F0Y2goZSl7
+Ui5lcnJvcj1lbShlKTtyZXR1cm4gUjt9fTsKSC5jdTkyUmVzY3VlPWFzeW5jIGZ1bmN0aW9uKG8pewpvPW98fHt9Owp2YXIgUj17
+b2s6ZmFsc2Usc3RlcHM6W119Owp0cnl7CnZhciBvbD1hd2FpdCBILmN1OTJPdXRsaW5lKG8pO1Iub3V0bGluZT1vbDtSLnN0ZXBz
+LnB1c2goJ291dGxpbmUgJysob2wub2s/b2wuaG93OidGQUlMRUQnKSk7CmlmKCFvbC5vayl7Ui5lcnJvcj1vbC5lcnJvcnx8J25v
+IGJvYXJkIG91dGxpbmUnO3JldHVybiBSO30KaWYodHlwZW9mIEguY3U5MFJvdXRlIT09J2Z1bmN0aW9uJyl7Ui5lcnJvcj0ndGhl
+IHR3by1sYXllciByb3V0ZXIgdGV4dCBpcyBub3QgbG9hZGVkJztyZXR1cm4gUjt9CnZhciBydD1hd2FpdCBILmN1OTBSb3V0ZSh7
+Y2xlYXI6dHJ1ZSxwYXJ0aWFsOiEhby5wYXJ0aWFsLGJ1ZGdldE1zOm8uYnVkZ2V0TXN8fDYwMDAwfSk7ClIucm91dGU9cnQ7Ui5z
+dGVwcy5wdXNoKCdyb3V0ZSAnKyhydCYmcnQub2s/J29rJzonbm90IGNvbXBsZXRlJykpOwpSLm9rPSEhKHJ0JiZydC5vayk7Cmlm
+KCFSLm9rKXtSLmVycm9yPShydCYmcnQuZXJyb3IpfHwncm91dGVyIGdhdmUgbm8gYW5zd2VyJzt9CnJldHVybiBSOwp9Y2F0Y2go
+ZSl7Ui5lcnJvcj1lbShlKTtyZXR1cm4gUjt9fTsKdmFyIG9MPUgucGNiTGF5b3V0OwppZih0eXBlb2Ygb0w9PT0nZnVuY3Rpb24n
+KXsKSC5wY2JMYXlvdXQ9YXN5bmMgZnVuY3Rpb24obyl7Cm89T2JqZWN0LmFzc2lnbih7fSxvfHx7fSk7CmlmKCFvLnRpZ2h0KXtv
+LmdhcD1NYXRoLm1heChvLmdhcHx8MCwyNDApO30KdmFyIFI9bnVsbCxzY2FsZT1bMSwxLjMsMS43LDIuMl0sayx3MD1vLncsaDA9
+by5oOwpmb3Ioaz0wO2s8c2NhbGUubGVuZ3RoO2srKyl7CmlmKHcwKXtvLnc9TWF0aC5yb3VuZCh3MCpzY2FsZVtrXSk7fQppZiho
+MCl7by5oPU1hdGgucm91bmQoaDAqc2NhbGVba10pO30KUj1hd2FpdCBvTChvKTsKaWYoUiYmIVIuZXJyb3Ipe2lmKGs+MCl7Ui5n
+cmV3VG89by53Kyd4JytvLmgrJyBtbSc7fWJyZWFrO30KaWYoIXcwfHwhaDB8fChSJiYvbm8gY29tcG9uZW50cy8udGVzdChTdHJp
+bmcoUi5lcnJvcikpKSl7YnJlYWs7fQp9CmlmKCFSfHxSLmVycm9yKXtyZXR1cm4gUjt9CnZhciBvbD1hd2FpdCBILmN1OTJPdXRs
+aW5lKHt3Om8udyxoOm8uaCxtYXJnaW46by5tYXJnaW45Mnx8MH0pOwpSLm91dGxpbmU5Mj1vbC5vaz9vbC5ob3c6KCdGQUlMRUQ6
+ICcrKG9sLmVycm9yfHwnJykpOwppZighb2wub2spe1IuZXJyb3I9J2JvYXJkIG91dGxpbmUgbWlzc2luZyBhZnRlciBsYXlvdXQ6
+ICcrKG9sLmVycm9yfHwnJyk7fQpyZXR1cm4gUjt9O30KfSkoKTsK'
+try {
+    $script:C92.Js = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($script:C92B64 -replace '\s', '')))
+    if ($script:C92.Js -notmatch 'H\.cu92Rescue' -or $script:C92.Js -notmatch 'H\.cu92Outline' -or $script:C92.Js -match '[$`]') { $script:C92.Js = ''; $script:C92.Why = 'page code damaged' }
+} catch { $script:C92.Js = ''; $script:C92.Why = $_.Exception.Message }
+
+function CU92-Say([string]$m, [string]$c = 'Gray') { try { CU-Say $m $c } catch { Write-Host $m } }
+function CU92-Json($r) { try { if ($r -and $r.ok) { return (EDA-Json ([string]$r.result)) } } catch { }; return $null }
+function CU92-InTest { try { foreach ($f in (Get-PSCallStack)) { if ($f.FunctionName -match 'SelfTest' -and $f.FunctionName -ne 'CU92-SelfTest') { return $true } } } catch { }; return $false }
+function CU92-Exec([string]$code, [int]$timeoutSec = 120) {
+    if ($script:C92.TestExec) { return (& $script:C92.TestExec $code) }
+    return (CU74-Exec $code $timeoutSec 30 1)
+}
+function CU92-Mm($b) { try { return ('{0:N0} x {1:N0} mm' -f (([double]$b.x1 - [double]$b.x0) / 39.3701), (([double]$b.y1 - [double]$b.y0) / 39.3701)) } catch { return '?' } }
+
+# ---- A + C: the page code goes in front of the code of a call that lays out / outlines / rescues; the read-only block of 79.0 goes away while the board is not frozen
+function EDA-Helpers([string]$code) {
+    $base = & $script:C92O['EDA-Helpers'] $code
+    $z = $script:C92
+    try {
+        if (-not $z.On) { return $base }
+        if ((Get-Command CU76-InOtherTest -CommandType Function -ErrorAction SilentlyContinue) -and (CU76-InOtherTest)) { return $base }
+        if (CU92-InTest) { return $base }
+        if (-not $base.EndsWith($code, [StringComparison]::Ordinal)) { return $base }
+        $head = $base.Substring(0, $base.Length - $code.Length)
+        $changed = $false
+        if ($env:CU92_READONLY -ne 'on' -and $head.Contains("error:'CU79 read only'") -and -not (CU76-IsFrozen)) {
+            $h2 = $head.Replace('globalThis.__cu76f=1;', 'globalThis.__cu76f=0;')
+            $h2 = [regex]::Replace($h2, ";for\(const n of \['p78Fix'[^\r\n]*CU79 read only'\}\);", '')
+            if (-not $h2.Contains('CU79 read only')) { $head = $h2; $changed = $true; $z.Stripped++ }
+        }
+        $inject = ''
+        if ($z.Js -and $env:CU92_LAYOUT -ne 'off' -and $code -match 'H\.(?:pcbLayout|pcbAuto|cu92Rescue|cu92Outline)\b') {
+            if ($code -match 'H\.cu92Rescue\b' -and $script:C90 -and $script:C90.Js -and -not $head.Contains('H.cu90Route=')) { $inject += "`n" + $script:C90.Js }
+            $inject += "`n" + $z.Js
+            $z.Injected++
+        }
+        if (-not $changed -and -not $inject) { return $base }
+        return ($head + $inject + "`n" + $code)
+    } catch { return $base }
+}
+
+# ---- B: the rescue. Runs only when the stage left a board with parts and NO copper that is not frozen.
+function CU92-Check([string]$label) {
+    $open = 99; $tracks = 0; $drc = $null; $dtxt = ''
+    try { $ck = CU92-Json (CU92-Exec 'return await H.p52Check({});' 170); if ($ck) { $open = @(@($ck.openNets) | Where-Object { $_ }).Count; $tracks = [int]$ck.tracks; $drc = $ck.drcPass } } catch { }
+    try { $d = CU92-Exec 'return await H.pcbDrc();' 120; if ($d -and $d.ok) { $dtxt = CU-Cut ([string]$d.result) 240 } } catch { }
+    return @{ Open = $open; Tracks = $tracks; Drc = $drc; DrcText = $dtxt }
+}
+function CU92-Rescue($r) {
+    $z = $script:C92; $z.Rescues++
+    $why = ''; try { $why = [string]$r.note } catch { }
+    CU92-Say ('  [eda] CU 92.0: the layout is done but the board has NO copper (' + (CU-Cut $why 170) + ') - outline + routing run NOW, before anything else (top + bottom layer).') 'Yellow'
+    $had = $script:Writing79; $script:Writing79 = $true
+    try {
+        $x = CU92-Exec 'return await H.cu92Rescue({use:[H.pcbPads,H.pcbClear],margin:200,budgetMs:60000});' 240
+        $j = CU92-Json $x
+        if (-not $j) { CU92-Say ('  [eda] CU 92.0: the editor gave no answer: ' + (CU-Cut ([string]$x.error) 200)) 'Red' }
+        $outOk = $false; $reason = ''
+        if ($j) {
+            $ol = $j.outline
+            if ($ol -and $ol.ok) { $outOk = $true; CU92-Say ('  [eda] CU 92.0: board outline OK (' + [string]$ol.how + ', ' + (CU92-Mm $ol.box) + ($(if ($ol.note) { '; ' + [string]$ol.note } else { '' })) + ').') 'Green' }
+            else { $reason = $(if ($ol -and $ol.error) { [string]$ol.error } else { [string]$j.error }); CU92-Say ('  [eda] CU 92.0: board outline FAILED - ' + (CU-Cut $reason 420)) 'Red' }
+        }
+        if ($j -and $j.ok) {
+            $rt = $j.route
+            CU92-Say ('  [eda] CU 92.0: ' + [int]$rt.tracks + ' tracks (' + [int]$rt.top + ' top / ' + [int]$rt.bottom + ' bottom), ' + [int]$rt.vias + ' vias drawn and read back; no track inside a component body.') 'Green'
+            $c = CU92-Check 'rescue'
+            if ($c.Open -eq 0 -and (Get-Command CU76-Freeze -CommandType Function -ErrorAction SilentlyContinue)) { try { CU76-Freeze 'CU 92.0 rescue router' } catch { } }
+            CU92-Say ('  [eda] CU 92.0: open nets after drawing: ' + $c.Open + $(if ($null -ne $c.Drc) { '; editor check drcPass=' + $c.Drc } else { '' })) $(if ($c.Open -eq 0) { 'Green' } else { 'Yellow' })
+            if ($c.Open -eq 0) { $z.Fixed++ } else { $z.Failed++ }
+            $z.Last = 'rescue router: ' + [int]$rt.tracks + ' tracks, open nets ' + $c.Open
+            return @{ ok = ($c.Open -eq 0); router = 'CU92 rescue (outline + two-layer router)'; routed = [int]$rt.tracks; unrouted = $c.Open; drc = $c.Drc; note = ('CU92 rescue: ' + [int]$rt.tracks + ' tracks top ' + [int]$rt.top + ' / bottom ' + [int]$rt.bottom + ', ' + [int]$rt.vias + ' vias; open nets ' + $c.Open + '; DRC: ' + $c.DrcText) }
+        }
+        if ($j -and $outOk) {
+            $e = ''; try { $e = [string]$j.error } catch { }
+            CU92-Say ('  [eda] CU 92.0: the two-layer router did not complete (' + (CU-Cut $e 240) + ') - trying the editor auto-router.') 'Yellow'
+            $o = CU92-Json (CU92-Exec 'return await H.p52Official({opts:[2,1],timeoutMs:200000});' 260)
+            if ($o -and $o.ok) {
+                $b = CU92-Json (CU92-Exec "return await H.p78Check({use:[H.pcbPads],sides:'both',minRun:0.01,tol:0});" 170)
+                $left = 0; try { $left = [int]$b.count } catch { }
+                foreach ($cl in @(10, 8, 7)) {
+                    if ($left -le 0) { break }
+                    $fx = CU92-Json (CU92-Exec ('return await H.p78Fix({use:[H.pcbPads],clearance:' + $cl + '});') 300)
+                    if (-not $fx -or $fx.error) { break }
+                    try { $left = [int]$fx.remaining } catch { break }
+                }
+                $c = CU92-Check 'official'
+                CU92-Say ('  [eda] CU 92.0: editor auto-router: open nets ' + $c.Open + ', tracks ' + $c.Tracks + ', tracks through a body ' + $left + '.') $(if ($c.Open -eq 0 -and $left -eq 0) { 'Green' } else { 'Yellow' })
+                $good = ($c.Open -eq 0 -and $left -eq 0 -and $c.Tracks -gt 0)
+                if ($good -and (Get-Command CU76-Freeze -CommandType Function -ErrorAction SilentlyContinue)) { try { CU76-Freeze 'CU 92.0 editor auto-router' } catch { } }
+                if ($good) { $z.Fixed++ } else { $z.Failed++ }
+                $z.Last = 'editor auto-router: open ' + $c.Open + ', through a body ' + $left
+                return @{ ok = $good; router = 'CU92 rescue (editor auto-router)'; routed = $c.Tracks; unrouted = $c.Open; drc = $c.Drc; note = ('CU92 editor auto-router: open nets ' + $c.Open + '; tracks through a body ' + $left + '; two-layer router said: ' + (CU-Cut $e 160) + '; DRC: ' + $c.DrcText) }
+            }
+            $oe = ''; try { $oe = [string]$o.error } catch { }
+            $reason = 'two-layer router: ' + (CU-Cut $e 200) + ' | editor auto-router: ' + $(if ($oe) { CU-Cut $oe 160 } else { 'no answer' })
+        }
+        $z.Failed++; $z.Last = 'NOT routed: ' + (CU-Cut $reason 200)
+        CU92-Say ('  [eda] CU 92.0: the board still has no copper - ' + (CU-Cut $reason 420) + '   (the board is NOT frozen: it can still be laid out / routed; /cu92 shows the last reason)') 'Red'
+        return @{ ok = $false; router = 'CU92 rescue (nothing drawn)'; routed = 0; unrouted = 99; note = ('CU92: ' + $reason + ' | before: ' + $why) }
+    } finally { $script:Writing79 = $had }
+}
+
+function EDA-PcbStage($plan) {
+    $r = & $script:C92O['EDA-PcbStage'] $plan
+    try {
+        $z = $script:C92
+        if (-not $z.On -or $env:CU92_RESCUE -eq 'off' -or -not $z.Js -or (CU92-InTest)) { return $r }
+        $ok = $false; $routed = 0
+        try { $ok = [bool]$r.ok; $routed = [int]$r.routed } catch { }
+        if ($ok -or $routed -gt 0) { return $r }
+        if (CU76-IsFrozen) { return $r }
+        $f = CU92-Rescue $r
+        if ($f) { return $f }
+    } catch { CU92-Say ('  [cu92] rescue error: ' + $_.Exception.Message) 'Yellow' }
+    return $r
+}
+
+# ---- D: one rule for the model
+$rule92 = "`n`nCU 92.0 RULES: if the PCB has parts but NO copper (0 tracks, every net open) and the board is not frozen, call exactly once   return await H.cu92Rescue({use:[H.pcbPads,H.pcbClear]});   It draws the board outline when it is missing (bigger than the parts, never tight) and routes every net on the top AND bottom layer with no track inside a component body; read the answer (outline.how, route.tracks, error) and report it. If it says error, quote the error text. Never claim that a board without copper is routed."
+if ($script:C46Sys -is [string] -and -not $script:C46Sys.Contains('CU 92.0 RULES')) { $script:C46Sys = $script:C46Sys + $rule92 }
+
+function CU92-Status {
+    $z = $script:C92
+    CU92-Say ('  CU 92.0 layout -> routing at once: ' + $(if ($z.On) { 'on' } else { 'off' }) + ' | page code ' + $(if ($z.Js) { [string]$z.Js.Length + ' chars' } else { 'NOT loaded (' + $z.Why + ')' })) 'Cyan'
+    CU92-Say ('    outline guaranteed after the layout: ' + $(if ($z.Js -and $env:CU92_LAYOUT -ne 'off') { 'on (injected ' + $z.Injected + ' times)' } else { 'off' }) + ' | rescue router in the stage: ' + $(if ($z.Js -and $env:CU92_RESCUE -ne 'off') { 'on - ' + $z.Rescues + ' run(s), ' + $z.Fixed + ' routed, ' + $z.Failed + ' not' } else { 'off' }) + ' | read-only block removed on unfrozen boards: ' + $(if ($env:CU92_READONLY -eq 'on') { 'off (CU92_READONLY=on)' } else { 'on (' + $z.Stripped + ' times)' })) 'Gray'
+    CU92-Say ('    last: ' + $(if ($z.Last) { $z.Last } else { '-' })) 'Gray'
+    CU92-Say '  commands: /cu92   /test92     off: CU92=off (= 91.0)   CU92_RESCUE=off   CU92_READONLY=on   CU92_LAYOUT=off' 'DarkGray'
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C92O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu92|test92)(\s|$)') {
+            try { if ($line -match '^/test92') { [void](CU92-SelfTest) } else { CU92-Status } } catch { CU92-Say ('  cu92: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+
+# ================================================================ self-test   /test92   or   $env:CU92_TEST = '1'   (no editor, no browser, no internet: scripted editor answers)
+function CU92-SelfTest {
+    $z = $script:C92; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    & $sayR 'CU 92.0 self-test (outline + rescue: scripted editor answers, the real wrapper code)' 'Cyan'
+    if (-not $z.On -or -not $z.Js) { & $sayR ('  SKIP  the layer is not active (' + $z.Why + ')') 'Yellow'; return $false }
+    $keepEnv = @{ R = $env:CU92_RESCUE; O = $env:CU92_READONLY; L = $env:CU92_LAYOUT }
+    $keep = @{ Exec = $z.TestExec; Rescues = $z.Rescues; Fixed = $z.Fixed; Failed = $z.Failed; Stripped = $z.Stripped; Injected = $z.Injected; Last = $z.Last; W79 = $script:Writing79; O = $script:C92O['EDA-Helpers']; S = $script:C92O['EDA-PcbStage'] }
+    try {
+        $env:CU92_RESCUE = $null; $env:CU92_READONLY = $null; $env:CU92_LAYOUT = $null
+        & $t 'page code: no dollar sign / back-tick / comment line (the bridge may flatten the code to one line)' ($z.Js -notmatch '[$`]' -and $z.Js -notmatch '(?m)^\s*//' -and $z.Js -notmatch '/\*')
+        & $t 'page code: has the outline, the rescue and the layout wrapper' ($z.Js -match 'H\.cu92Outline=' -and $z.Js -match 'H\.cu92Rescue=' -and $z.Js -match 'H\.pcbLayout=async')
+        # --- wiring
+        $script:C92O['EDA-Helpers'] = { param($c) return ('HELPERS;' + 'globalThis.__cu76f=1;' + "`n;for(const n of ['p78Fix','pcbLayout']) H[n]=async()=>({ok:false,frozen:true,error:'CU79 read only'});`n" + $c) }
+        $plain = 'return await H.where();'; $lay = 'return await H.pcbLayout({w:60,h:40,gap:200});'; $resc = 'return await H.cu92Rescue({});'
+        $script:Frozen92 = $false
+        function CU76-IsFrozen { return [bool]$script:Frozen92 }
+        $p = EDA-Helpers $plain
+        & $t 'helpers: a plain call on an unfrozen board loses the CU79 read-only block, code stays last' ($p.EndsWith($plain) -and -not $p.Contains('CU79 read only') -and $p.Contains('globalThis.__cu76f=0;') -and -not $p.Contains('__cu76f=1'))
+        $l = EDA-Helpers $lay
+        & $t 'helpers: a layout call also gets the 92.0 page code in front of the code (code last)' ($l.EndsWith($lay) -and $l.Contains('H.cu92Outline=') -and $l.IndexOf('H.cu92Outline=') -lt $l.LastIndexOf($lay))
+        $rs = EDA-Helpers $resc
+        & $t 'helpers: a rescue call gets the page code' ($rs.EndsWith($resc) -and $rs.Contains('H.cu92Rescue='))
+        $script:Frozen92 = $true
+        $f = EDA-Helpers $plain
+        & $t 'helpers: on a FROZEN board the 79.0 read-only block stays exactly as it was' ($f -ceq (& $script:C92O['EDA-Helpers'] $plain))
+        $script:Frozen92 = $false
+        $env:CU92_READONLY = 'on'; $f2 = EDA-Helpers $plain; $env:CU92_READONLY = $null
+        & $t 'switch: CU92_READONLY=on gives the 79.0 text back' ($f2 -ceq (& $script:C92O['EDA-Helpers'] $plain))
+        $env:CU92_LAYOUT = 'off'; $f3 = EDA-Helpers $lay; $env:CU92_LAYOUT = $null
+        & $t 'switch: CU92_LAYOUT=off injects nothing' (-not $f3.Contains('H.cu92Outline='))
+        # --- stage
+        $log = [Collections.Generic.List[string]]::new()
+        $script:C92.TestExec = { param($code) $log.Add($code); $scr = $script:Scr92
+            if ($code -match 'cu92Rescue') { return @{ ok = $true; result = $scr.rescue } }
+            if ($code -match 'p52Official') { return @{ ok = $true; result = $scr.official } }
+            if ($code -match 'p78Check') { return @{ ok = $true; result = '{"count":0,"tracks":9}' } }
+            if ($code -match 'p52Check') { return @{ ok = $true; result = $scr.check } }
+            if ($code -match 'pcbDrc') { return @{ ok = $true; result = '{"pass":true}' } }
+            return @{ ok = $false; error = 'unexpected' } }
+        function EDA-Json([string]$s) { return ($s | ConvertFrom-Json) }
+        $script:Frozen = $null
+        function CU76-Freeze([string]$why, $print = $null, [string]$key = '') { $script:Frozen = $why }
+        $script:C92O['EDA-PcbStage'] = { param($pl) return @{ ok = $false; note = 'CU79: check board before retry. incomplete pads or outline'; routed = 0; unrouted = 99; router = 'CU79 stopped' } }
+        $script:Scr92 = @{ rescue = '{"ok":true,"steps":["outline polyline/w10","route ok"],"outline":{"ok":true,"how":"polyline/w10","box":{"x0":0,"y0":0,"x1":2362,"y1":1575}},"route":{"ok":true,"tracks":83,"top":75,"bottom":8,"vias":8}}'; check = '{"ok":true,"openNets":[],"drcPass":true,"tracks":83}'; official = '{"ok":false}' }
+        $r1 = EDA-PcbStage @{ parts = @(1, 2) }
+        & $t 'stage A: failed first stage + no copper -> rescue routes at once, result ok, board frozen' ($r1.ok -eq $true -and $r1.routed -eq 83 -and $r1.unrouted -eq 0 -and $script:Frozen -eq 'CU 92.0 rescue router' -and $z.Fixed -eq ($keep.Fixed + 1))
+        & $t 'stage A: the rescue ran with the write window open and closed it again' ($script:Writing79 -eq $keep.W79)
+        $script:Frozen = $null; $log.Clear()
+        $script:Scr92.rescue = '{"ok":false,"error":"the editor refused every way of drawing the outline: polyline: layer not allowed","outline":{"ok":false,"error":"the editor refused every way of drawing the outline: polyline: layer not allowed","tries":["polyline: layer not allowed"]}}'
+        $r2 = EDA-PcbStage @{ parts = @(1) }
+        & $t 'stage B: outline refused -> not ok, reason in the note, board NOT frozen, no router call after it' ($r2.ok -eq $false -and $r2.note -match 'layer not allowed' -and $null -eq $script:Frozen -and @($log | Where-Object { $_ -match 'p52Official' }).Count -eq 0)
+        $script:Scr92.rescue = '{"ok":false,"error":"not every net could be routed: U1.THR","outline":{"ok":true,"how":"kept","box":{"x0":0,"y0":0,"x1":2362,"y1":1575}}}'
+        $script:Scr92.official = '{"ok":true,"state":"completed"}'; $script:Scr92.check = '{"ok":true,"openNets":[],"drcPass":true,"tracks":40}'
+        $r3 = EDA-PcbStage @{ parts = @(1) }
+        & $t 'stage C: two-layer router incomplete -> editor auto-router, body check, result ok + frozen' ($r3.ok -eq $true -and $r3.router -match 'auto-router' -and $script:Frozen -eq 'CU 92.0 editor auto-router')
+        $script:Frozen = $null
+        $script:C92O['EDA-PcbStage'] = { param($pl) return @{ ok = $true; routed = 40; unrouted = 0 } }
+        $log.Clear(); $r4 = EDA-PcbStage @{}
+        & $t 'stage D: a good first routing is returned untouched (no editor call)' ($r4.ok -eq $true -and $log.Count -eq 0)
+        $script:C92O['EDA-PcbStage'] = { param($pl) return @{ ok = $false; routed = 12; unrouted = 3 } }
+        $log.Clear(); $r5 = EDA-PcbStage @{}
+        & $t 'stage E: a board that already has copper is never touched (no editor call)' ($r5.routed -eq 12 -and $log.Count -eq 0)
+        $script:C92O['EDA-PcbStage'] = { param($pl) return @{ ok = $false; routed = 0; unrouted = 99 } }
+        $script:Frozen92 = $true; $log.Clear(); $r6 = EDA-PcbStage @{}
+        & $t 'stage F: a frozen board is never touched (no editor call)' ($r6.ok -eq $false -and $log.Count -eq 0); $script:Frozen92 = $false
+        $env:CU92_RESCUE = 'off'; $log.Clear(); $r7 = EDA-PcbStage @{}; $env:CU92_RESCUE = $null
+        & $t 'switch: CU92_RESCUE=off -> no rescue' ($log.Count -eq 0 -and $r7.unrouted -eq 99)
+        & $t 'prompt: the model has the rescue rule' ($script:C46Sys -is [string] -and $script:C46Sys.Contains('CU 92.0 RULES') -and $script:C46Sys.Contains('H.cu92Rescue'))
+    } finally {
+        $z.TestExec = $keep.Exec; $z.Rescues = $keep.Rescues; $z.Fixed = $keep.Fixed; $z.Failed = $keep.Failed; $z.Stripped = $keep.Stripped; $z.Injected = $keep.Injected; $z.Last = $keep.Last
+        $script:Writing79 = $keep.W79; $script:C92O['EDA-Helpers'] = $keep.O; $script:C92O['EDA-PcbStage'] = $keep.S
+        $env:CU92_RESCUE = $keepEnv.R; $env:CU92_READONLY = $keepEnv.O; $env:CU92_LAYOUT = $keepEnv.L
+    }
+    & $sayR ('CU 92.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+try { Write-Host ('  CU 92.0 layout -> routing at once: ' + $(if ($script:C92.Js) { 'on - the board outline is read back after every layout (drawn if missing, 6 ways), a board with parts and no copper is routed in the same stage (top + bottom), an unfrozen board is no longer read only   (/cu92, /test92, CU92=off = 91.0)' } else { 'page code not loaded (' + $script:C92.Why + ')' })) -ForegroundColor DarkCyan } catch { }
+'@
+if ($env:CU92 -ne 'off' -and (Get-Command EDA-PcbStage -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU74-Exec -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU76-IsFrozen -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL92.Replace("`r`n", "`n"))) }
+    catch { if ($script:C92) { $script:C92.On = $false }; Write-Host ('  CU 92.0 层没有启用，已退回 91.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+if ($env:CU92_TEST -eq '1') {
+    if ($script:C92 -and $script:C92.On -and (Get-Command CU92-SelfTest -ErrorAction SilentlyContinue)) { $xyOk92 = @(CU92-SelfTest)[-1]; exit $(if ($xyOk92) { 0 } else { 1 }) }
+    Write-Host '  CU 92.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# ==== CU 92.0 END ====
 # 启动器自己的“这是一台正在运行的主机”检查：只看角色与调度器，不看当前有没有从机（91.0 之后 CU58-Active 随从机数量实时变化）
 function XY91-MasterRole {
     try {
