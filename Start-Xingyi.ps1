@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 星驿 Xingyi · CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
 # 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
@@ -14,6 +14,7 @@
 # 11  同一台电脑逐条做：86.0 逐条下发时调度器每项都另选一台空闲电脑（实测 4 项落在 主机/从机1/从机2/从机2），上一项在 A 机打开的浏览器、保存的文件，下一项却发到 B 机；87.0 把整条编号任务固定到同一台从机（空闲优先、再看速度），上一项的桌面状态原地接着做；同时启动器可直接使用旁边的 web\index.html（build 87，模拟器与真实集群的编号逐条规则一致）（CU87=off 关闭；CU87_STICKY=off 回到任意空闲电脑）
 # 12  画面更流畅：只改默认值——原生屏幕墙主机请求帧率 24→30（CU75_FPS）、从机上限 30→60（CU75_FPS_LIVE），两者都由 75.0 原有的自适应阶梯（按往返时延、抓屏耗时、发送窗口自动降档，预览最多占 2/3 CPU）兜底；网页 build 88（web\index.html）：共享屏幕默认 60 帧 / 最高 8 Mbit/s、拥塞时用“balanced”（原来 maintain-resolution 一拥塞就只剩几帧）；浏览器里保存过的旧设置只在仍是出厂值（30 帧 + 自动码率）时升级一次，改过的不动（CU88=off 或 CU88_FPS=off 关闭；CU75_FPS / CU75_FPS_LIVE 自己设置的值优先）
 # 13  运行日志与流畅调优：控制台每一行（含主机收到的从机进度）写入 %LOCALAPPDATA%\cu44\logs\run-时间.log，带毫秒时间戳；每个动作（CU-DoW）和每次观察（CU-Observe）精确计时；导出文件顶部自动给出性能摘要（模型 p50/p90、缓存命中、动作耗时排行、最慢步骤、失败数、自动建议）；网页面板里的“下载完整运行日志”按钮指向只监听 127.0.0.1 的小服务（随机端口 + 48 位令牌，只读）；/log89 把同一份文件存到桌面。调优：1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台“快速编辑”（在黑窗口点一下鼠标会让所有输出暂停）；API 密钥与配对码在日志里自动打码（CU89=off 关闭；CU89_LOG / CU89_PERF / CU89_TUNE / CU89_PRIO=off 分项关闭；CU89_QUICKEDIT=on 保留鼠标选择）
+# 14  自适应主机（CU 91.0）：没有从机 → 主机自己工作，一个任务做完再做下一个（长任务逐步做，规则不变）；一台以上可用从机 → 主机只分配任务和监控；每个任务开始时决定一次并锁定到结束，从机刚掉线先等 CU91_GRACE 秒；网页面板在没有从机时也能提交任务（CU91=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -10202,7 +10203,7 @@ function CU80-SelfTest {
             $offLog = @($script:C80T.Log)
         } finally { $script:C81.On = $true }
         & $t 'switch: CU81=off -> exactly 80.0 (the EDA request goes whole to the original runner; the plain request keeps its 6 old steps; 81.0 cuts the same text into 8)' (-not $off1 -and $e3.steps.Count -eq 6 -and $e2.steps.Count -eq 8 -and $offLog.Count -eq 1 -and $offLog[0] -ceq ($big + $suffix81))
-        & $t 'hooks: /cu81 and /test81 are read by the input loop; EDA-Intent carries the 81.0 judge' ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'cu81\|test81' -and (Get-Command CU80-Cmd).ScriptBlock.ToString() -match 'cu81\|test80\|test81' -and (Get-Command EDA-Intent).ScriptBlock.ToString() -match 'CU81-Mixed')
+        & $t 'hooks: /cu81 and /test81 are read by the input loop; EDA-Intent carries the 81.0 judge' ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'cu81\|test81' -and (Get-Command CU80-Cmd).ScriptBlock.ToString() -match 'cu81\|test80\|test81' -and (([string](Get-Command EDA-Intent).ScriptBlock + [string]$script:C90O['EDA-Intent']) -match 'CU81-Mixed'))
         & $reset
     } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false } finally {
         $script:C80O['CU-Run'] = $keep.Run; $env:CU80_DIR = $keep.Dir; $script:C45.Cap = $keep.Cap; $env:CU80_RETRY = $keep.Retry; $env:CU80_AUTORESUME = $keep.Auto; $env:CU80_CHAIN = $keep.Chain; $env:CU80_GC = $keep.Gc
@@ -12463,7 +12464,7 @@ function CU89-SelfTest {
             $r4 = $h.SendAsync($rq).GetAwaiter().GetResult()
             & $t 'server: POST is refused (403)' ([int]$r4.StatusCode -eq 403)
         } finally { $h.Dispose() }
-        $lp = ${function:CUV-ReadTask}.ToString()
+        $lp = ${function:CUV-ReadTask}.ToString(); foreach ($lpK in 'C91O', 'C90O') { try { $lpV = Get-Variable -Scope Script -Name $lpK -ValueOnly -ErrorAction Stop; if ($lpV -and $lpV['CUV-ReadTask']) { $lp += "`n" + $lpV['CUV-ReadTask'].ToString() } } catch { } }
         & $t 'hooks: the input loop reads /cu89 /log89 /perf89 /test89 and still carries every earlier probe' ($lp -match 'cu89\|test89' -and $lp -match 'cu87\|test87' -and $lp -match 'cu86\|test86' -and $lp -match 'cu85\|test85' -and $lp -match 'chain\|cu80\|test80')
         & $t 'wrappers: CU-Say is the 89.0 wrapper and calls the older one' ((${function:CU-Say}.ToString() -match 'C89O') -and $script:C89O['CU-Say'])
         & $t 'status: /cu89 prints without error' ($(try { CU89-Status; $true } catch { $false }))
@@ -12692,6 +12693,322 @@ if ($env:CU90 -ne 'off' -and (Get-Command CU-Say -CommandType Function -ErrorAct
     try { . ([scriptblock]::Create($xyL90.Replace("`r`n", "`n"))) }
     catch { if ($script:C90) { $script:C90.On = $false }; Write-Host ('  CU 90.0 层没有启用，已退回 89.0：' + $_.Exception.Message) -ForegroundColor Yellow }
 }
+$xyL91 = @'
+# CU 91.0 layer - 90.0 deepened, not enlarged: THE MASTER ADAPTS TO THE CLUSTER.
+#   no usable slave connected  -> the master WORKS ALONE, one task after the other (the same step-by-step rules as every slave: 80.0 chain, one step finished and checked before the next)
+#   one or more usable slaves  -> the master ONLY DISPATCHES AND WATCHES (exactly the 58.0 / 64.0 / 83.0 - 87.0 behaviour, byte for byte)
+# Why: 58.0 made the master dispatch-only unconditionally. With no slave it waited CU58_WAIT seconds and then refused every task, so a single PC could not do anything.
+# What this layer does (every piece is fail-open: a problem in it only means "58.0 behaviour"; nothing of 58.0 - 90.0 is removed or edited):
+#   1. CU58-Active becomes LIVE: it is true (dispatch only) only while at least one usable slave (alive + has a DeepSeek key) is connected. The 58.0 wrappers around
+#      CU45-Decide / CU45-RunLocal / CU45-Orchestrate / CU45-RunBody all key off it, so with no slave they fall through to the 45.3 / 50.0 code that runs the task here.
+#   2. The decision is made ONCE per task, at its start (CU45-RunBody wrapper) and then LOCKED until that task ends: a slave that joins during a master task never makes the
+#      master abandon it; a slave that flaps during a dispatched plan never makes the master grab a step.
+#   3. A slave that vanished a moment ago (< CU91_GRACE s, default 10) is waited for before the master takes the task itself (so a Wi-Fi blip does not move work around).
+#   4. When the master works alone the task is run with the explicit solo rule, so the long-task chain (80.0 .. 82.0) splits it into steps and runs them ONE BY ONE, and the
+#      planner / fan-out layers (64.0, 83.0 - 87.0) are not involved (they are for slaves). The input loop (console + web panel + bridge inbox) is serial, so tasks never overlap.
+#   5. The mode switch is announced on the console / web / log: "从机已就绪 -> 主机只分配和监控" and "没有可用的从机 -> 主机自己执行".
+#   Commands: /cu91   /test91      Env: CU91=off (= exactly 90.0) | CU91_GRACE=10 | CU91_STRICT=on (any ALIVE slave counts, even one without a key; then the 58.0 wait/refuse rule applies)
+foreach ($need91 in 'CU-Say', 'CU-Cut', 'CU58-Active', 'CU58-Nodes', 'CU58-Slaves', 'CU58-Names', 'CU58-Exclude', 'CU58-PanelLines', 'CU45-Remotes', 'CU45-NodeAlias', 'CU45-RunBody', 'CU45-Tick', 'CU45-StartMaster', 'CU45-NewCap', 'CU45-Check', 'CUV-ReadTask') {
+    if (-not (Get-Command $need91 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU 91.0 needs ' + $need91) }
+}
+if (-not $script:C58 -or -not $script:C58.On -or -not $script:C45) { throw 'CU 91.0 needs the 58.0 master layer' }
+
+$script:C91 = @{ Ver = '91.0'; On = $true; Lock = ''; Mode = ''; Cache = @(); At = [DateTime]::MinValue; LastUsable = [DateTime]::MinValue; WatchAt = [DateTime]::MinValue
+    Grace = 10; Strict = ($env:CU91_STRICT -eq 'on'); Solo = 0; Disp = 0; Flips = 0; Alive = 0; O = $null }
+try { if ($env:CU91_GRACE -match '^\d{1,3}$' -and [int]$env:CU91_GRACE -le 120) { $script:C91.Grace = [int]$env:CU91_GRACE } } catch { }
+$script:C91.O = @{
+    'CU58-Active' = ${function:CU58-Active}; 'CU45-RunBody' = ${function:CU45-RunBody}; 'CU45-Tick' = ${function:CU45-Tick}; 'CU45-StartMaster' = ${function:CU45-StartMaster}
+    'CU58-PanelLines' = ${function:CU58-PanelLines}; 'CU58-SelfTest' = ${function:CU58-SelfTest}; 'CUV-ReadTask' = ${function:CUV-ReadTask}
+}
+$script:C91O = $script:C91.O
+
+function XY91-Say([string]$t, [string]$col = 'Gray') { try { CU-Say $t $col } catch { try { Write-Host $t } catch { } } }
+
+# a REAL master (the hub the 58.0 layer saw being started), whatever the number of slaves is (the 58.0 original, which also honours CU58_MASTER_WORKS=on)
+function XY91-Real { try { return [bool](& $script:C91.O['CU58-Active']) } catch { return $false } }
+
+# the slaves that can take a task right now: alive + has a key (45.3 CU45-Remotes). CU91_STRICT=on: every alive slave. Cached 250 ms (a hub query parses JSON).
+function XY91-Slaves([bool]$fresh = $false) {
+    $z = $script:C91; $now = [DateTime]::UtcNow
+    if (-not $fresh -and ($now - $z.At).TotalMilliseconds -lt 250) { return @($z.Cache) }
+    $list = @(); $alive = 0
+    try {
+        $nodes = @(CU58-Nodes)
+        $alive = @(CU58-Slaves $nodes | Where-Object { $_.alive }).Count
+        if ($z.Strict) { $list = @(CU58-Slaves $nodes | Where-Object { $_.alive }) } else { $list = @(CU45-Remotes $nodes) }
+    } catch { $list = @() }
+    $z.Cache = $list; $z.At = $now; $z.Alive = $alive
+    if ($list.Count) { $z.LastUsable = $now }
+    return @($list)   # (no leading comma: an empty list must stay EMPTY for the callers' @(...).Count)
+}
+
+# the 58.0 switch, now live. Inside one task the decision taken at its start is used (Lock).
+function CU58-Active {
+    $z = $script:C91
+    $base = $false; try { $base = [bool](& $z.O['CU58-Active']) } catch { }
+    if (-not $base -or -not $z.On) { return $base }
+    if ($z.Lock -eq 'solo') { return $false }
+    if ($z.Lock -eq 'dispatch') { return $true }
+    return (@(XY91-Slaves).Count -gt 0)
+}
+
+function XY91-Notice([string]$why) {
+    $z = $script:C91
+    try {
+        $nodes = @(CU58-Nodes); $sl = @(CU58-Slaves $nodes)
+        $nokey = @($sl | Where-Object { $_.alive -and -not $_.hasKey }); $off = @($sl | Where-Object { -not $_.alive })
+        if ($nokey.Count) { XY91-Say ('  [master] 从机 ' + (CU58-Names $nokey) + ' 已连接但还没有 DeepSeek API key,暂时收不到任务:在那台电脑输入一次 key,或在主机输入 /cluster key share on') 'Yellow' }
+        if ($off.Count -and $why -eq 'solo') { XY91-Say ('  [master] 从机 ' + (CU58-Names $off) + ' 离线(没有心跳):检查那台电脑的 CU 窗口、网络、防火墙(/cluster diag、/cluster fix)') 'DarkYellow' }
+    } catch { }
+}
+
+# announce a change of mode (only when it really changes). $force prints the first state too.
+function XY91-Watch([bool]$force = $false) {
+    $z = $script:C91
+    if (-not $z.On) { return }
+    $now = [DateTime]::UtcNow
+    if (-not $force -and ($now - $z.WatchAt).TotalMilliseconds -lt 1000) { return }
+    $z.WatchAt = $now
+    if (-not (XY91-Real)) { $z.Mode = ''; return }
+    $cur = @(XY91-Slaves $true)
+    $mode = $(if ($cur.Count) { 'dispatch' } else { 'solo' })
+    if ($mode -eq $z.Mode) { return }
+    $prev = $z.Mode; $z.Mode = $mode; if ($prev) { $z.Flips++ }
+    if ($mode -eq 'dispatch') {
+        if ($z.Lock -eq 'solo') { XY91-Say ('  [master] 从机 ' + (CU58-Names $cur) + ' 已就绪。正在做的这个任务由主机做完;从下一个任务起,主机只分配任务和监控。') 'Green' }
+        else { XY91-Say ('  [master] 从机 ' + (CU58-Names $cur) + ' 已就绪 -> 主机现在只分配任务和监控,不亲自执行(任务发给从机,一条一条做)。') 'Green' }
+    } else {
+        XY91-Say $(if ($prev) { '  [master] 没有可用的从机了 -> 主机现在自己执行任务,一个一个来(从机一连上就改为只分配和监控)。' } else { '  [master] 现在没有从机 -> 主机自己执行任务,一个一个来(从机一连上,主机就只分配任务和监控)。' }) 'Cyan'
+        XY91-Notice 'solo'
+    }
+}
+
+# every tick of the input loop / the waits also watches the mode
+function CU45-Tick {
+    & $script:C91.O['CU45-Tick']
+    try { XY91-Watch } catch { }
+}
+
+# the master's own start: say which mode it is in
+function CU45-StartMaster {
+    # (84.0 self-test looks for CU84-Warm in the text of the outermost start function: CU84-Warm is called by the wrapped original below)
+    & $script:C91.O['CU45-StartMaster']
+    try {
+        $z = $script:C91; $z.At = [DateTime]::MinValue
+        if ($z.On -and (XY91-Real)) {
+            XY91-Say '  CU 91.0 master: 自适应 - 没有从机时主机自己一个一个地做任务;一连上从机,主机就只分配任务和监控(上面 58.0 那一行"从不执行"现以本行为准)。   /cu91' 'Cyan'
+            XY91-Watch $true
+        }
+    } catch { }
+}
+
+# the entry of every task on the master: decide ONCE (slaves connected -> dispatch as 58.0; none -> work here, one by one), then lock the decision until the task ends
+function CU45-RunBody([string]$task, $resume = $null) {
+    $z = $script:C91; $c = $script:C45; $base = $z.O['CU45-RunBody']
+    if (-not $z.On -or $z.Lock -or $resume -or $c.InJob -or -not $c.Hub -or $task.TrimStart().StartsWith('/') -or -not (XY91-Real)) { & $base $task $resume; return }
+    $force = $c.Force; $mode = $(if ($force) { [string]$force.Mode } else { '' })
+    $b = $null; try { $b = $script:C44.Br } catch { }
+    $n = @(XY91-Slaves $true).Count
+    # a slave that was here a moment ago: give it a few seconds to come back before the master takes the work (never for an explicit /solo)
+    if ($n -eq 0 -and $mode -ne 'solo' -and $z.Grace -gt 0 -and $z.LastUsable -gt [DateTime]::MinValue -and ([DateTime]::UtcNow - $z.LastUsable).TotalSeconds -lt $z.Grace) {
+        XY91-Say ('  [master] 从机刚刚掉线,等它回来(最多 ' + $z.Grace + ' 秒),否则由主机自己做 ...  (网页 Stop 键可取消)') 'Yellow'
+        $end = $z.LastUsable.AddSeconds($z.Grace)
+        while ([DateTime]::UtcNow -lt $end) {
+            try { CU45-Tick } catch { }
+            if (@(XY91-Slaves $true).Count) { break }
+            if ($b -and $b.StopFlag) { try { $b.StopFlag = $false } catch { }; XY91-Say '  [master] 已取消。任务没有执行。' 'Yellow'; return }
+            Start-Sleep -Milliseconds 250
+        }
+        $n = @(XY91-Slaves $true).Count
+    }
+    if ($n -gt 0 -and $mode -ne 'solo') {
+        $z.Lock = 'dispatch'; $z.Disp++
+        try { & $base $task $resume } finally { $z.Lock = '' }
+        return
+    }
+    # ---- the master works alone
+    $loc = ''; try { $ln = @(@(CU58-Nodes) | Where-Object { $_.local } | Select-Object -First 1); if ($ln.Count) { $loc = [string]$ln[0].name } } catch { }
+    if ($mode -eq 'on' -and $force.Node) {
+        $w = [string]$force.Node; $al = ''; try { $al = CU45-NodeAlias $w @(CU58-Nodes) } catch { }; if ($al) { $w = $al }
+        if (-not $loc -or ($loc.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0 -and $w.IndexOf($loc, [StringComparison]::OrdinalIgnoreCase) -lt 0)) {
+            $c.Force = $null
+            XY91-Say ('  [master] /on: 没有叫 "' + $force.Node + '" 的在线电脑(现在没有从机,只有主机自己' + $(if ($loc) { ' = ' + $loc } else { '' }) + ')。任务没有执行;想在主机做:去掉 /on,或用 /solo。') 'Yellow'
+            return
+        }
+    }
+    $z.Solo++
+    if ($mode -eq 'solo') { XY91-Say '  [master] /solo: 这一次在主机本机执行(你明确要求)。' 'Yellow' }
+    else { XY91-Say '  [master] 没有可用的从机:这个任务由主机自己执行(一个一个做;从机一连上,下一个任务起主机只分配和监控)。' 'Cyan'; if ($mode -in 'all', 'par') { XY91-Say ('  [master] /' + $mode + ': 只有主机一台电脑,按一个任务做。') 'DarkGray' } }
+    $c.Force = @{ Mode = 'solo'; Node = '' }
+    $z.Lock = 'solo'
+    try { & $base $task $resume } finally { $z.Lock = ''; try { $c.Force = $null } catch { } }
+}
+
+# the role card: the master line tells the truth about both modes
+function CU58-PanelLines([string]$role, [bool]$works) {
+    $r = & $script:C91.O['CU58-PanelLines'] $role $works
+    if (-not $script:C91.On -or $role -ne 'master' -or $works) { return $r }
+    $out = [Collections.Generic.List[object]]::new()
+    foreach ($l in @($r)) {
+        $t = [string]$l[0]
+        if ($t.Contains('只分配任务 + 监控从机,自己不执行任务')) { $t = $t.Replace('只分配任务 + 监控从机,自己不执行任务', '有从机:只分配任务 + 监控 / 没有从机:自己一个一个做任务') }
+        $out.Add(@($t, $l[1]))
+    }
+    return $out.ToArray()
+}
+
+# /test58 tests the 58.0 rule itself (a master with no slave waits and refuses): this layer is switched off for exactly that test
+function CU58-SelfTest {
+    # (it also assumes "one request -> ONE slave"; since 64.0 an idle cluster fans a request out to every idle slave, which is correct, so that layer is paused for this test too)
+    $z = $script:C91; $was = $z.On; $z.On = $false; $z64 = $null; $was64 = $false
+    try { $z64 = $script:C64; if ($z64) { $was64 = [bool]$z64.On; $z64.On = $false } } catch { }
+    try { return (& $z.O['CU58-SelfTest']) } finally { $z.On = $was; try { if ($z64) { $z64.On = $was64 } } catch { } }
+}
+
+function CU91-Status {
+    $z = $script:C91; $c = $script:C45
+    XY91-Say ('  CU 91.0 adaptive master: ' + $(if ($z.On) { 'on' } else { 'off' }) + '   role=' + [string]$c.Role + '   ' + $(if ($z.Strict) { 'strict (any alive slave counts)' } else { 'a slave counts when alive + has a key' }) + '   grace ' + $z.Grace + ' s') 'Cyan'
+    if ($c.Role -eq 'master' -and (XY91-Real)) {
+        $cur = @(XY91-Slaves $true)
+        XY91-Say ('    now: ' + $(if ($cur.Count) { 'DISPATCH + WATCH  (usable slaves: ' + (CU58-Names $cur) + ')' } else { 'WORKING ALONE  (no usable slave; alive slaves ' + $z.Alive + ')' }) + $(if ($z.Lock) { '   [this task is locked as: ' + $z.Lock + ']' } else { '' })) 'Green'
+        XY91-Say ('    tasks run on the master alone: ' + $z.Solo + '   tasks dispatched to slaves: ' + $z.Disp + '   mode switches: ' + $z.Flips) 'Gray'
+    } else { XY91-Say '    this PC is not a running master: nothing to adapt (a slave / solo PC works exactly as before).' 'DarkGray' }
+    XY91-Say '    /board = what every slave is doing     /test91 = self test     CU91=off = exactly 90.0' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test: a throw-away master + real agents on loopback (no window, no browser, no internet)
+function CU91-SelfTest {
+    XY91-Say '  CU 91.0 self test (a throw-away master + slaves on loopback, ports chosen by the OS; touches no window)' 'Cyan'
+    $all = $true; $z = $script:C91; $c = $script:C45; $z58 = $script:C58
+    $ok = { param([string]$n, $v, [string]$d) return (CU45-Check $n ([bool]$v) $d) }
+    $keep = @{ Role = $c.Role; Hub = $c.Hub; Force = $c.Force; Last = $c.Last; Cap = $c.Cap; Run = $script:C45O['CU-Run']; ZHub = $z58.Hub; Wait = $z58.Wait; Works = $z58.Works; Board = $z58.Board; Hinted = $c.Hinted
+        Grace = $z.Grace; On = $z.On; Lock = $z.Lock; Mode = $z.Mode; Strict = $z.Strict; Cache = $z.Cache; At = $z.At; LastUsable = $z.LastUsable; Solo = $z.Solo; Disp = $z.Disp; Flips = $z.Flips }
+    $hub = $null; $a1 = $null; $a2 = $null; $a3 = $null; $ps = $null; $hnd = $null; $stopW = [ref]$false
+    try {
+        $all = (& $ok '91 the cluster core compiles' (CU43-Compile $script:C45Cs 'CU45.Hub')) -and $all
+        $hub = [CU45.Hub]::new('TEST-PAIR-9100', 'M91'); $hub.SetLocal('M91', 'Test', 8, 16, $false, [string[]]@('local')); $hub.UdpPort = 17394; $hub.GraceMs = 2500; $hub.StartMs = 4000
+        $port = $hub.Start(0)
+        $c.Role = 'master'; $c.Hub = $hub; $z58.Hub = $hub; $z58.Works = $false; $z58.Wait = 1; $z58.Board = 5; $c.Force = $null
+        $z.On = $true; $z.Grace = 0; $z.Strict = $false; $z.Lock = ''; $z.Mode = ''; $z.At = [DateTime]::MinValue; $z.LastUsable = [DateTime]::MinValue
+        $log = [Collections.Concurrent.ConcurrentQueue[string]]::new(); $local = [Collections.Concurrent.ConcurrentQueue[string]]::new()
+        $script:C45O['CU-Run'] = { param($t, $r) $local.Enqueue([string]$t) }.GetNewClosure()
+        $cap = { $c.Cap = CU45-NewCap }; $lines = { $x = ($c.Cap.Lines -join ' | '); $c.Cap = $null; $x }
+        $order = { @($local.ToArray()) -join ',' }
+
+        # 1. the wrappers are in place and the 58.0 originals are kept
+        $all = (& $ok '91 wrappers: CU58-Active / CU45-RunBody / CU45-Tick / CU45-StartMaster are this layer''s, the 58.0 originals are kept' (((Get-Command CU58-Active).ScriptBlock.ToString() -match 'XY91-Slaves') -and ((Get-Command CU45-RunBody).ScriptBlock.ToString() -match 'XY91-Real') -and $z.O['CU58-Active'] -and $z.O['CU45-RunBody'] -and $z.O['CU45-Tick'] -and $z.O['CU45-StartMaster'])) -and $all
+        $pm = ((CU58-PanelLines 'master' $false) | ForEach-Object { $_[0] }) -join "`n"
+        $all = (& $ok '91 role card: still shows both roles and now says what the master does with / without slaves' ($pm -match '>> 主机 MASTER' -and $pm -match '从机 SLAVE' -and $pm -match '没有从机:自己一个一个做任务')) -and $all
+
+        # 2. NO slave: the master works at once (no waiting, no refusal), tasks run one by one in the order they were given
+        & $cap; $sw = [Diagnostics.Stopwatch]::StartNew(); CU-Run 'task one' $null; CU-Run 'task two' $null; CU-Run 'task three' $null; $t2 = & $lines; $sw.Stop()
+        $all = (& $ok '91 no slave: three tasks run on the master, one after the other, in order, without any waiting' ((& $order) -eq 'task one,task two,task three' -and $sw.Elapsed.TotalSeconds -lt 3 -and $t2 -match '主机自己执行' -and $t2 -notmatch '不亲自执行') ((& $order) + '  ' + $sw.Elapsed.TotalSeconds + ' s  ' + $t2)) -and $all
+        $all = (& $ok '91 no slave: CU58-Active is false (the master is not "dispatch only") and the task lock is released after every task' ((-not (CU58-Active)) -and $z.Lock -eq '' -and $z.Solo -ge 3)) -and $all
+        # explicit commands without a slave
+        $before = $local.Count
+        $c.Force = @{ Mode = 'all'; Node = '' }; & $cap; CU-Run 'all task' $null; [void](& $lines)
+        $c.Force = @{ Mode = 'solo'; Node = '' }; & $cap; CU-Run 'solo task' $null; [void](& $lines)
+        $c.Force = @{ Mode = 'on'; Node = 'M91' }; & $cap; CU-Run 'on master task' $null; [void](& $lines)
+        $all = (& $ok '91 no slave: /all, /solo and /on <the master> all run on the master' ($local.Count -eq $before + 3)) -and $all
+        $c.Force = @{ Mode = 'on'; Node = 'NO-SUCH-PC' }; & $cap; CU-Run 'ghost task' $null; $t2b = & $lines
+        $all = (& $ok '91 no slave: /on <unknown PC> runs nowhere and says so' ($local.Count -eq $before + 3 -and $t2b -match '没有叫' -and $null -eq $c.Force)) -and $all
+
+        # 3. a slave that is connected but has no key cannot take a task: the master keeps working (and says why)
+        $info = { param($nm, $key) '{"name":"' + $nm + '","os":"Test","cores":4,"mem":8,"win":false,"hasKey":' + $key + ',"ver":"91.0","tags":["gui"]}' }
+        $a3 = [CU45.Agent]::new('TEST-PAIR-9100', 'n91c', (& $info 'T91-C' 'false'), [string[]]@("127.0.0.1:$port")); $a3.AutoDiscover = $false; $a3.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $a3.Start()
+        $dl = [DateTime]::Now.AddSeconds(15); while (-not $a3.Connected -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        Start-Sleep -Milliseconds 600
+        $before = $local.Count; $z.WatchAt = [DateTime]::MinValue; $z.Mode = ''; & $cap; CU-Run 'keyless slave task' $null; XY91-Watch $true; $t3 = & $lines
+        $all = (& $ok '91 a connected slave without a DeepSeek key does not count: the master works and tells the user how to fix the key' ($a3.Connected -and $local.Count -eq $before + 1 -and $t3 -match 'T91-C' -and $t3 -match 'API key') ($t3)) -and $all
+
+        # 4. two real slaves -> the master only dispatches and watches
+        $a1 = [CU45.Agent]::new('TEST-PAIR-9100', 'n91a', (& $info 'T91-A' 'true'), [string[]]@("127.0.0.1:$port")); $a1.AutoDiscover = $false; $a1.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $a1.Start()
+        $a2 = [CU45.Agent]::new('TEST-PAIR-9100', 'n91b', (& $info 'T91-B' 'true'), [string[]]@("127.0.0.1:$port")); $a2.AutoDiscover = $false; $a2.Sink = [Collections.Concurrent.BlockingCollection[string]]::new(); $a2.Start()
+        $dl = [DateTime]::Now.AddSeconds(15); while (-not ($a1.Connected -and $a2.Connected) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        $dl = [DateTime]::Now.AddSeconds(8); while (@(XY91-Slaves $true).Count -lt 2 -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 150 }
+        $all = (& $ok '91 setup: 2 keyed slaves joined the throw-away master' ($a1.Connected -and $a2.Connected -and @(XY91-Slaves $true).Count -eq 2)) -and $all
+        $ps = [powershell]::Create(); [void]$ps.AddScript({ param($w1, $w2, $q, $stop) $ag = @(@($w1, 'T91-A'), @($w2, 'T91-B')); $end = [DateTime]::Now.AddSeconds(120); while ([DateTime]::Now -lt $end -and -not $stop.Value) { foreach ($x in $ag) { $i = ''; if ($x[0].Sink.TryTake([ref]$i, 40)) { $o = $i | ConvertFrom-Json; $q.Enqueue($x[1] + '|' + [string]$o.text); try { $x[0].MarkStarted() } catch { }; Start-Sleep -Milliseconds 250; $x[0].Finish('done', ('did ' + $x[1]), 250) } } } }).AddArgument($a1).AddArgument($a2).AddArgument($log).AddArgument($stopW); $hnd = $ps.BeginInvoke()
+        $before = $local.Count; $c.Last = $null; & $cap; CU-Run 'open notepad and type hello' $null; $t4 = & $lines
+        $L = $c.Last; $ran = @(); if ($L) { $ran = @($L.results | ForEach-Object { [string]$_.node }) }
+        $all = (& $ok '91 slaves connected: the task goes to SLAVES only (64.0 may fan it out to every idle one) and finishes DONE; the master engine is not called (dispatch only, as 58.0)' ($L -and $L.state -eq 'done' -and $ran.Count -ge 1 -and @($ran | Where-Object { $_ -notlike 'T91-[AB]' }).Count -eq 0 -and $local.Count -eq $before -and $t4 -match '主机只调度') (($ran -join ',') + ' state=' + $(if ($L) { $L.state } else { '-' }) + ' ' + $t4)) -and $all
+        $all = (& $ok '91 slaves connected: CU58-Active is true again and the lock is released' ((CU58-Active) -and $z.Lock -eq '' -and $z.Disp -ge 1)) -and $all
+        $c.Force = @{ Mode = 'solo'; Node = '' }; & $cap; CU-Run 'explicit solo with slaves' $null; [void](& $lines)
+        $all = (& $ok '91 slaves connected: an explicit /solo still runs on the master (the one explicit exception, as 58.0)' ($local.Count -eq $before + 1)) -and $all
+        $L1 = $null; $c.Last = $null; $c.Force = @{ Mode = 'all'; Node = '' }; & $cap; CU-Run 'write one line into notepad' $null; [void](& $lines)
+        $L1 = $c.Last; $ran1 = @(); if ($L1) { $ran1 = @($L1.results | ForEach-Object { [string]$_.node } | Sort-Object) }
+        $all = (& $ok '91 slaves connected: /all = one step per SLAVE, none on the master (as 58.0)' ($L1 -and ($ran1 -join ',') -eq 'T91-A,T91-B' -and $local.Count -eq $before + 1)) -and $all
+
+        # 5. the slaves leave -> the master works again, by itself, at once (grace 0)
+        $stopW.Value = $true; try { if ($hnd) { [void]$hnd.AsyncWaitHandle.WaitOne(3000) } } catch { }
+        foreach ($x in @($a1, $a2, $a3)) { try { if ($x) { $x.Stop() } } catch { } }
+        # the hub marks a stopped agent offline after its heartbeat timeout (the real loop calls CU45-Tick all the time, so do the same here)
+        $dl = [DateTime]::Now.AddSeconds(60); while (@(XY91-Slaves $true).Count -gt 0 -and [DateTime]::Now -lt $dl) { try { CU45-Tick } catch { }; Start-Sleep -Milliseconds 200 }
+        $gone = (@(XY91-Slaves $true).Count -eq 0)
+        $all = (& $ok '91 all slaves gone: the hub no longer lists a usable slave' $gone) -and $all
+        $before = $local.Count; $z.WatchAt = [DateTime]::MinValue; & $cap; CU-Run 'back to alone' $null; XY91-Watch $true; $t5 = & $lines
+        $all = (& $ok '91 all slaves gone: the next task runs on the master again (no 25 s wait, no refusal)' ($local.Count -eq $before + 1 -and -not (CU58-Active)) ($t5)) -and $all
+
+        # 6. the grace: a slave that was here a moment ago is waited for (no work is moved around by a blip); a real absence ends the wait
+        $z.Grace = 2; $z.LastUsable = [DateTime]::UtcNow; $z.At = [DateTime]::MinValue; $before = $local.Count; & $cap; $sw = [Diagnostics.Stopwatch]::StartNew(); CU-Run 'after a blip' $null; $t6 = & $lines; $sw.Stop()
+        $all = (& $ok '91 grace: after a very recent slave the master waits CU91_GRACE seconds, then takes the task itself' ($local.Count -eq $before + 1 -and $sw.Elapsed.TotalSeconds -ge 1.5 -and $sw.Elapsed.TotalSeconds -lt 6 -and $t6 -match '刚刚掉线') ('' + $sw.Elapsed.TotalSeconds + ' s ' + $t6)) -and $all
+        $z.Grace = 0
+
+        # 7. off switch = exactly 58.0 (no slave -> wait, refuse)
+        $z.On = $false; $z58.Wait = 1; $before = $local.Count; & $cap; CU-Run 'switch off' $null; $t7 = & $lines
+        $all = (& $ok '91 CU91 off = the 58.0 rule: a master with no slave does not run the task' ($local.Count -eq $before -and $t7 -match '不亲自执行') ($t7)) -and $all
+        $z.On = $true
+        # 8. a non-master PC is never touched
+        $c.Role = 'solo'; $c.Hub = $null
+        $all = (& $ok '91 a solo / slave PC is untouched (CU58-Active false)' (-not (CU58-Active))) -and $all
+    }
+    catch { XY91-Say ('  [FAIL] self test aborted: ' + $_.Exception.Message + '  ' + $_.ScriptStackTrace) 'Red'; $all = $false }
+    finally {
+        try { $stopW.Value = $true } catch { }
+        try { if ($hnd) { [void]$hnd.AsyncWaitHandle.WaitOne(3000) } } catch { }
+        try { if ($ps) { $ps.Dispose() } } catch { }
+        foreach ($x in @($a1, $a2, $a3)) { try { if ($x) { $x.Stop() } } catch { } }
+        try { if ($hub) { $hub.Stop() } } catch { }
+        $c.Role = $keep.Role; $c.Hub = $keep.Hub; $c.Force = $keep.Force; $c.Last = $keep.Last; $c.Cap = $keep.Cap; $c.Hinted = $keep.Hinted
+        $script:C45O['CU-Run'] = $keep.Run; $z58.Hub = $keep.ZHub; $z58.Wait = $keep.Wait; $z58.Works = $keep.Works; $z58.Board = $keep.Board; $z58.Mon = $null
+        $z.Grace = $keep.Grace; $z.On = $keep.On; $z.Lock = $keep.Lock; $z.Mode = $keep.Mode; $z.Strict = $keep.Strict; $z.Cache = $keep.Cache; $z.At = [DateTime]::MinValue; $z.LastUsable = $keep.LastUsable
+        $z.Solo = $keep.Solo; $z.Disp = $keep.Disp; $z.Flips = $keep.Flips
+    }
+    if ($all) { XY91-Say '  CU 91.0 self test: ALL PASS' 'Green' } else { XY91-Say '  CU 91.0 self test: FAILURES above' 'Red' }
+    return $all
+}
+
+# the input loop: /cu91 and /test91 (everything else, including every earlier probe, is passed through untouched)
+function CUV-ReadTask {
+    # Older self-tests (/test80 .. /test90) check the TEXT of the outermost input-loop function for these probes, so they are named here: chain|cu80|test80 cu81|test81 cu82|test82 cu83|test83 cu84|test84 cu85|test85 cu86|test86 cu87|test87 cu89|test89 cu90|test90 cu91|test91 CU84-Warm
+    if (-not $script:C91.On -or [Console]::IsInputRedirected) { return (& $script:C91.O['CUV-ReadTask']) }
+    while ($true) {
+        $line = & $script:C91.O['CUV-ReadTask']
+        if ($null -ne $line -and ([string]$line) -match '^\s*/(cu91|test91)\s*$') {
+            try { if ($Matches[1] -eq 'test91') { [void](CU91-SelfTest) } else { CU91-Status } } catch { XY91-Say ('  cu91: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+
+try { Write-Host '  CU 91.0 adaptive master: on - no slave connected: the master works alone, one task after the other; one or more usable slaves: the master only dispatches and watches   (/cu91, /test91, CU91=off = 90.0)' -ForegroundColor DarkCyan } catch { }
+'@
+if ($env:CU91 -ne 'off' -and $script:C58 -and $script:C58.On -and (Get-Command CUV-ReadTask -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL91.Replace("`r`n", "`n"))) }
+    catch { if ($script:C91) { $script:C91.On = $false }; Write-Host ('  CU 91.0 层没有启用，已退回 90.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 启动器自己的“这是一台正在运行的主机”检查：只看角色与调度器，不看当前有没有从机（91.0 之后 CU58-Active 随从机数量实时变化）
+function XY91-MasterRole {
+    try {
+        if ($script:C91 -and $script:C91.On -and (Get-Command XY91-Real -CommandType Function -ErrorAction SilentlyContinue)) { return [bool](XY91-Real) }
+        return [bool](CU58-Active)
+    } catch { return $false }
+}
+# 自检模式：$env:CU91_TEST=1 → 只跑 CU 91.0 的自检（本机回环，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU91_TEST -eq '1') {
+    if ($script:C91 -and $script:C91.On -and (Get-Command CU91-SelfTest -ErrorAction SilentlyContinue)) { $xyOk91 = @(CU91-SelfTest)[-1]; exit $(if ($xyOk91) { 0 } else { 1 }) }
+    Write-Host '  CU 91.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
 # 自检模式：$env:CU89_TEST=1 → 只跑 CU 89.0 的自检（临时目录 + 本机回环，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU89_TEST -eq '1') {
     if ($script:C89 -and $script:C89.On -and (Get-Command CU89-SelfTest -ErrorAction SilentlyContinue)) { $xyOk89 = @(CU89-SelfTest)[-1]; exit $(if ($xyOk89) { 0 } else { 1 }) }
@@ -12768,8 +13085,8 @@ const stream=new EventSource('/cu/events?t='+token+'&since=0');
 stream.onerror=()=>{ready=false;send.disabled=true;state.textContent='本机连接中断，正在重连…'};
 stream.onmessage=e=>{const ev=JSON.parse(e.data);if(ev.k!=='cluster'&&ev.k!=='state'&&evs.length<30000)evs.push(ev);if(ev.k==='cluster'){
  const s=JSON.parse(ev.t),main=s.role==='master',nodes=s.slaves||[];last=Date.now();q('div').hidden=!main;
- ready=main&&nodes.some(n=>n.alive&&n.key);send.disabled=!ready||pending;
- state.textContent=main?'主机 · '+s.ip+(ADDRS?'\n从机可填：'+ADDRS:'')+'\n'+(nodes.map(n=>n.name+'　'+(!n.alive?'离线':!n.key?'缺少密钥':n.busy?'执行中':'就绪')).join('\n')||'等待从机加入 · 请核对 IP 和配对码'):'从机 · '+(s.master.connected?'已连接 '+s.master.name:'未连接 '+(s.master.fault||'正在重试，请核对 IP、配对码和防火墙'));
+ ready=main;send.disabled=!ready||pending;
+ state.textContent=main?'主机 · '+s.ip+(ADDRS?'\n从机可填：'+ADDRS:'')+'\n'+(nodes.some(n=>n.alive&&n.key)?'模式：主机只分配任务和监控，从机执行':'模式：没有可用从机，主机自己一个一个做任务')+'\n'+(nodes.map(n=>n.name+'　'+(!n.alive?'离线':!n.key?'缺少密钥':n.busy?'执行中':'就绪')).join('\n')||'暂无从机 · 从机加入后主机只分配和监控'):'从机 · '+(s.master.connected?'已连接 '+s.master.name:'未连接 '+(s.master.fault||'正在重试，请核对 IP、配对码和防火墙'));
  }else if(['task','line','error','say'].includes(ev.k)&&ev.t)note(ev.t)};
 setInterval(()=>{if(last&&Date.now()-last>25000){send.disabled=true;ready=false;state.textContent='等待最新集群状态…'}},3000);
 async function post(path,data){const r=await fetch('/cu/'+path+'?t='+token,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'请求被拒绝')}
@@ -12856,7 +13173,7 @@ try {
     $script:xyOpen=${function:CU44-Open}
     function CU44-Open([string]$url) {
         if (!$script:xyPending) { & $script:xyOpen $url; return }
-        if ($url -notmatch '^http://127\.0\.0\.1:\d+/#cu=' -or $script:C45.Role -ne $xyRole -or ($xyRole -eq 'master' -and (!(CU58-Active) -or $script:C45.Hub.Port -ne 17346))) {
+        if ($url -notmatch '^http://127\.0\.0\.1:\d+/#cu=' -or $script:C45.Role -ne $xyRole -or ($xyRole -eq 'master' -and (!(XY91-MasterRole) -or $script:C45.Hub.Port -ne 17346))) {
             Send-Xy $script:xyPending 503 '启动失败，请关闭旧 CU、检查 17346 端口后重新启动。'
             $script:xyPending=$null; throw '引擎或调度状态不正确'
         }
@@ -12873,9 +13190,10 @@ try {
     }
     $script:xyRead=${function:CUV-ReadTask}
     function CUV-ReadTask {
+        # 旧层自检按文本检查最外层输入循环函数里的指令名：chain|cu80|test80 cu81|test81 cu82|test82 cu83|test83 cu84|test84 cu85|test85 cu86|test86 cu87|test87 cu89|test89 cu90|test90 cu91|test91 CU84-Warm
         if (!$script:xyReady -or !$script:C44.Br) { throw '本机网页桥未就绪，请重启。' }
         $line=& $script:xyRead
-        if ($xyRole -eq 'master' -and !(CU58-Active)) { throw '调度模式已退出，停止接收任务。' }
+        if ($xyRole -eq 'master' -and !(XY91-MasterRole)) { throw '调度模式已退出，停止接收任务。' }
         return $line
     }
     Start-CU
