@@ -1,11 +1,12 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 81.0 | 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
-# 单文件覆盖 · 基线 0b7fc6c(CU 80.0) · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 82.0 | 粘贴入口（多行粘贴合并为一个任务）+ 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
+# 单文件覆盖 · 基线 6d25813(CU 81.0) · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
 # 04  长任务一步一步做：每步独立运行并核对、进度逐步保存、失败重试一次、同一任务再发从断点继续（CU80=off 关闭）
 # 05  含嘉立创EDA的超长任务也逐步做：EDA 部分原文不动、单独走 EDA 专用流程（与单个任务完全一样），其余步骤逐步做；前一步的结果完整带给后一步（CU81=off 关闭）
+# 06  粘贴入口：控制台里一次粘贴的多行长任务合并成一个任务再交给逐步执行（以前只有第一行进入、其余行变成各自独立的任务）；一行一条指令（无编号、无“然后”）的清单也按行拆成步骤（CU82=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -10216,6 +10217,272 @@ Write-Host ('  CU 80.0 one step at a time: on - a long task (a numbered list, or
 if ($env:CU80 -ne 'off' -and $script:C45 -and $script:C45O -and $script:C45O['CU-Run']) {
     try { . ([scriptblock]::Create($xyL80.Replace("`r`n", "`n"))) }
     catch { if ($script:C80) { $script:C80.On = $false }; Write-Host ('  CU 80.0 层没有启用，已退回 79.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 82.0：粘贴入口 + 按行拆分层（纯 PowerShell；只包装 CUV-ReadTask 与 CU80-Split，引擎与 62.0 – 81.0 各层一个字节没动；任何一步失败 → 保持 81.0；CU82=off 即精确的 81.0）
+$xyL82 = @'
+# CU 82.0 layer - 81.0 deepened, not enlarged: A PASTED LONG TASK REACHES THE CHAIN AS ONE REQUEST, AND A LIST OF PLAIN INSTRUCTION LINES IS SPLIT TOO.
+# Engine, 62.0 - 81.0 layers, wire protocol, every screen text and command: untouched. Exit: CU82=off = exactly 81.0 (nothing below is loaded).
+# What was found (reading the engine: CUV-ReadLine, the console CUV-ReadTask of CU 44, Start-CU's loop, and the 80.0 / 81.0 splitter):
+#   (1) The console reads ONE line per task (CUV-ReadLine returns at the first Enter). A multi-line paste therefore delivered only its FIRST line to the chain;
+#       every later line stayed in the console buffer and became a separate task afterwards - and an empty line in the paste is "empty = quit" for the engine loop.
+#       The chain (80.0 / 81.0) never saw the long task as a whole when it was pasted into the console. (The web deck sends one string; that path was always whole.)
+#   (2) CU80-Split only knows numbered lists and sequence words. A paste of plain instruction lines (one action per line, no numbers, no 然后) was one big engine run.
+# 82.0: A. CU82-Intake / CU82-Drain: right after the console returned a task line, keys that are ALREADY waiting in the console buffer (a paste arrives in one burst)
+#          are read and joined with the first line into ONE task, then handed on unchanged to everything below (mission contract, EDA routing, the chain).
+#          A typed line costs one 80 ms look at the buffer (CU82_GRACE_MS) and is returned byte for byte. Slash commands and web-deck / remote text are never touched.
+#       B. CU82-LineSplit: a request of 3+ lines (or 2 lines of 120+ characters) in which EVERY line starts with an action verb (打开 / 新建 / 输入 / 保存 / open / type ...)
+#          is split one line = one step - only when the 80.0 / 81.0 splitter itself found nothing. Conditions / loops / "repeat above" / 嘉立创EDA / wrapped prose / headers: left alone.
+# Switches: CU82=off (= exactly 81.0) | CU82_PASTE=off (no paste merge) | CU82_LINES=off (no per-line split) | CU82_GRACE_MS=0..1000 (default 80) | CU82_IDLE_MS=30..2000 (default 150)
+# Commands: /cu82 (status)  /test82 (self-test, no desktop / browser / network)
+# Languages, said plainly: PowerShell only. This is text handling and a look at the console buffer; another runtime on every PC would add failure points and no speed.
+
+$script:C82 = @{ On = $true; Ver = '82.0'; Pastes = 0; Merged = 0; LineChains = 0; Last = '' }
+foreach ($need82 in 'CU-Say', 'CU-Cut', 'CU80-Split', 'CU80-Plan', 'CU80-Run', 'CUV-ReadTask') {
+    if (-not (Get-Command $need82 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU82: the function ' + $need82 + ' is missing') }
+}
+
+$script:C82Verb = '(?i)^(?:[-•·*]\s*)?(?:请\s*)?(?:再|先|并|然后|接着|最后)?\s*(?:把|将|打开|新建|创建|进入|访问|搜索|查找|输入|键入|录入|保存|另存为?|点击|单击|双击|右键|关闭|退出|复制|粘贴|剪切|下载|上传|发送|转发|回复|删除|重命名|命名|移动|解压|压缩|运行|启动|执行|截图|截屏|播放|暂停|制作|编辑|修改|导出|导入|填写|登录|注册|切换|最大化|最小化|全屏|滚动|选中|选择|设置|调整|安装|卸载|写|画|绘制|整理|总结|翻译|查看|检查|阅读|朗读|拖动|拖拽|插入|添加|提醒|告诉|等待|回到|返回|刷新|open|launch|start|type|enter|click|double-click|right-click|search|save|close|copy|paste|download|upload|send|delete|rename|move|run|create|make|write|navigate|select|press|scroll|install|take|switch|export|import|fill|log in|sign in|go to)(?![A-Za-z])'
+
+# ---------------------------------------------------------------- A. paste: read what is already waiting in the console buffer and join it to the first line
+# $avail / $read are injected so that the self-test can feed keys; the real ones are [Console]::KeyAvailable / [Console]::ReadKey($true)
+function CU82-Drain([string]$first, [scriptblock]$avail, [scriptblock]$read, [int]$graceMs = 80, [int]$idleMs = 150, [int]$maxChars = 60000, [int]$maxMs = 15000) {
+    $lines = [Collections.Generic.List[string]]::new(); $lines.Add([string]$first)
+    $cur = [Text.StringBuilder]::new(); $total = ([string]$first).Length; $got = 0
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $until = $graceMs
+    while ($true) {
+        $has = $false; try { $has = [bool](& $avail) } catch { $has = $false }
+        if (-not $has) {
+            if ($sw.ElapsedMilliseconds -ge $until -or $sw.ElapsedMilliseconds -ge $maxMs) { break }
+            Start-Sleep -Milliseconds 4; continue
+        }
+        $k = $null; try { $k = & $read } catch { break }
+        if ($null -eq $k) { break }
+        $got++
+        $ch = [char]0; try { $ch = [char]$k.KeyChar } catch { }
+        if (("$($k.Key)" -eq 'Enter') -or $ch -eq "`n" -or $ch -eq "`r") { $lines.Add($cur.ToString()); [void]$cur.Clear() }
+        elseif ($ch -eq "`t") { [void]$cur.Append(' '); $total++ }
+        elseif ($ch -ne [char]0 -and -not [char]::IsControl($ch)) { [void]$cur.Append($ch); $total++ }
+        if ($total -ge $maxChars -or $sw.ElapsedMilliseconds -ge $maxMs) { break }
+        $until = $sw.ElapsedMilliseconds + $idleMs
+    }
+    if ($cur.Length -gt 0) { $lines.Add($cur.ToString()) }
+    $kept = @($lines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
+    return @{ text = ($kept -join "`n"); lines = $kept.Count; got = $got; partial = ($cur.Length -gt 0) }
+}
+
+function CU82-Intake([string]$line, $avail = $null, $read = $null) {
+    $z = $script:C82
+    if (-not $z.On -or $env:CU82_PASTE -eq 'off' -or -not $line -or $line.TrimStart().StartsWith('/')) { return $line }
+    if (-not $avail) {
+        if ([Console]::IsInputRedirected) { return $line }
+        $avail = { [Console]::KeyAvailable }; $read = { [Console]::ReadKey($true) }
+    }
+    $g = 80; $i = 150
+    try { if ($env:CU82_GRACE_MS -match '^\d{1,4}$') { $g = [Math]::Min(1000, [int]$env:CU82_GRACE_MS) } } catch { }
+    try { if ($env:CU82_IDLE_MS -match '^\d{2,4}$') { $i = [Math]::Max(30, [Math]::Min(2000, [int]$env:CU82_IDLE_MS)) } } catch { }
+    $d = CU82-Drain $line $avail $read $g $i
+    if ($d.got -le 0) { return $line }
+    $z.Pastes++
+    if ($d.lines -le 1) { return [string]$d.text }
+    $z.Merged++; $z.Last = ('pasted ' + $d.lines + ' lines / ' + ([string]$d.text).Length + ' chars')
+    CU-Say ('  [paste] 检测到一次粘贴:' + $d.lines + ' 行 / ' + ([string]$d.text).Length + ' 字,已合并成一个任务,交给逐步执行(CU82=off 关闭)' + $(if ($d.partial) { '  最后一行没有回车也已并入,不需要再按 Enter(空行 Enter 会被当成退出)' } else { '' })) 'Cyan'
+    try { $script:C44.LastText = (CU-Cut ([string]$d.text -replace '\s+', ' ') 200) } catch { }
+    return [string]$d.text
+}
+
+# ---------------------------------------------------------------- B. one instruction per line (no numbers, no sequence words) -> steps; $null = leave the request alone
+function CU82-LineSplit([string]$t) {
+    if (-not $script:C82.On -or $env:CU82_LINES -eq 'off' -or -not $t) { return $null }
+    $t = $t.Trim()
+    if ($t.StartsWith('/') -or $t -match $script:C80GuardRe -or $t -match $script:C80CondRe) { return $null }
+    if ($t -match $script:C80EdaRe -or $t -match $script:C81ProdRe) { return $null }
+    $rows = @($t -split '\r?\n' | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
+    if ($rows.Count -lt 2 -or $rows.Count -gt 60) { return $null }
+    $total = 0; $steps = @()
+    foreach ($r in $rows) {
+        if ($r.Length -lt 4 -or $r.Length -gt 600) { return $null }
+        if ($r -match $script:C80ItemRe) { return $null }
+        if ($r -notmatch $script:C82Verb) { return $null }
+        $task = ($r -replace '^[-•·*]\s*', '').Trim()
+        if (-not $task) { return $null }
+        $total += $r.Length
+        $steps += , @{ title = (CU-Cut $task 40); task = $task; state = 'todo'; result = ''; ms = 0 }
+    }
+    if (-not ($rows.Count -ge 3 -or $total -ge 120)) { return $null }
+    $script:C82.LineChains++
+    return @{ mode = 'seq'; goal = ''; steps = $steps }
+}
+
+# ---------------------------------------------------------------- status / commands
+function CU82-Status {
+    $z = $script:C82
+    CU-Say ('  CU 82.0 粘贴入口 + 按行拆分: ' + $(if (-not $z.On) { '未启用(已退回 81.0)' } else { '已启用' }) + '    粘贴合并: ' + $(if ($env:CU82_PASTE -eq 'off') { '关(CU82_PASTE=off)' } else { '开' }) + '    按行拆分: ' + $(if ($env:CU82_LINES -eq 'off') { '关(CU82_LINES=off)' } else { '开' })) 'Cyan'
+    CU-Say ('    本次: 粘贴 ' + $z.Pastes + ' 次 / 合并多行 ' + $z.Merged + ' 次 / 按行拆分 ' + $z.LineChains + ' 次    最近: ' + $(if ($z.Last) { $z.Last } else { '-' })) 'Gray'
+    CU-Say '  命令: /cu82   /test82    开关: CU82=off(= 精确的 81.0)  CU82_PASTE=off  CU82_LINES=off  CU82_GRACE_MS=0..1000(默认 80)  CU82_IDLE_MS=30..2000(默认 150)' 'DarkGray'
+}
+
+# ================================================================ self-test   /test82   or   $env:CU82_TEST = '1'   (no desktop, no browser, no internet; keys are fed by a script)
+function CU82-SelfTest {
+    $z = $script:C82; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    & $sayR 'CU 82.0 self-test (a pasted long task is one request; plain instruction lines are split; everything else is left alone)' 'Cyan'
+    $keep = @{ Run = $script:C80O['CU-Run']; Dir = $env:CU80_DIR; Cap = $script:C45.Cap; Gc = $env:CU80_GC; Chain = $env:CU80_CHAIN; Retry = $env:CU80_RETRY; Auto = $env:CU80_AUTORESUME
+        Paste = $env:CU82_PASTE; Lines = $env:CU82_LINES; Grace = $env:CU82_GRACE_MS; Idle = $env:CU82_IDLE_MS; Text = $script:C44.LastText
+        Paused = $script:C80.Paused; Busy = $script:C80.Busy; On = $z.On; Counts = @($z.Pastes, $z.Merged, $z.LineChains, $z.Last) }
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ('cu82t' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); $env:CU80_DIR = $dir
+    # a script of keys: every character becomes available $gap ms later after each $gapEvery characters
+    $feed = {
+        param([string]$s, [int]$gap = 0, [int]$gapEvery = 0)
+        $q = [Collections.Generic.Queue[object]]::new(); $at = 0; $n = 0
+        foreach ($c in $s.ToCharArray()) {
+            $n++; if ($gapEvery -gt 0 -and ($n % $gapEvery) -eq 0) { $at += $gap }
+            $key = $(if ($c -eq "`n") { 'Enter' } else { 'A' })
+            $q.Enqueue(@{ k = [pscustomobject]@{ Key = $key; KeyChar = $c }; at = $at })
+        }
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        return @{ avail = { ($q.Count -gt 0) -and ($sw.ElapsedMilliseconds -ge $q.Peek().at) }.GetNewClosure(); read = { $q.Dequeue().k }.GetNewClosure(); left = { $q.Count }.GetNewClosure() }
+    }
+    try {
+        $env:CU82_PASTE = $null; $env:CU82_LINES = $null; $env:CU82_GRACE_MS = $null; $env:CU82_IDLE_MS = $null; $env:CU80_GC = 'off'; $env:CU80_CHAIN = $null; $env:CU80_RETRY = $null; $env:CU80_AUTORESUME = $null
+        $script:C80.Paused = $false; $script:C80.Busy = $false; $z.On = $true
+
+        # ---- 1. paste intake
+        $f = & $feed "保存到桌面`n关闭记事本`n"
+        $d = CU82-Drain '打开记事本，输入你好' $f.avail $f.read 80 150
+        $d0 = $d
+        & $t 'paste: first line + 2 waiting lines (trailing Enter) -> one task of 3 lines, in order' ($d.lines -eq 3 -and $d.text -ceq ("打开记事本，输入你好`n保存到桌面`n关闭记事本") -and (& $f.left) -eq 0) ($d | ConvertTo-Json -Compress)
+        $f = & $feed "保存到桌面`n关闭记事本"
+        $d = CU82-Drain '打开记事本，输入你好' $f.avail $f.read 80 150
+        & $t 'paste: the last pasted line has no trailing Enter -> still part of the task, and the caller is told (partial)' ($d.lines -eq 3 -and $d.text.EndsWith('关闭记事本') -and $d.partial -eq $true -and -not $d0.partial) ($d | ConvertTo-Json -Compress)
+        $f = & $feed ''
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $r = CU82-Intake '打开记事本并输入你好' $f.avail $f.read; $ms = $sw.ElapsedMilliseconds
+        & $t 'typed line: nothing waiting -> returned byte for byte, costs about the 80 ms look (well under half a second)' ($r -ceq '打开记事本并输入你好' -and $ms -lt 500) ([string]$ms)
+        $f = & $feed ("第二行`n`n`n第三行`n"); $r = CU82-Intake '第一行' $f.avail $f.read
+        & $t 'paste: blank lines are dropped, nothing else is changed' ($r -ceq ("第一行`n第二行`n第三行"))
+        $big = ((1..40) | ForEach-Object { '打开记事本输入第' + $_ + '行内容然后保存' }) -join "`n"
+        $f = & $feed ($big + "`n") 60 400
+        $d = CU82-Drain '打开浏览器' $f.avail $f.read 80 150
+        & $t 'paste: a big paste that arrives in chunks (60 ms gaps, below the 150 ms idle limit) is read whole' ($d.lines -eq 41 -and (& $f.left) -eq 0) ([string]$d.lines + ' lines, left ' + (& $f.left))
+        $f = & $feed ("a`n" * 5); $d = CU82-Drain 'x' $f.avail $f.read 80 150 6 5000
+        & $t 'paste: a character cap stops a runaway buffer (the rest stays in the buffer)' ((& $f.left) -gt 0 -and $d.got -lt 10) ('read ' + $d.got + ', left ' + (& $f.left))
+        & $t 'paste: slash commands are never read further' ((CU82-Intake '/chain resume' $f.avail $f.read) -ceq '/chain resume')
+        $f = & $feed "第二行`n"; $env:CU82_PASTE = 'off'; $r = CU82-Intake '第一行' $f.avail $f.read; $env:CU82_PASTE = $null
+        & $t 'switch: CU82_PASTE=off -> the first line only, the buffer is not touched' ($r -ceq '第一行' -and (& $f.left) -gt 0)
+        $f = & $feed "第二行`n"; $z.On = $false; $r = CU82-Intake '第一行' $f.avail $f.read; $z.On = $true
+        & $t 'switch: layer off -> the first line only' ($r -ceq '第一行' -and (& $f.left) -gt 0)
+        $f = & $feed "保存到桌面`n"; $c0 = $z.Merged; $r = CU82-Intake '打开记事本' $f.avail $f.read
+        & $t 'paste: a merged paste is counted' ($z.Merged -eq $c0 + 1 -and $r -ceq ("打开记事本`n保存到桌面"))
+
+        # ---- 2. one instruction per line
+        $three = "打开记事本，输入2026/12/07，命名为bzm，保存在桌面`n打开计算器，计算 12 乘以 8`n- 新建一个文件夹，命名为 test`n打开画图，画一个红色的圆"
+        $a = CU82-LineSplit $three
+        & $t 'lines: 4 plain instruction lines -> 4 steps, in order, a leading bullet dropped' ($a -and $a.steps.Count -eq 4 -and $a.steps[0].task -ceq '打开记事本，输入2026/12/07，命名为bzm，保存在桌面' -and $a.steps[2].task -ceq '新建一个文件夹，命名为 test' -and $a.steps[3].task -match '^打开画图') ($a | ConvertTo-Json -Depth 4 -Compress)
+        $a = CU82-LineSplit "Open notepad and type hello`nSave it to the desktop as hello.txt`nClose notepad"
+        & $t 'lines: English instruction lines' ($a -and $a.steps.Count -eq 3)
+        $a = CU82-LineSplit "打开记事本并输入一段比较长的问候语，内容要包括今天的日期、星期和天气情况，并且每一句话都单独换行写好，最后再写上我的名字和联系方式`n把文件保存到桌面，命名为 hello，保存类型选择文本文档，保存之前先仔细检查一遍内容有没有错别字，再确认一下文件名没有多余的空格"
+        & $t 'lines: two long lines (>= 120 characters) are split, two short ones are not' ($a -and $a.steps.Count -eq 2 -and -not (CU82-LineSplit "打开记事本输入你好`n保存到桌面上"))
+        $nulls = @(
+            "今天天气很好，我想让你帮我`n整理一下桌面上的文件，看看有哪些`n可以删掉的临时文件",
+            "请完成下面的事情:`n打开记事本`n输入你好`n保存",
+            "打开记事本`n输入你好`n如果文件已存在就覆盖",
+            "打开记事本`n输入你好`n重复上述步骤 3 次",
+            "打开记事本`n输入你好`n每隔 2 秒保存一次",
+            "1. 打开记事本`n2. 输入你好`n3. 保存",
+            "/chain resume`n打开记事本`n输入你好",
+            "用嘉立创EDA新建工程`n打开原理图`n放置一个电阻",
+            "打开记事本输入你好`n好",
+            "打开记事本",
+            "打开记事本，输入你好，保存")
+        $bad = @(); for ($k = 0; $k -lt $nulls.Count; $k++) { if (CU82-LineSplit $nulls[$k]) { $bad += $k } }
+        & $t 'lines: wrapped prose / header line / condition / loop / repeat-above / numbered (80.0 owns it) / slash / 嘉立创EDA / too short / one line -> left alone' ($bad.Count -eq 0) ('split by mistake: ' + ($bad -join ','))
+        $env:CU82_LINES = 'off'; $off = CU82-LineSplit $three; $env:CU82_LINES = $null
+        & $t 'switch: CU82_LINES=off -> nothing is split' (-not $off)
+
+        # ---- 3. the 80.0 / 81.0 splitter is unchanged where it already had an answer (byte for byte)
+        $orig = $script:C82O['CU80-Split']
+        $corpus = @(
+            "请在记事本里完成:`n1. 打开记事本`n2. 输入 你好世界`n3、保存到桌面 hello.txt",
+            "第一步 打开浏览器`n第二步 搜索今天的天气`nStep 3: 截图保存",
+            '先打开记事本,然后输入一段问候的话,接着把文件保存到桌面,最后关闭记事本窗口',
+            'First open the browser and go to example.com, then search for cats, and then open the first image, finally save it to the desktop',
+            '打开终端然后进入下载目录接着解压最后一个压缩包并把内容复制到桌面再关闭所有窗口',
+            '新建一个记事本，输入2026/12/07，命名为bzm，保存在桌面' + "`n" + '然后，打开浏览器，进入百度，搜索Deepseek，让ai介绍一下江门；然后再进入抖音，搜索江门，点开第10个视频，总结这个视频的内容，再进入知网，搜索ai，把这两个文件，通过QQ邮箱发送给a@b.com',
+            '打开浏览器,然后搜索天气', '如果文件存在就打开它,然后读取里面的内容,接着复制到新文件,最后关闭这个窗口并回到桌面', 'open notepad and type hello', "1. 只有一条编号的行,不拆分")
+        $same = 0; $diff = @()
+        for ($k = 0; $k -lt $corpus.Count; $k++) {
+            $o = & $orig $corpus[$k]; $n = CU80-Split $corpus[$k]
+            if ((ConvertTo-Json $o -Depth 6 -Compress) -ceq (ConvertTo-Json $n -Depth 6 -Compress)) { $same++ } else { $diff += $k }
+        }
+        & $t 'compat: CU80-Split gives exactly the 80.0 / 81.0 answer for lists / 第N步 / sequence words / the long mixed request / short / conditions / single lines' ($same -eq $corpus.Count) ('different: ' + ($diff -join ','))
+        $n3 = CU80-Split $three
+        & $t 'compat: CU80-Split (the function CU80-Plan calls) now also answers for plain instruction lines' ($n3 -and $n3.steps.Count -eq 4)
+
+        # ---- 4. the chain: the pasted lines run one step at a time through the real 80.0 / 81.0 executor
+        $suffix = "`n`n[MISSION CONTRACT v37 risk=low targets=1]"
+        $p = CU80-Plan ($three + $suffix)
+        & $t 'plan: the 4 lines become a 4-step plan; the contract is split off and kept for every step' ($p -and $p.steps.Count -eq 4 -and $p.suffix -eq $suffix -and $p.start -eq 0)
+        $script:C82T = @{ Log = [Collections.Generic.List[string]]::new() }
+        $script:C80O['CU-Run'] = { param([string]$task, $resume = $null) [void]$script:C82T.Log.Add($task); CU-Say ("`nDONE: did " + [regex]::Match($task, 'THIS STEP: ([^\n]*)').Groups[1].Value) 'Green' }
+        CU80-Forget
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run ($three + $suffix) $null
+        $script:C45.Cap = $keep.Cap; $log = @($script:C82T.Log)
+        & $t 'chain: exactly 4 runs, in order, each carrying only its own line as THIS STEP' ($log.Count -eq 4 -and $log[0] -match 'THIS STEP: 打开记事本' -and $log[1] -match 'THIS STEP: 打开计算器' -and $log[2] -match 'THIS STEP: 新建一个文件夹' -and $log[3] -match 'THIS STEP: 打开画图') ([string]$log.Count)
+        & $t 'chain: a step sees the finished ones as one line each; one final DONE for all 4 steps; no checkpoint left behind' ($log[2] -match 'ALREADY DONE' -and $outer.Done -match '4 步全部完成' -and -not (Test-Path -LiteralPath (CU80-File)))
+        $script:C82T.Log.Clear(); $env:CU82_LINES = 'off'
+        $script:C45.Cap = CU45-NewCap; CU80-Run ($three + $suffix) $null; $script:C45.Cap = $keep.Cap
+        $env:CU82_LINES = $null
+        & $t 'switch: CU82_LINES=off -> the same text reaches the original runner once, byte for byte (= 81.0)' ($script:C82T.Log.Count -eq 1 -and $script:C82T.Log[0] -ceq ($three + $suffix))
+
+        # ---- 5. hooks + status
+        $rt = (Get-Command CUV-ReadTask).ScriptBlock.ToString()
+        & $t 'hooks: the input loop reads /cu82 and /test82, and still carries the probes of the 80.0 / 81.0 self-tests' ($rt -match 'cu82\|test82' -and $rt -match 'chain\|cu80\|test80' -and $rt -match 'cu81\|test81')
+        & $t 'hooks: the step runner is still the chain hook (EDA-Intent text kept visible)' ($script:C45O['CU-Run'].ToString() -match 'CU80-Run' -and $script:C45O['CU-Run'].ToString() -match 'EDA-Intent')
+        & $t 'status: /cu82 prints without error' ($(try { CU82-Status; $true } catch { $false }))
+    } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false } finally {
+        $script:C80O['CU-Run'] = $keep.Run; $env:CU80_DIR = $keep.Dir; $script:C45.Cap = $keep.Cap; $env:CU80_GC = $keep.Gc; $env:CU80_CHAIN = $keep.Chain; $env:CU80_RETRY = $keep.Retry; $env:CU80_AUTORESUME = $keep.Auto
+        $env:CU82_PASTE = $keep.Paste; $env:CU82_LINES = $keep.Lines; $env:CU82_GRACE_MS = $keep.Grace; $env:CU82_IDLE_MS = $keep.Idle; $script:C44.LastText = $keep.Text
+        $script:C80.Paused = $keep.Paused; $script:C80.Busy = $keep.Busy; $z.On = $keep.On
+        $z.Pastes = $keep.Counts[0]; $z.Merged = $keep.Counts[1]; $z.LineChains = $keep.Counts[2]; $z.Last = $keep.Counts[3]
+        Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    & $sayR ('CU 82.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+$script:C82O = @{ 'CU80-Split' = ${function:CU80-Split}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+function CU80-Split([string]$t) {
+    # 82.0: the 80.0 / 81.0 splitter answers first; only when it found nothing, one-instruction-per-line is tried
+    $r = & $script:C82O['CU80-Split'] $t
+    if ($r) { return $r }
+    try { return (CU82-LineSplit $t) } catch { return $null }
+}
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   (this loop adds /(cu82|test82)  cu82|test82)
+    while ($true) {
+        $line = & $script:C82O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu82|test82)(\s|$)') {
+            try { if ($line -match '^/test82') { [void](CU82-SelfTest) } else { CU82-Status } } catch { CU-Say ('  cu82: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        if ($line -and $script:C82.On) {
+            $from = ''; try { $from = [string]$script:C44.LastFrom } catch { }
+            if (-not $from -or $from -eq 'console') { try { $line = CU82-Intake ([string]$line) } catch { } }
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 82.0 paste gate: ' + $(if ($script:C82.On) { 'on - a pasted long task is read as ONE request and handed to the step-by-step chain; plain instruction lines are split one per step' } else { 'off' }) + '  (/cu82, /test82, CU82=off = 81.0)') -ForegroundColor Cyan
+'@
+if ($env:CU82 -ne 'off' -and $script:C80 -and $script:C80.On -and (Get-Command CU80-Split -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL82.Replace("`r`n", "`n"))) }
+    catch { if ($script:C82) { $script:C82.On = $false }; Write-Host ('  CU 82.0 层没有启用，已退回 81.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU82_TEST=1 → 只跑 CU 82.0 的自检（脚本化的按键与步骤执行器，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU82_TEST -eq '1') {
+    if ($script:C82 -and $script:C82.On -and (Get-Command CU82-SelfTest -ErrorAction SilentlyContinue)) { $xyOk82 = @(CU82-SelfTest)[-1]; exit $(if ($xyOk82) { 0 } else { 1 }) }
+    Write-Host '  CU 82.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU80_TEST=1 → 只跑 CU 80.0 的自检（脚本化的步骤执行器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU80_TEST -eq '1') {
