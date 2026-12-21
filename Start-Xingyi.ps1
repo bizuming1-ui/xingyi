@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 84.0 | 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）+ 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
-# 单文件覆盖 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 85.0 | 指挥聊天防刷屏（从机碎片行合并显示，叠在 84.0 之上）+ 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）+ 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
+# 单文件覆盖 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -9,6 +9,7 @@
 # 06  粘贴入口：控制台里一次粘贴的多行长任务合并成一个任务再交给逐步执行（以前只有第一行进入、其余行变成各自独立的任务）；一行一条指令（无编号、无“然后”）的清单也按行拆成步骤（CU82=off 关闭）
 # 07  编号任务分派：主机的 DeepSeek 只做“分组编号”（不改写原文、流式、期限 40 s，原 64.0 为 4 s），按编号下发给从机；失败时按规则编号 / 只发一台从机，不再把整条长任务同时发给每台从机（CU83=off 关闭）
 # 08  编号任务单：主机整理完后立刻显示“#编号 标题 -> 哪台电脑 / 等哪项 / 可并行”；并在等待输入时预先打开 DeepSeek 连接（TLS/HTTP2），第一次整理不再付握手时间（CU84=off 关闭）
+# 09  指挥聊天防刷屏：从机一个字一个字说出来的碎片行（如 库 / 图页 / main / Board1 ...）在主机合并成几行显示，一个字不丢、顺序不变；错误 / 完成 / 句子 / [cluster] 行原样通过（CU85=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -11260,6 +11261,214 @@ if ($env:CU84 -ne 'off' -and $script:C83 -and $script:C83.On -and (Get-Command C
 if ($env:CU84_TEST -eq '1') {
     if ($script:C84 -and $script:C84.On -and (Get-Command CU84-SelfTest -ErrorAction SilentlyContinue)) { $xyOk84 = @(CU84-SelfTest)[-1]; exit $(if ($xyOk84) { 0 } else { 1 }) }
     Write-Host '  CU 84.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# CU 85.0：指挥聊天防刷屏层（纯 PowerShell；只包装 CU58-Drain / CU45-Drain / CUV-ReadTask，引擎与 62.0 – 84.0 各层一个字节没动；任何一步失败 → 保持 84.0；CU85=off 即精确的 84.0）
+$xyL85 = @'
+# CU 85.0 layer - 84.0 polished, not enlarged: A SLAVE THAT TALKS IN FRAGMENTS NO LONGER FLOODS THE MASTER'S COMMAND CHAT / CONSOLE.
+# Engine, 62.0 - 84.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU85=off = exactly 84.0 (nothing below is loaded).
+# What was found (reading the engine's CU58-Drain / the 64.0 wrapper, and a photo of the running deck):
+#   (1) Every line a slave says arrives on the master as ONE event "Colour|[node] text" and the engine prints ONE console line (and one chat line in the deck) per event.
+#   (2) A slave reading an application window (for example 嘉立创EDA: 库 / 图页 / main / Board1 / Schematic1 / 开始页 / 属性 / 工程 ...) says every tiny word as its own event:
+#       dozens of events per drain -> dozens of Write-Host + chat pushes inside the 120 ms dispatch loop. That is the visible stutter and a wall of one-word chat lines.
+# 85.0: CU85-Coalesce runs on the events BEFORE the previous drain prints them (same queue, same colours, same order, nothing dropped):
+#       A. a run of >= 3 consecutive short fragments from the SAME slave and the SAME colour becomes ONE line "[node] a . b . c ..." (cut at 120 characters per line);
+#       B. identical consecutive lines from the same slave become ONE line with " x N";
+#       C. everything else - sentences, "[cluster] ..." lines, anything with error / fail / done / stop words, anything long - passes through byte for byte.
+#       The previous drain (the 64.0 stop-watch, then the engine's own) then prints the shorter list: it still records the first line of every slave and the last line for the board.
+# Switches: CU85=off (= exactly 84.0) | CU85_MERGE=off (no merging) | CU85_MIN=2..10 (smallest run that is merged, default 3) | CU85_FRAG=4..60 (longest fragment, default 24)
+# Commands: /cu85 (status)  /test85 (self-test: pure functions + a real queue + the real previous drain; no desktop / browser / internet)
+# Languages, said plainly: PowerShell only. This changes how lines are SHOWN; it does not make the model or the screen work faster.
+
+$script:C85 = @{ On = $true; Ver = '85.0'; In = 0; Out = 0; Merged = 0; Same = 0; Drains = 0; LastUs = 0 }
+foreach ($need85 in 'CU-Say', 'CU58-Drain', 'CUV-ReadTask') {
+    if (-not (Get-Command $need85 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU85: the function ' + $need85 + ' is missing') }
+}
+$script:C85O = @{ 'CU58-Drain' = ${function:CU58-Drain}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+if (Get-Command 'CU45-Drain' -CommandType Function -ErrorAction SilentlyContinue) { $script:C85O['CU45-Drain'] = ${function:CU45-Drain} }
+foreach ($k85 in @($script:C85O.Keys)) { if (-not $script:C85O[$k85]) { throw ('CU85: cannot capture ' + $k85) } }
+
+function CU85-Int([string]$name, [int]$def, [int]$lo, [int]$hi) {
+    $v = [Environment]::GetEnvironmentVariable($name)
+    if ($v -match '^\d{1,3}$') { return [Math]::Max($lo, [Math]::Min($hi, [int]$v)) }
+    return $def
+}
+$script:C85Line = [regex]::new('^(?:(?<c>[A-Za-z]+)\|)?\[(?<n>[^\]\r\n]+)\][ \t]+(?<t>[^\r\n]+)$', [Text.RegularExpressions.RegexOptions]::CultureInvariant)
+$script:C85Stop = [regex]::new('(?i)(error|fail|exception|done|finish|stop|cancel|timeout|retry|warn|^ok$|失败|错误|完成|超时|停止|取消|重试|警告|异常|成功)', [Text.RegularExpressions.RegexOptions]::CultureInvariant)
+$script:C85Sent = [regex]::new('[\u3002\uFF01\uFF1F!?;\uFF1B:\uFF1A]\s*$|\.\s*$', [Text.RegularExpressions.RegexOptions]::CultureInvariant)
+
+# one event -> @{ c; n; t } or $null (a line that is not "[node] text" is never touched)
+function CU85-Parse([string]$x) {
+    if (-not $x) { return $null }
+    $m = $script:C85Line.Match($x)
+    if (-not $m.Success) { return $null }
+    return @{ c = $m.Groups['c'].Value; n = $m.Groups['n'].Value; t = $m.Groups['t'].Value.Trim() }
+}
+# a fragment = a short word / name / label without sentence end, brackets, status words or a long tail of spaces
+function CU85-IsFrag([string]$t, [int]$max) {
+    if (-not $t -or $t.Length -gt $max) { return $false }
+    if ($t[0] -eq '[') { return $false }
+    if ($script:C85Sent.IsMatch($t)) { return $false }
+    if ($script:C85Stop.IsMatch($t)) { return $false }
+    $sp = 0; foreach ($ch in $t.ToCharArray()) { if ($ch -eq ' ') { $sp++ } }
+    if ($sp -gt 2) { return $false }
+    return $true
+}
+function CU85-Flush($items, $out, [int]$min) {
+    if ($items.Count -eq 0) { return }
+    if ($items.Count -lt $min) { foreach ($it in $items) { $out.Add($it.raw) }; return }
+    $c = $items[0].c; $n = $items[0].n; $pre = $(if ($c) { $c + '|' } else { '' }) + '[' + $n + '] '
+    $sb = [Text.StringBuilder]::new($pre); $w = 0
+    foreach ($it in $items) {
+        if ($w -gt 0 -and $w + $it.t.Length + 3 -gt 120) { $out.Add($sb.ToString()); [void]$sb.Clear(); [void]$sb.Append($pre); $w = 0 }
+        if ($w -gt 0) { [void]$sb.Append(' ' + [char]0x00B7 + ' '); $w += 3 }
+        [void]$sb.Append($it.t); $w += $it.t.Length
+    }
+    $out.Add($sb.ToString())
+    $script:C85.Merged += ($items.Count - 1)
+}
+# pure: List[string] of events -> List[string] (same order, same colours, nothing dropped)
+function CU85-Coalesce($events) {
+    $out = [Collections.Generic.List[string]]::new()
+    $min = CU85-Int 'CU85_MIN' 3 2 10; $max = CU85-Int 'CU85_FRAG' 24 4 60
+    $run = [Collections.Generic.List[object]]::new()
+    $prevRaw = $null; $same = 0
+    $emitSame = { if ($same -gt 0) { $out[$out.Count - 1] = $out[$out.Count - 1] + ' x' + ($same + 1); $script:C85.Same += $same; $same = 0 } }
+    foreach ($x in $events) {
+        $raw = [string]$x
+        $p = CU85-Parse $raw
+        if ($p -and (CU85-IsFrag $p.t $max)) {
+            . $emitSame; $prevRaw = $null
+            if ($run.Count -gt 0 -and ($run[0].n -ne $p.n -or $run[0].c -ne $p.c)) { CU85-Flush $run $out $min; $run.Clear() }
+            $run.Add(@{ raw = $raw; c = $p.c; n = $p.n; t = $p.t })
+            continue
+        }
+        if ($run.Count -gt 0) { CU85-Flush $run $out $min; $run.Clear() }
+        if ($p -and $null -ne $prevRaw -and $raw -ceq $prevRaw) { $same++; continue }
+        . $emitSame
+        $out.Add($raw); $prevRaw = $(if ($p) { $raw } else { $null })
+    }
+    if ($run.Count -gt 0) { CU85-Flush $run $out $min }
+    . $emitSame
+    return , $out
+}
+function CU85-Wrap($q, [string]$key) {
+    $prev = $script:C85O[$key]
+    $z = $script:C85
+    if (-not $z.On -or $env:CU85_MERGE -eq 'off') { & $prev $q; return }
+    $tmp = [Collections.Generic.List[string]]::new(); $e = ''
+    try { while ($q.TryDequeue([ref]$e)) { $tmp.Add([string]$e) } } catch { }
+    $res = $tmp
+    if ($tmp.Count -ge 3) {
+        try {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $r = CU85-Coalesce $tmp
+            if ($r -and $r.Count -ge 1 -and $r.Count -le $tmp.Count) { $res = $r }
+            $z.Drains++; $z.In += $tmp.Count; $z.Out += $res.Count; $z.LastUs = [int]($sw.Elapsed.TotalMilliseconds * 1000)
+        } catch { $res = $tmp }
+    }
+    foreach ($x in $res) { $q.Enqueue($x) }
+    & $prev $q
+}
+function CU85-Status {
+    $z = $script:C85
+    CU-Say ('  CU 85.0 指挥聊天防刷屏: ' + $(if (-not $z.On) { '未启用(已退回 84.0)' } else { '已启用' }) + '    合并: ' + $(if ($env:CU85_MERGE -eq 'off') { '关' } else { '开' }) + '    已处理 ' + $z.Drains + ' 批, 进 ' + $z.In + ' 行 -> 出 ' + $z.Out + ' 行 (合并掉碎片 ' + $z.Merged + ' 行, 重复 ' + $z.Same + ' 行)') 'Cyan'
+    CU-Say '  命令: /cu85   /test85    开关: CU85=off(= 精确的 84.0)  CU85_MERGE=off  CU85_MIN=2..10  CU85_FRAG=4..60' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test85   or   $env:CU85_TEST = '1'
+function CU85-SelfTest {
+    $z = $script:C85; $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { Write-Host $m -ForegroundColor $c } catch { } }
+    $t = { param($name, $ok) if ($ok) { $tally.Ok++; & $sayR ('  ok   ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL ' + $name) 'Red' } }
+    & $sayR 'CU 85.0 self-test (pure functions + a real queue + the real previous drain; no desktop, no browser, no internet)' 'Cyan'
+    $keep = @{ On = $z.On; Merge = $env:CU85_MERGE; Min = $env:CU85_MIN; Frag = $env:CU85_FRAG; In = $z.In; Out = $z.Out; Merged = $z.Merged; Same = $z.Same; Drains = $z.Drains; Prev = $script:C85O['CU58-Drain'] }
+    try {
+        $z.On = $true; $env:CU85_MERGE = $null; $env:CU85_MIN = $null; $env:CU85_FRAG = $null
+        $L = { param($arr) $l = [Collections.Generic.List[string]]::new(); foreach ($a in $arr) { $l.Add([string]$a) }; , $l }
+        $words = '库', '图页', 'main', 'bzm_simple_rc_2026', 'Board1', 'Schematic1', '1. P1', 'PCB1', '开始页', '属', '性', '工程'
+        $flood = & $L ($words | ForEach-Object { 'Gray|[swift-otter] ' + $_ })
+        $o = CU85-Coalesce $flood
+        & $t ('flood: ' + $flood.Count + ' one-word lines from one slave become ' + $o.Count + ' lines') ($o.Count -ge 1 -and $o.Count -le 2)
+        $txt = ($o -join ' ')
+        $lost = @($words | Where-Object { $txt.IndexOf($_) -lt 0 })
+        & $t 'flood: every word is still there' ($lost.Count -eq 0)
+        $pos = -1; $okOrder = $true; foreach ($w in $words) { $i = $txt.IndexOf($w, [Math]::Max(0, $pos)); if ($i -lt 0 -or $i -lt $pos) { $okOrder = $false }; $pos = $i }
+        & $t 'flood: the order of the words is kept' $okOrder
+        & $t 'flood: colour and slave name are kept on the merged line' ($o[0].StartsWith('Gray|[swift-otter] 库'))
+        $long = & $L (1..40 | ForEach-Object { 'Gray|[a] item-number-' + $_ })
+        $ol = CU85-Coalesce $long
+        & $t 'width: a very long run is cut into several lines of at most ~140 characters' ($ol.Count -ge 2 -and @($ol | Where-Object { $_.Length -gt 140 }).Count -eq 0)
+        $mixed = & $L @('Gray|[a] 库', 'Gray|[a] 图页', 'Gray|[b] main', 'Gray|[b] Board1', 'Gray|[b] PCB1', 'Yellow|[b] 开始页', 'Gray|[b] 属')
+        $om = CU85-Coalesce $mixed
+        & $t 'boundary: a different slave or a different colour ends a run (runs shorter than 3 stay as they are)' ($om.Count -eq 5 -and $om[0] -eq $mixed[0] -and $om[1] -eq $mixed[1] -and $om[2] -eq 'Gray|[b] main ' + [char]0x00B7 + ' Board1 ' + [char]0x00B7 + ' PCB1')
+        $sent = & $L @('Gray|[a] 我已经打开了浏览器并搜索了资料。', 'Gray|[a] [cluster] working on a step', 'Red|[a] 失败', 'Gray|[a] step 3 done', 'Gray|[a] 这是一段比较长的普通日志文字内容,不是碎片,必须原样通过', 'Gray|[a] ok', 'plain line without a node', '')
+        $os = CU85-Coalesce $sent
+        & $t 'pass-through: sentences, [cluster], status words, long text, other lines and empty lines are byte for byte' ($os.Count -eq $sent.Count -and (@(0..($sent.Count - 1) | Where-Object { $os[$_] -ceq $sent[$_] }).Count -eq $sent.Count))
+        $dup = & $L @('Gray|[a] 正在读取页面内容,请稍候,这一步需要一点时间,请耐心等待', 'Gray|[a] 正在读取页面内容,请稍候,这一步需要一点时间,请耐心等待', 'Gray|[a] 正在读取页面内容,请稍候,这一步需要一点时间,请耐心等待', 'Gray|[a] 下一行内容比较长所以不是碎片,原样输出')
+        $od = CU85-Coalesce $dup
+        & $t 'repeat: three identical lines become one line with x3' ($od.Count -eq 2 -and $od[0] -ceq ($dup[0] + ' x3'))
+        $env:CU85_MIN = '5'; $o5 = CU85-Coalesce (& $L (1..4 | ForEach-Object { 'Gray|[a] w' + $_ })); $env:CU85_MIN = $null
+        & $t 'switch: CU85_MIN=5 leaves a run of 4 alone' ($o5.Count -eq 4)
+        $env:CU85_FRAG = '4'; $o4 = CU85-Coalesce (& $L @('Gray|[a] abc', 'Gray|[a] abcdefgh', 'Gray|[a] xyz', 'Gray|[a] uvw')); $env:CU85_FRAG = $null
+        & $t 'switch: CU85_FRAG=4 stops a word of 8 characters from being merged' ($o4.Count -eq 4)
+        $empty = CU85-Coalesce (& $L @())
+        & $t 'edge: an empty batch gives an empty batch' ($empty.Count -eq 0)
+        $big = & $L (1..20000 | ForEach-Object { 'Gray|[s' + ($_ % 3) + '] w' + $_ })
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $ob = CU85-Coalesce $big; $ms = $sw.ElapsedMilliseconds
+        & $t ('speed: 20000 events in ' + $ms + ' ms') ($ms -lt 8000 -and $ob.Count -eq 20000)
+        $big2 = & $L (1..20000 | ForEach-Object { 'Gray|[s] w' + $_ })
+        $sw.Restart(); $ob2 = CU85-Coalesce $big2; $ms2 = $sw.ElapsedMilliseconds
+        & $t ('speed: 20000 one-word events from one slave -> ' + $ob2.Count + ' lines in ' + $ms2 + ' ms') ($ms2 -lt 8000 -and $ob2.Count -lt 2000)
+        # the real wrapper with a real queue and a recording previous drain
+        $got = [Collections.Generic.List[string]]::new()
+        $script:C85O['CU58-Drain'] = { param($q) $e = ''; while ($q.TryDequeue([ref]$e)) { $got.Add([string]$e) } }.GetNewClosure()
+        $q = [Collections.Concurrent.ConcurrentQueue[string]]::new(); foreach ($x in $flood) { $q.Enqueue($x) }
+        $d0 = $z.Drains; CU85-Wrap $q 'CU58-Drain'
+        & $t 'wrapper: the previous drain receives the merged list from the same queue' ($got.Count -ge 1 -and $got.Count -le 2 -and $z.Drains -eq ($d0 + 1) -and $q.IsEmpty)
+        $got.Clear(); $env:CU85_MERGE = 'off'; $q = [Collections.Concurrent.ConcurrentQueue[string]]::new(); foreach ($x in $flood) { $q.Enqueue($x) }; CU85-Wrap $q 'CU58-Drain'; $env:CU85_MERGE = $null
+        & $t 'exit: CU85_MERGE=off hands every event to the previous drain unchanged' ($got.Count -eq $flood.Count -and $got[0] -ceq $flood[0])
+        $got.Clear(); $z.On = $false; $q = [Collections.Concurrent.ConcurrentQueue[string]]::new(); foreach ($x in $flood) { $q.Enqueue($x) }; CU85-Wrap $q 'CU58-Drain'; $z.On = $true
+        & $t 'exit: CU85 off hands every event to the previous drain unchanged' ($got.Count -eq $flood.Count)
+        $got.Clear(); $q = [Collections.Concurrent.ConcurrentQueue[string]]::new(); $q.Enqueue('Gray|[a] x'); $q.Enqueue('Gray|[a] y'); CU85-Wrap $q 'CU58-Drain'
+        & $t 'wrapper: a batch of fewer than 3 events is passed on untouched' ($got.Count -eq 2 -and $got[0] -ceq 'Gray|[a] x')
+        $script:C85O['CU58-Drain'] = $keep.Prev
+        & $t 'hooks: CU58-Drain is this layer, the 64.0 wrapper is kept behind it' ((Get-Command CU58-Drain).ScriptBlock.ToString() -match 'CU85-Wrap' -and $script:C85O['CU58-Drain'] -and $script:C85O['CUV-ReadTask'])
+        & $t 'status: /cu85 prints without error' ($(try { CU85-Status; $true } catch { $false }))
+    }
+    catch { $tally.Bad++; & $sayR ('  FAIL self-test crashed: ' + $_.Exception.Message) 'Red' }
+    finally {
+        $script:C85O['CU58-Drain'] = $keep.Prev
+        $z.On = $keep.On; $env:CU85_MERGE = $keep.Merge; $env:CU85_MIN = $keep.Min; $env:CU85_FRAG = $keep.Frag
+        $z.In = $keep.In; $z.Out = $keep.Out; $z.Merged = $keep.Merged; $z.Same = $keep.Same; $z.Drains = $keep.Drains
+    }
+    & $sayR ('CU 85.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+function CU58-Drain($q) { CU85-Wrap $q 'CU58-Drain' }
+if ($script:C85O.ContainsKey('CU45-Drain')) { function CU45-Drain($q) { CU85-Wrap $q 'CU45-Drain' } }
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   /(cu82|test82)  cu82|test82   /(cu83|test83)  cu83|test83   /(cu84|test84)  cu84|test84   (this loop adds /(cu85|test85)  cu85|test85)
+    while ($true) {
+        $line = & $script:C85O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu85|test85)(\s|$)') {
+            try { if ($line -match '^/test85') { [void](CU85-SelfTest) } else { CU85-Status } } catch { CU-Say ('  cu85: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 85.0 chat de-flood: ' + $(if ($script:C85.On) { 'on - a slave that talks in one-word fragments is shown as a few lines (nothing dropped)' } else { 'off' }) + '  (/cu85, /test85, CU85=off = 84.0)') -ForegroundColor Cyan
+'@
+if ($env:CU85 -ne 'off' -and $script:C84 -and $script:C84.On -and (Get-Command CU58-Drain -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU-Say -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL85.Replace("`r`n", "`n"))) }
+    catch { if ($script:C85) { $script:C85.On = $false }; Write-Host ('  CU 85.0 层没有启用，已退回 84.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU85_TEST=1 → 只跑 CU 85.0 的自检（纯函数 + 真实队列，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU85_TEST -eq '1') {
+    if ($script:C85 -and $script:C85.On -and (Get-Command CU85-SelfTest -ErrorAction SilentlyContinue)) { $xyOk85 = @(CU85-SelfTest)[-1]; exit $(if ($xyOk85) { 0 } else { 1 }) }
+    Write-Host '  CU 85.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU62_TEST=1 → 只跑 CU 62.0 的自检（本机回环假服务器，不碰桌面、不开浏览器），然后退出
 if ($env:CU62_TEST -eq '1' -or $env:CU61_TEST -eq '1') {
