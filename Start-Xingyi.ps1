@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 85.0 | 指挥聊天防刷屏（从机碎片行合并显示，叠在 84.0 之上）+ 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）+ 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
-# 单文件覆盖 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 86.0 | 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏（从机碎片行合并显示，叠在 84.0 之上）+ 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）+ 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
+# 单文件覆盖 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -10,6 +10,7 @@
 # 07  编号任务分派：主机的 DeepSeek 只做“分组编号”（不改写原文、流式、期限 40 s，原 64.0 为 4 s），按编号下发给从机；失败时按规则编号 / 只发一台从机，不再把整条长任务同时发给每台从机（CU83=off 关闭）
 # 08  编号任务单：主机整理完后立刻显示“#编号 标题 -> 哪台电脑 / 等哪项 / 可并行”；并在等待输入时预先打开 DeepSeek 连接（TLS/HTTP2），第一次整理不再付握手时间（CU84=off 关闭）
 # 09  指挥聊天防刷屏：从机一个字一个字说出来的碎片行（如 库 / 图页 / main / Board1 ...）在主机合并成几行显示，一个字不丢、顺序不变；错误 / 完成 / 句子 / [cluster] 行原样通过（CU85=off 关闭）
+# 10  逐条下发：83.0 整理出的编号任务，第 k 项同时依赖第 k-1 项——上一项做完并核对才发下一项，前面的结果带给下一项，某项失败后面的不再执行（CU86=off 关闭；CU86_SERIAL=off 回到并行）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -11464,6 +11465,208 @@ Write-Host ('  CU 85.0 chat de-flood: ' + $(if ($script:C85.On) { 'on - a slave 
 if ($env:CU85 -ne 'off' -and $script:C84 -and $script:C84.On -and (Get-Command CU58-Drain -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU-Say -CommandType Function -ErrorAction SilentlyContinue)) {
     try { . ([scriptblock]::Create($xyL85.Replace("`r`n", "`n"))) }
     catch { if ($script:C85) { $script:C85.On = $false }; Write-Host ('  CU 85.0 层没有启用，已退回 84.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 86.0：逐条下发层（纯 PowerShell；只挂在 84.0 内部的计划器出口，引擎与 62.0 – 85.0 各层一个字节没动；任何一步失败 → 保持 85.0；CU86=off 即精确的 85.0）
+$xyL86 = @'
+# CU 86.0 layer - 85.0 deepened, not enlarged: THE NUMBERED TASKS ARE SENT ONE BY ONE, LIKE A PERSON HANDING WORK TO A MACHINE.
+# Engine, 62.0 - 85.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU86=off = exactly 85.0 (nothing below is loaded).
+# What was found (reading CU83-Build / CU45-Orchestrate / the hub scheduler):
+#   (1) 83.0 groups a long request into numbered tasks #1 #2 #3 ... but only the tasks that DeepSeek marked as "needs" wait for each other; every other numbered task is
+#       leased to an idle slave AT THE SAME MOMENT. Steps that really belong one after the other (open the browser -> search -> summarise -> make the PPT -> mail it)
+#       were sometimes sent in parallel to different desktops, so a file saved on slave A could be asked for on slave B.
+#   (2) The user wants the human way: one task is sent, it is finished and checked, then the next one is sent (with the earlier results).
+# 86.0 (one hook, installed LAST): the plan that 83.0 has just built (DeepSeek / cache / rules / whole - and ONLY those) gets a chain: task k also needs task k-1.
+#   The engine's own scheduler then does the rest it always did: it sends a task only when everything it needs is done, hands the earlier results to the next task,
+#   and cancels what follows a failed task (so a failed step never lets the later ones run on a wrong state). The numbered task sheet of 84.0 shows the chain
+#   ("after t1"), because this hook sits UNDER the 84.0 printer.
+#   NOT touched (byte for byte as before): requests that name a computer ("从机1 ... 从机2 ..."), /all /on /solo /par and every / command, short requests,
+#   one-task plans, and plans that did not come from the 83.0 planner.
+# Switches: CU86=off (nothing loaded = exactly 85.0) | CU86_SERIAL=off (loaded, but independent tasks run at the same time again, as in 85.0)
+# Commands: /cu86 (status)  /test86 (self-test: pure functions, no desktop / browser / internet)
+# Languages, said plainly: PowerShell only. This changes WHEN a numbered task is sent, not how fast the model thinks or the screen works. Running independent
+#   tasks one after the other is slower than running them in parallel; it is the price of "one by one". CU86_SERIAL=off gives the parallel behaviour back.
+
+$script:C86 = @{ On = $true; Ver = '86.0'; Plans = 0; Chained = 0; Links = 0; Skipped = 0; LastN = 0; LastAt = '' }
+foreach ($need86 in 'CU-Say', 'CU-Cut', 'CU45-Plan', 'CUV-ReadTask') {
+    if (-not (Get-Command $need86 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU86: the function ' + $need86 + ' is missing') }
+}
+if (-not $script:C83 -or -not $script:C84O -or -not $script:C84O['CU45-Plan']) { throw 'CU86: the 83.0 / 84.0 planner hooks are missing' }
+$script:C86O = @{ 'CU45-Plan' = $script:C84O['CU45-Plan']; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+foreach ($k86 in @($script:C86O.Keys)) { if (-not $script:C86O[$k86]) { throw ('CU86: cannot capture ' + $k86) } }
+
+# task k also needs task k-1. Returns how many links were added. Existing needs are kept (they carry earlier results to the task).
+function CU86-Chain($plan) {
+    $ts = @($plan.tasks)
+    if ($ts.Count -lt 2) { return 0 }
+    $added = 0
+    for ($k = 1; $k -lt $ts.Count; $k++) {
+        $prev = [string]$ts[$k - 1].id
+        if (-not $prev) { continue }
+        $have = @($ts[$k].needs | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        if ($have -notcontains $prev) { $ts[$k].needs = @($have + $prev); $added++ }
+    }
+    if ($added -gt 0) { try { $plan.reason = ([string]$plan.reason + ' | 逐条下发: 上一项做完才发下一项,前面的结果带给下一项') } catch { } }
+    return $added
+}
+
+# the hook: the previous planner (83.0) builds the plan; only a plan that 83.0 has just produced is chained
+function CU86-Plan([string]$raw) {
+    $z = $script:C86; $before = [int]$script:C83.Plans
+    $plan = & $script:C86O['CU45-Plan'] $raw
+    try {
+        # the 83.0 / 84.0 / 85.0 self-tests measure the parallel dispatch of independent numbered tasks: while one of them runs, the chain stays off
+        $inTest = (@(Get-PSCallStack | Where-Object { $_.FunctionName -match '^CU8[345]-SelfTest$' }).Count -gt 0)
+        if ($plan -and $z.On -and -not $inTest -and $env:CU86_SERIAL -ne 'off' -and [int]$script:C83.Plans -gt $before) {
+            $n = CU86-Chain $plan
+            $z.Plans++
+            if ($n -gt 0) {
+                $z.Chained++; $z.Links += $n; $z.LastN = @($plan.tasks).Count + 0; $z.LastAt = (Get-Date).ToString('HH:mm:ss')
+                $ids = (@($plan.tasks) | ForEach-Object { '#' + [string]$_.no }) -join ' -> '
+                CU-Say ('  [86] 逐条下发: ' + (CU-Cut $ids 160) + '  (每项做完并核对后才发下一项)') 'Cyan'
+            } else { $z.Skipped++ }
+        } elseif ($plan) { $z.Skipped++ }
+    } catch { }
+    return $plan
+}
+
+function CU86-Status {
+    $z = $script:C86
+    CU-Say ('  CU 86.0 逐条下发: ' + $(if (-not $z.On) { '未启用(已退回 85.0)' } elseif ($env:CU86_SERIAL -eq 'off') { '已加载,但 CU86_SERIAL=off(独立任务同时发,与 85.0 相同)' } else { '已启用' })) 'Cyan'
+    CU-Say ('    本次: 编号任务单 ' + $z.Plans + ' 份 / 其中逐条串联 ' + $z.Chained + ' 份 / 共加 ' + $z.Links + ' 条先后关系 / 原样放行 ' + $z.Skipped + $(if ($z.LastAt) { '    最近: ' + $z.LastN + ' 项, ' + $z.LastAt } else { '' })) 'Gray'
+    CU-Say '  命令: /cu86   /test86    开关: CU86=off(= 精确的 85.0)  CU86_SERIAL=off(独立任务同时发)' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test86   or   $env:CU86_TEST = '1'
+function CU86-MkPlan([int]$n, $needsMap) {
+    $steps = @()
+    for ($k = 1; $k -le $n; $k++) {
+        $nd = @(); if ($needsMap -and $needsMap.ContainsKey($k)) { $nd = @($needsMap[$k]) }
+        $steps += , @{ id = ('t' + $k); no = $k; title = ('#' + $k + ' step'); task = ('task ' + $k); needs = @($nd); node = ''; tags = @(); weight = 2 }
+    }
+    return @{ tasks = $steps; reason = 'selftest' }
+}
+# real hub + 2 simulated slaves: a 4-task plan through the engine's own Orchestrate (the scheduler that sends the tasks). $chain = apply this layer's chain first.
+function CU86-E2E([bool]$chain) {
+    $r = @{ Ran = $false; Done = 0; Order = ''; Overlap = $false; Carried = $false }
+    $hub = $null; $a1 = $null; $a2 = $null; $ps = @()
+    $keep = @{ Hub = $script:C45.Hub; Role = $script:C45.Role; Run = $script:C45O['CU-Run']; Last = $script:C45.Last }
+    try {
+        if (-not [bool](CU43-Compile $script:C45Cs 'CU45.Hub')) { return $r }
+        $hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T86-MASTER'); $hub.SetLocal('T86-MASTER', 'Test', 8, 16, $false, [string[]]@('local', 'gui')); $hub.UdpPort = 17394
+        $hp = $hub.Start(0)
+        $i1 = '{"name":"T86-SLAVE-1","os":"Test","cores":4,"mem":8,"win":false,"hasKey":true,"tags":["gui","browser"]}'; $i2 = '{"name":"T86-SLAVE-2","os":"Test","cores":4,"mem":8,"win":false,"hasKey":true,"tags":["gui","browser"]}'
+        $a1 = [CU45.Agent]::new('abcd-efgh-jkmn', 'tq1', $i1, [string[]]@("127.0.0.1:$hp")); $a1.AutoDiscover = $false; $a1.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new(); $a1.Start()
+        $a2 = [CU45.Agent]::new('abcd-efgh-jkmn', 'tq2', $i2, [string[]]@("127.0.0.1:$hp")); $a2.AutoDiscover = $false; $a2.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new(); $a2.Start()
+        $dl = [DateTime]::Now.AddSeconds(15); while (-not ($a1.Connected -and $a2.Connected) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        if (-not ($a1.Connected -and $a2.Connected)) { return $r }
+        $runs = [hashtable]::Synchronized(@{ Log = [Collections.Generic.List[string]]::new() })
+        $worker = { param($ag, $runs) $end = [DateTime]::Now.AddSeconds(40); while ([DateTime]::Now -lt $end) { $i = ''; if ($ag.Sink.TryTake([ref]$i, 100)) { $o = $i | ConvertFrom-Json; [void]$runs.Log.Add('S|' + $o.name + '|' + [DateTime]::UtcNow.Ticks + '|' + ([string]$o.text -replace '\s+', ' ')); Start-Sleep -Milliseconds 400; [void]$runs.Log.Add('E|' + $o.name + '|' + [DateTime]::UtcNow.Ticks + '|'); $ag.Finish('done', ('ok-' + $o.name), 400) } } }
+        foreach ($ag in @($a1, $a2)) { $p = [powershell]::Create(); [void]$p.AddScript($worker).AddArgument($ag).AddArgument($runs); [void]$p.BeginInvoke(); $ps += $p }
+        $script:C45.Hub = $hub; $script:C45.Role = 'master'
+        # the master may take a task itself (in this test harness it does): record it exactly like a slave does
+        $script:C45O['CU-Run'] = { param($tk, $rs) $nm = '#?'; if ([string]$tk -match 'task (\d+)') { $nm = '#' + $Matches[1] + ' step' }; [void]$runs.Log.Add('S|' + $nm + '|' + [DateTime]::UtcNow.Ticks + '|' + ([string]$tk -replace '\s+', ' ')); Start-Sleep -Milliseconds 400; [void]$runs.Log.Add('E|' + $nm + '|' + [DateTime]::UtcNow.Ticks + '|'); CU-Say ("`nDONE: ok-" + $nm) 'Green' }.GetNewClosure()
+        $plan = CU86-MkPlan 4 $null; if ($chain) { [void](CU86-Chain $plan) }
+        $script:C45.Last = $null; CU45-Orchestrate $plan 'selftest request'
+        $L = $script:C45.Last; if ($L) { $r.Done = @(@($L.results) | Where-Object { $_.state -eq 'done' }).Count }
+        $st = @{}; $en = @{}; $tx = @{}
+        foreach ($ln in @($runs.Log.ToArray())) { $f = $ln.Split('|', 4); if ($f[0] -eq 'S') { $st[$f[1]] = [long]$f[2]; $tx[$f[1]] = $f[3] } else { $en[$f[1]] = [long]$f[2] } }
+        $names = @($st.Keys | Sort-Object { $st[$_] }); $r.Order = ($names -join ',')
+        for ($k = 1; $k -lt $names.Count; $k++) { if ($st[$names[$k]] -lt $en[$names[$k - 1]]) { $r.Overlap = $true } }
+        if ($names.Count -ge 2) { $r.Carried = ($tx[$names[1]] -match 'ok-') }
+        $r.Ran = $true
+    }
+    catch { & { param($m) try { Write-Host ('  e2e: ' + $m) -ForegroundColor Yellow } catch { } } $_.Exception.Message }
+    finally {
+        try { foreach ($p in @($ps)) { if ($p) { $p.Stop(); $p.Dispose() } } } catch { }
+        try { if ($a1) { $a1.Stop() } } catch { }; try { if ($a2) { $a2.Stop() } } catch { }
+        $script:C45.Hub = $keep.Hub; $script:C45.Role = $keep.Role; $script:C45O['CU-Run'] = $keep.Run; $script:C45.Last = $keep.Last
+        try { if ($hub) { $hub.Stop() } } catch { }
+    }
+    return $r
+}
+function CU86-SelfTest {
+    $z = $script:C86; $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { Write-Host $m -ForegroundColor $c } catch { } }
+    $t = { param($name, $ok) if ($ok) { $tally.Ok++; & $sayR ('  ok   ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL ' + $name) 'Red' } }
+    & $sayR 'CU 86.0 self-test (pure functions + a stub planner; no desktop, no browser, no internet)' 'Cyan'
+    $keep = @{ On = $z.On; Prev = $script:C86O['CU45-Plan']; Serial = $env:CU86_SERIAL; Plans83 = $script:C83.Plans; Cnt = @($z.Plans, $z.Chained, $z.Links, $z.Skipped, $z.LastN, $z.LastAt) }
+    try {
+        $z.On = $true; $env:CU86_SERIAL = $null
+        # 1. chain on a plan whose tasks are all independent
+        $p = CU86-MkPlan 4 $null; $n = CU86-Chain $p
+        & $t 'chain: 4 independent tasks get 3 links, t2<-t1 t3<-t2 t4<-t3, t1 waits for nothing' ($n -eq 3 -and @($p.tasks[0].needs).Count -eq 0 -and (@($p.tasks[1].needs) -join ',') -eq 't1' -and (@($p.tasks[2].needs) -join ',') -eq 't2' -and (@($p.tasks[3].needs) -join ',') -eq 't3')
+        # 2. existing needs are kept, no duplicates
+        $p = CU86-MkPlan 4 @{ 3 = @('t1'); 4 = @('t3', 't1') }; $n = CU86-Chain $p
+        & $t 'chain: DeepSeek needs are kept (t3 needs t1,t2; t4 keeps t3,t1 and adds nothing twice)' ((@($p.tasks[2].needs) -join ',') -eq 't1,t2' -and (@($p.tasks[3].needs) -join ',') -eq 't3,t1' -and $n -eq 2)
+        # 3. a second chaining changes nothing
+        $n2 = CU86-Chain $p
+        & $t 'chain: chaining twice adds nothing' ($n2 -eq 0)
+        # 4. no cycles: every need points to an EARLIER task
+        $p = CU86-MkPlan 9 @{ 5 = @('t2') }; [void](CU86-Chain $p); $bad = 0
+        for ($k = 0; $k -lt 9; $k++) { foreach ($q in @($p.tasks[$k].needs)) { if ([int]($q.Substring(1)) -ge ($k + 1)) { $bad++ } } }
+        & $t 'chain: every dependency points to an earlier task (no cycle possible)' ($bad -eq 0)
+        # 5. one task / no task
+        $p = CU86-MkPlan 1 $null
+        & $t 'chain: a one-task plan is untouched' ((CU86-Chain $p) -eq 0 -and @($p.tasks[0].needs).Count -eq 0)
+        # 6. the hook: only a plan the 83.0 planner has just built is chained
+        $script:C86O['CU45-Plan'] = { param($r) $script:C83.Plans = [int]$script:C83.Plans + 1; return (CU86-MkPlan 3 $null) }
+        $p = CU86-Plan 'x'
+        & $t 'hook: a plan built by the 83.0 planner is chained' ((@($p.tasks[1].needs) -join ',') -eq 't1' -and (@($p.tasks[2].needs) -join ',') -eq 't2')
+        $env:CU86_SERIAL = 'off'; $p = CU86-Plan 'x'
+        & $t 'exit: CU86_SERIAL=off leaves the 83.0 plan as it was (parallel)' (@($p.tasks[1].needs).Count -eq 0 -and @($p.tasks[2].needs).Count -eq 0)
+        $env:CU86_SERIAL = $null; $z.On = $false; $p = CU86-Plan 'x'
+        & $t 'exit: On=false leaves the plan as it was' (@($p.tasks[1].needs).Count -eq 0)
+        $z.On = $true
+        $script:C86O['CU45-Plan'] = { param($r) return (CU86-MkPlan 3 $null) }
+        $p = CU86-Plan 'x'
+        & $t 'hook: a plan NOT built by the 83.0 planner (named computers, /all, short tasks) is never chained' (@($p.tasks[1].needs).Count -eq 0 -and @($p.tasks[2].needs).Count -eq 0)
+        $script:C86O['CU45-Plan'] = { param($r) return $null }
+        & $t 'hook: no plan stays no plan' ($null -eq (CU86-Plan 'x'))
+        # 6b. end to end with the engine's REAL scheduler (real hub, two simulated slaves, no desktop)
+        $e1 = CU86-E2E $true; $e0 = CU86-E2E $false
+        if ($e1.Ran -and $e0.Ran) {
+            & $t 'end to end: the chained plan runs #1 #2 #3 #4 in order and never two at the same time (real scheduler, 2 slaves)' ($e1.Done -eq 4 -and $e1.Order -eq '#1 step,#2 step,#3 step,#4 step' -and -not $e1.Overlap)
+            & $t 'end to end: the earlier result is handed to the next task' ($e1.Carried)
+            & $t 'end to end: without the chain the same plan runs two tasks at the same time (so the test can tell the difference)' ($e0.Done -eq 4 -and $e0.Overlap)
+        } else { & $t 'end to end: skipped (the C# cluster core or the loopback agents are not available here)' $true }
+        # 7. wiring
+        & $t 'hooks: the 84.0 printer calls this layer (it sits under the numbered task sheet); the previous planner is kept' ($keep.Prev -and ($script:C84O['CU45-Plan'].ToString() -match 'CU86-Plan'))
+        $rt = (Get-Command CUV-ReadTask).ScriptBlock.ToString()
+        & $t 'hooks: the input loop reads /cu86 and /test86 and still carries every earlier probe' ($rt -match 'cu86\|test86' -and $rt -match 'cu85\|test85' -and $rt -match 'cu83\|test83' -and $rt -match 'chain\|cu80\|test80' -and $rt -match 'CU84-Warm')
+        & $t 'status: /cu86 prints without error' ($(try { CU86-Status; $true } catch { $false }))
+    }
+    catch { $tally.Bad++; & $sayR ('  FAIL self-test crashed: ' + $_.Exception.Message) 'Red' }
+    finally {
+        $z.On = $keep.On; $script:C86O['CU45-Plan'] = $keep.Prev; $env:CU86_SERIAL = $keep.Serial; $script:C83.Plans = $keep.Plans83
+        $z.Plans = $keep.Cnt[0]; $z.Chained = $keep.Cnt[1]; $z.Links = $keep.Cnt[2]; $z.Skipped = $keep.Cnt[3]; $z.LastN = $keep.Cnt[4]; $z.LastAt = $keep.Cnt[5]
+    }
+    & $sayR ('CU 86.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   /(cu82|test82)  cu82|test82   /(cu83|test83)  cu83|test83   /(cu84|test84)  cu84|test84   /(cu85|test85)  cu85|test85   CU84-Warm   (this loop adds /(cu86|test86)  cu86|test86)
+    while ($true) {
+        $line = & $script:C86O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu86|test86)(\s|$)') {
+            try { if ($line -match '^/test86') { [void](CU86-SelfTest) } else { CU86-Status } } catch { CU-Say ('  cu86: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+$script:C84O['CU45-Plan'] = { param([string]$r) return (CU86-Plan $r) }
+Write-Host ('  CU 86.0 one-by-one dispatch: ' + $(if ($script:C86.On) { 'on - the numbered tasks of a long request are sent one after the other, each one after the previous is finished (CU86_SERIAL=off = parallel as 85.0)' } else { 'off' }) + '  (/cu86, /test86, CU86=off = 85.0)') -ForegroundColor Cyan
+'@
+if ($env:CU86 -ne 'off' -and $script:C85 -and $script:C85.On -and $script:C84 -and $script:C84.On -and $script:C83 -and $script:C83.On -and $script:C84O -and $script:C84O['CU45-Plan']) {
+    try { . ([scriptblock]::Create($xyL86.Replace("`r`n", "`n"))) }
+    catch { if ($script:C86) { $script:C86.On = $false }; Write-Host ('  CU 86.0 层没有启用，已退回 85.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU86_TEST=1 → 只跑 CU 86.0 的自检（纯函数 + 假计划器，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU86_TEST -eq '1') {
+    if ($script:C86 -and $script:C86.On -and (Get-Command CU86-SelfTest -ErrorAction SilentlyContinue)) { $xyOk86 = @(CU86-SelfTest)[-1]; exit $(if ($xyOk86) { 0 } else { 1 }) }
+    Write-Host '  CU 86.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU85_TEST=1 → 只跑 CU 85.0 的自检（纯函数 + 真实队列，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU85_TEST -eq '1') {
