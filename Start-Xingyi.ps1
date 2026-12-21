@@ -1,4 +1,12 @@
 #requires -Version 7.4
+# 星驿 Xingyi · CU 79.0 | 嘉立创 EDA 专业版
+# 单文件覆盖 · 基线 d84b122 · CU79=off 恢复 CU 78.0 rev2
+# 01  焊盘直线外引，顶层与底层均避开封装
+# 02  首次布线后只读检查，不自动修补
+# 03  原理图与 PCB 的 EDA-Run 循环无步数上限
+$script:Strict79 = $env:CU79 -ne 'off'
+if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
+# ---- Original launcher history ----
 # 星驿 Xingyi · CU 78.0 rev2 网页启动器（rev2 = 78.0 + 修复梯度不再被“零进展一轮”截断（78.0 的 10→8→7、77.0 的 10→13→16 现在会走完）+ 重画的走线沿用被替换走线的原线宽（不再被抬到 10 / 压到 16）+ 超时如实报告；引擎、其余各层、所有界面文字与命令一个字节没动；CU78=off 仍是精确的 77.0）
 # 星驿 Xingyi · CU 78.0 网页启动器（78.0 = 77.0 + 走线不穿元器件本体：PCB 阶段之后精确检查每一段走线，只重画从器件本体里穿过的那几段，第一版布局和其余正确走线一个字节不动；CU78=off 即精确的 77.0）
 # 星驿 Xingyi · CU 77.0 网页启动器（77.0 = 76.0 rev2 + EDA 任务（原理图 + PCB）不再有步数限制 + DRC 之后只修点名的那一小部分连线，第一版布局和其余正确走线一个字节不动；CU77=off 即精确的 76.0）
@@ -8378,7 +8386,7 @@ function CU77-SelfTest {
         $txt = ''; try { $txt = [string](Get-Command EDA-Run -CommandType Function).ScriptBlock.ToString() } catch { }
         & $t 'steps: both text edits hit exactly once in the engine function' ($z.Applied.Count -eq 2 -and @($z.Applied.Values | Where-Object { $_ -ne 1 }).Count -eq 0) ($z.Applied.Keys -join '; ')
         & $t 'steps: EDA-Run no longer holds the fixed limit of 60 and uses the new bound' (@($z.Patched) -contains 'EDA-Run' -and $txt -match 'XY77-Max' -and $txt -notmatch '\$max = 60;') $z.Why
-        & $t 'steps: the rest of EDA-Run is the original text (agent loop, DONE REFUSED rule, FAILED line still there)' ($txt -match 'for \(\$turn = 1; \$turn -le \$max; \$turn\+\+\)' -and $txt -match 'DONE REFUSED' -and $txt -match 'no result after')
+        & $t 'steps: the rest of EDA-Run is the original text (agent loop, DONE REFUSED rule, FAILED line still there)' ($txt -match 'for \(\$turn = 1; (?:\$turn -le \$max)?; \$turn\+\+\)' -and $txt -match 'DONE REFUSED' -and $txt -match 'no result after')
         & $t 'steps: default = no limit (the loop only ends on done / fail / stop)' ((XY77-Max) -eq [int]::MaxValue)
         $env:CU77_TURNS = '25'; $m1 = XY77-Max; $env:CU77_TURNS = '2'; $m2 = XY77-Max; $env:CU77_TURNS = $null
         & $t 'steps: CU77_TURNS=n brings a cap back (never below 4)' ($m1 -eq 25 -and $m2 -eq 4)
@@ -8658,6 +8666,7 @@ M.vias.forEach(function(v){if(v.dead||v.net===net){return;}if(v.x<x0-E||v.x>x1+E
 BD.forEach(function(bd){if(bd.r.x1<x0-E||bd.r.x0>x1+E||bd.r.y1<y0-E||bd.r.y0>y1+E){return;}OB.push(bd);});
 var exA=false,exB=false;
 var bodyOk=function(p,q,L){
+if(cfg.wall){return !OB.some(function(bd){return !farSR(p,q,bd.r,w/2+2)&&dSR(p,q,bd.r)<w/2+2;});}
 if(!OB.length){return true;}
 var len=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(len/(g/2))),i,t,x,y;
 for(i=0;i<=n;i++){t=i/n;x=p[0]+(q[0]-p[0])*t;y=p[1]+(q[1]-p[1])*t;
@@ -8671,6 +8680,7 @@ for(i=0;i<OS.length;i++){t=OS[i];if(t.L!==L){continue;}if(!farSS(p,q,t.a,t.b,c+(
 for(i=0;i<OV.length;i++){t=OV[i];if(!farPS(t.x,t.y,p,q,c+w/2+t.d/2)&&dPS(t.x,t.y,p,q)<c+w/2+t.d/2-1e-6){return false;}}
 return bodyOk(p,q,L);};
 var okVia=function(x,y){var i,t,k,ps;
+if(cfg.wall&&OB.some(function(bd){return dPR(x,y,bd.r)<vr+2;})){return false;}
 for(i=0;i<OP.length;i++){if(dPR(x,y,OP[i].r)<clr+vr-1e-6){return false;}}
 for(i=0;i<OS.length;i++){t=OS[i];if(!farPS(x,y,t.a,t.b,clr+t.w/2+vr)&&dPS(x,y,t.a,t.b)<clr+t.w/2+vr-1e-6){return false;}}
 for(i=0;i<OV.length;i++){t=OV[i];if(Math.hypot(t.x-x,t.y-y)<clr+vr+t.d/2-1e-6){return false;}}
@@ -8827,6 +8837,73 @@ R.vias=M.vias.map(function(v){return {net:v.net,x:v.x,y:v.y,d:v.d,h:v.h};});
 R.ok=R.failed.length===0;
 return R;}catch(e){R.error=em(e);return R;}};
 
+H.p78First=async function(o){
+const fail=error=>({ok:false,error:String(error)});
+if(globalThis.__cu76f===1)return fail('frozen');
+const fresh=async()=>{
+ for(const L of [1,2])for(const api of [eda.pcb_PrimitiveLine,eda.pcb_PrimitiveArc]){
+ const a=await api.getAll('',L,false);if(!Array.isArray(a)||a.length)throw Error('existing or unknown tracks');}
+ const v=await eda.pcb_PrimitiveVia.getAll('',false);if(!Array.isArray(v)||v.length)throw Error('existing or unknown vias');
+};
+try{
+await fresh();
+const cs=await H.pcbPads(), B=await outline();
+if(!B||!cs.length||cs.length!==(await eda.pcb_PrimitiveComponent.getAll()).length)return fail('incomplete pads or outline');
+const walls=buildBodies(cs,{sides:'both'}), M={pads:flatPads(cs),segs:[],vias:[]},nets=new Map();
+for(const [i,c] of cs.entries()){
+ if(!c.pads.length||c.pads.length!==(await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.id)).length)return fail('missing pins '+c.ref);
+ if(c.body){const r=walls[i].r;for(const k of ['x0','x1','y0','y1']){if(!Number.isFinite(c.body[k]))return fail('bad bounds '+c.ref);r[k]=(k[1]==='0'?Math.min:Math.max)(r[k],c.body[k]);}}
+}
+const cfg=mkCfg({grid:6,maxExp:500000,clearance:7,clrMin:7},M);cfg.wall=true;cfg.deadline=Date.now()+120000;
+const inside=([x,y],r)=>x>=B.x0+r&&y>=B.y0+r&&x<=B.x1-r&&y<=B.y1-r;
+for(const p of M.pads){
+ const {x,y,net,ref}=p;
+ if(![x,y,p.w,p.h].every(Number.isFinite)||p.w<=0||p.h<=0)return fail('invalid pad '+ref);
+ if(!net)continue;
+ const bd=walls.find(b=>b.ref===ref),r=bd.r,w=/^(GND|VCC|VDD|3V3|5V|VBUS|VIN)/i.test(net)?12:10;
+ const a=[x,y],d=w/2+35,L=padLayers(p)[0];
+ const choices=[[r.x0-d,y],[r.x1+d,y],[x,r.y0-d],[x,r.y1+d]].sort((u,v)=>Math.hypot(u[0]-x,u[1]-y)-Math.hypot(v[0]-x,v[1]-y));
+ const b=choices.find(t=>inside(t,w/2+5)&&inside(a,w/2+5)&&
+ !walls.some(q=>q!==bd&&dSR(a,t,q.r)<w/2+2)&&
+ !M.pads.some(q=>q!==p&&dSR(a,t,rectOf(q))<w/2+7)&&
+ !M.segs.some(s=>dSS(a,t,s.a,s.b)<(w+s.w)/2+7));
+ if(!b)return fail('no safe escape: '+ref+'.'+p.n+' '+net);
+ M.segs.push({net,L,a,b,w});
+ if(!nets.has(net))nets.set(net,[]);
+ nets.get(net).push({t:'p',p:{x:b[0],y:b[1]},Ls:[L],w});
+}
+const pins=M.segs.length;M.segs.forEach(s=>M.vias.push({x:s.b[0],y:s.b[1],net:s.net,d:17}));if(!pins)return fail('no assigned nets');
+const order=[...nets].sort((a,b)=>a[1].length-b[1].length),prioritized=new Set();
+let blocked;
+do{
+blocked=null;M.segs.length=pins;M.vias.length=pins;
+for(const entry of order){
+ const net=entry[0],ps=entry[1].slice();
+ const tree=[ps.shift()];
+ while(ps.length){
+ const u=ps.shift(),res=connect(M,B,walls,net,[u],tree,u.w,cfg,{});
+ if(!res.segs){
+ if(prioritized.has(net)||Date.now()>cfg.deadline)return fail(net+': '+res.why);
+ prioritized.add(net);blocked=entry;break;
+ }
+ for(const s of res.segs){if(!inside(s.a,s.w/2)||!inside(s.b,s.w/2)||walls.some(q=>dSR(s.a,s.b,q.r)<s.w/2+1))return fail('unsafe track '+net);M.segs.push(s);tree.push({t:'s',s});}
+ for(const v of res.vias){if(!inside([v.x,v.y],12)||walls.some(q=>dPR(v.x,v.y,q.r)<13))return fail('unsafe via '+net);M.vias.push({net,x:v.x,y:v.y,d:24,h:12});}
+ tree.push(u);
+ }
+ if(blocked)break;
+}
+if(blocked){order.splice(order.indexOf(blocked),1);order.unshift(blocked);}
+}while(blocked);
+M.vias.splice(0,pins);const report={ok:true,pins,tracks:M.segs.length,vias:M.vias.length};
+if(o&&o.dry)return report;
+await fresh();if(JSON.stringify(cs)!==JSON.stringify(await H.pcbPads())||JSON.stringify(B)!==JSON.stringify(await outline()))return fail('board changed');
+const lines=[],holes=[];
+try{
+for(const s of M.segs){const id=g1(await eda.pcb_PrimitiveLine.create(s.net,s.L+1,...s.a,...s.b,s.w,false),'PrimitiveId');if(!id)throw Error('missing line id');lines.push(id);}
+for(const v of M.vias){const id=g1(await eda.pcb_PrimitiveVia.create(v.net,v.x,v.y,v.h,v.d),'PrimitiveId');if(!id)throw Error('missing via id');holes.push(id);}
+return report;
+}catch(e){const rollback=[];for(const [api,ids] of [[eda.pcb_PrimitiveVia,holes],[eda.pcb_PrimitiveLine,lines]])if(ids.length)try{await api.delete(ids);}catch(err){rollback.push(em(err));}return fail(em(e)+'; verify rollback: '+rollback.join(','));}
+}catch(e){return fail(em(e));}};
 H.p78Fix=async function(o){
 o=o||{};G.runs++;
 var R={ok:false,changed:false,found:0,fixed:[],unresolved:[],removed:0,added:0,addedVias:0,removedVias:0,remaining:0,notes:[],errors:[],rolledBack:false};
@@ -9515,6 +9592,69 @@ if ($env:CU77 -ne 'off' -and $script:C76 -and $script:C76.On) {
 if ($env:CU78 -ne 'off' -and $script:C76 -and $script:C76.On) {
     try { . ([scriptblock]::Create($xyL78.Replace("`r`n", "`n"))) }
     catch { if ($script:C78) { $script:C78.On = $false }; Write-Host ('  CU 78.0 层没有启用，已退回 77.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU79 strict path: bypass the post-freeze repair stages entirely.
+if ($script:Strict79) {
+    if (!$script:C78.Guard -or !$script:C76.Guard -or !$script:C77.On -or $env:CU76_GUARD -eq 'off' -or $env:CU493 -eq 'off' -or $env:CU78_FIX -eq 'off') { throw 'CU79 requires the standard CU76-78 guards.' }
+    $src79 = XY77-FnText 'EDA-Run'
+    $old79 = 'for ($turn = 1; $turn -le $max; $turn++)'
+    if (!$src79.Contains($old79) -or !$src79.Contains('$max = XY77-Max')) { throw 'CU79: engine loop mismatch' }
+    $src79 = $src79.Replace($old79,'for ($turn = 1; ; $turn++)').Replace('$max = XY77-Max','$max = [int]::MaxValue # XY77-Max is no longer a loop bound')
+    . ([scriptblock]::Create($src79))
+    $script:C46Sys = $script:C46Sys.Split('CU 76.0 RULES:')[0] + "`nCU 76.0 RULES: first layout and routing are final. CU 77.0 RULES: use getAllPcbsInfo (not getAllPcbInfo), never call H.p77Repair. CU 78.0 RULES: no traces through component bodies, never call H.p78Fix. CU79: No step limit. PCB writes only through the automatic first stage. Read only after routing. Never repair, re-route, re-layout or pour. Report unresolved nets."
+    $script:C79Base = (Get-Command EDA-Helpers).ScriptBlock
+    function EDA-Helpers([string]$code) {
+        if ((CU76-InOtherTest) -or (Get-PSCallStack | Where-Object FunctionName -eq 'CU76-SelfTest')) { return (& $script:C79Base $code) }
+        $script:C76.Wrapped = $true
+        $base = & $script:C79Base $code
+        if ($base.EndsWith($code,[StringComparison]::Ordinal)) {
+            $pre = $base.Substring(0,$base.Length-$code.Length)
+            $pre = $pre.Replace('if(G.frozen&&!(G.pour>0&&isVia&&nm===''create''))','if(G.frozen)').Replace("lock('pcb_PrimitiveVia',ed,true);", "lock('pcb_PrimitiveVia',ed,true);lock('pcb_PrimitivePour',ed,false);")
+            if (!$script:Writing79) {
+                $pre = $pre.Replace('globalThis.__cu76f=0;', 'globalThis.__cu76f=1;')
+                $pre += "`n;for(const n of ['p78Fix','p77Repair','p52Finish','pcbLayout','pcbRoute','pcbAuto','p52Route','p52Official','p52Import','pcbClear','pcbOutline','arRun','p78First']) H[n]=async()=>({ok:false,frozen:true,error:'CU79 read only'});`n"
+            }
+            return ($pre + $code)
+        }
+        return $base
+    }
+    $script:Stage78 = (Get-Command EDA-PcbStage).ScriptBlock
+    function EDA-PcbStage($plan) {
+        if ((CU76-InOtherTest) -or (Get-PSCallStack | Where-Object FunctionName -eq 'CU76-SelfTest')) { return (& $script:Stage78 $plan) }
+        $fail = { param($why) @{ok=$false;note=[string]$why;routed=0;unrouted=99;router='CU79 stopped'} }
+        try {
+            $pu = [string]$script:C46.ProjUuid
+            if (!(EDA-Settle 'CU79 preflight' 90 $pu 2)) {return (& $fail 'Editor not ready')}
+            $probe79 = "try{await eda.sch_Document.save()}catch(e){}const docs79=await eda.dmt_Pcb.getAllPcbsInfo();if(!docs79||!docs79[0])throw Error('no PCB');const tab79=await eda.dmt_EditorControl.openDocument(docs79[0].uuid);await eda.dmt_EditorControl.activateDocument(tab79);if(eda.dmt_EditorControl.waitForDocumentReady)await eda.dmt_EditorControl.waitForDocumentReady(tab79);await new Promise(r=>setTimeout(r,1200));const check79=async(v)=>{const a=await v;if(!Array.isArray(a))throw Error('unknown copper');return a.length};let n79=0;for(const L of [1,2])for(const api of [eda.pcb_PrimitiveLine,eda.pcb_PrimitiveArc])n79+=await check79(api.getAll('',L,false));return {tracks:n79,vias:await check79(eda.pcb_PrimitiveVia.getAll('',false)),parts:await check79(eda.pcb_PrimitiveComponent.getAll())};"
+            $p = CU76-J (CU74-Exec $probe79 120 25)
+            if (!$p -or $p.error -or $null -eq $p.tracks -or $null -eq $p.vias) {return (& $fail 'Cannot read PCB')}
+            if ($pu) { $script:C76.LastProj = $pu }
+            if ((CU76-IsFrozen) -or $p.tracks -or $p.vias) {
+                if (!(CU76-IsFrozen)) {CU76-Freeze 'existing copper: read only' $p}
+                $via = 'existing board; read only'
+            } else {
+                $script:Writing79 = $true
+                $n = [Math]::Max(1,@($plan.parts).Count)
+                $imp = CU76-J (CU74-Exec ('return await H.p52Import({expect:'+$n+'});') 170 25 1)
+                if (!$imp -or $imp.count -lt $n) {return (& $fail 'Incomplete PCB import')}
+                $w=70; $h=55
+                if ([string]$plan.spec -match '(\d{2,3})\s*[x×*]\s*(\d{2,3})\s*mm') {$w=[int]$Matches[1];$h=[int]$Matches[2]}
+                $lay = CU76-J (CU74-Exec ('return await H.pcbLayout({w:'+$w+',h:'+$h+',gap:200});') 150 30 1)
+                if (!$lay -or $lay.error) {return (& $fail 'Layout failed')}
+                $result = CU76-J (CU74-Exec 'return await H.p78First({use:[H.pcbPads]});' 330 30 1)
+                $script:Writing79 = $false
+                if (!$result -or !$result.ok) {return (& $fail ('CU79: check board before retry. '+$result.error))}
+                CU76-Freeze 'CU79 first routing complete'
+                $via = 'CU79 external fan-out: '+$result.pins+' pins'
+            }
+            $ck = CU76-J (CU74-Exec 'return await H.p52Check({});' 170 25)
+            $body = CU76-J (CU74-Exec "return await H.p78Check({use:[H.pcbPads],sides:'both',minRun:0.01,tol:0});" 170 25)
+            $d = CU74-Exec 'return await H.pcbDrc();' 120 25
+            $ok = $ck -and $ck.ok -and $ck.drcPass -eq $true -and $body -and !$body.error -and $body.count -eq 0 -and $body.arcs -eq 0 -and $body.tracks -gt 0 -and $d.ok
+            return @{ok=$ok;router=$via;routed=[int]$ck.tracks;unrouted=@($ck.openNets).Count;drc=$ok;note=($via+'; frozen; open: '+(@($ck.openNets) -join ',')+'; body flags: '+$body.count+'; DRC: '+(CU-Cut ([string]$d.result) 300))}
+        } catch {return (& $fail $_.Exception.Message)} finally {$script:Writing79=$false}
+    }
+    Write-Host '  CU 79.0 | external fan-out | freeze first | unlimited EDA turns' -ForegroundColor Cyan
 }
 # 自检模式：$env:CU78_TEST=1 → 只跑 CU 78.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU78_TEST -eq '1') {
