@@ -1,0 +1,149 @@
+﻿==== 星驿 CU 89.0 运行日志 ====
+机器: SUPER  |  角色: solo
+会话开始: 2026-12-21 23:39:00  |  导出时间: 2026-12-21 23:41:29
+每行格式: 本机时间 +距上一行的毫秒 | 内容    （[perf] 行 = 精确计时，不显示在控制台）
+系统: Microsoft Windows 10.0.26300 | PowerShell 7.7.1 | CPU 核数 16
+开关: CU44=on CU44_OPEN=on CU44_RESTORE=off CU44_WEB_FILE=C:\Users\28013\AppData\Local\Xingyi\repo\web\index.html CU45=on CU45_PORT=17346 CU45_SLAVE_DECK=on CU55=on CU57=on CU57_ONLINE=off CU58=on CU73_FALLBACK=off CU75_FPS=30 CU75_FPS_LIVE=60 XY87_PAGE=C:\Users\28013\AppData\Local\Xingyi\repo\web\index.html
+调优: 1ms 计时器、GC 低延迟、线程池 32、优先级 高于正常
+
+---- 性能摘要（自动统计，用于下一轮优化）----
+任务数 0  |  模型步骤 0  |  日志行 135
+模型调用 0 次（日志里还没有 tokens: 行）
+失败行 0 | 无可见效果 0 | 被拒绝 0
+
+==== 完整运行日志 ====
+2026-12-21 23:39:00.263 +   86ms | [cu89] log started: C:\Users\28013\AppData\Local\cu44\logs\run-20261221-233900.log  (download server on port 38822)
+2026-12-21 23:39:00.269 +    5ms | [cu89] tuning: 1ms 计时器、GC 低延迟、线程池 32、优先级 高于正常
+2026-12-21 23:39:19.775 +19506ms | [cu89] role=solo
+2026-12-21 23:39:19.776 +    1ms |   [eda] bridge ready on 127.0.0.1:49620  -  open 嘉立创EDA 专业版: its extension "Run API Gateway" connects by itself.   /eda status | /eda doctor
+2026-12-21 23:39:22.511 + 2736ms |   Slave screen wall: http://127.0.0.1:17348/wall   (also laid over the share-screen area of the web deck;  /wall open  /wall status)
+2026-12-21 23:39:22.520 +    8ms |   Master mode: this PC only DISPATCHES while a slave is connected (CU50_MASTER_WORKS=on lets it work too;  /solo <task> runs one task here).
+2026-12-21 23:39:22.529 +   10ms |   CU 58.0 master: DISPATCH ONLY - this PC assigns tasks to the slaves and watches them; it never executes a task itself (/board, /solo <task>, CU58_MASTER_WORKS=on).
+2026-12-21 23:39:22.539 +    9ms |   CU 64.0 master: every slave must start within 10 s of a command  (planner deadline 4 s, lost-slave check 15 s, no-start check 10 s, fan-out auto)   /cu64
+2026-12-21 23:39:22.565 +   26ms |   CU 65.0 master: 文件接力已就绪 - 从机做完的文件先交到主机(TCP 17349,加密),下一台从机开工前自动取到本机。目录 C:\Users\28013\AppData\Local\cu44\xingyi-depot
+2026-12-21 23:39:24.627 + 2062ms |   [65] 防火墙规则里还没有文件通道端口 17349:在本机输入 /cluster fix 一次(会连 17349 一起放行),否则从机传不了文件。
+2026-12-21 23:39:24.632 +    6ms |   CU 69.0 master: a slave that is running a step and drops out keeps that step for 45 s after the 15 s lost-slave check (it can come back and finish)
+2026-12-21 23:39:24.651 +   19ms |   CU 70.0 master: encrypted relay ON - a slave on ANY network only needs the pair code (no public IP, no port forwarding, no VPN). Direct paths still win when they work.
+2026-12-21 23:39:24.665 +   14ms |   CU 75.0 fast wall: a slave you are looking at sends up to 30 fps, from any network (direct, or through the encrypted relay); nobody looking = the calm preview.   (/cu75, /test75, CU75=off)
+2026-12-21 23:39:24.708 +   43ms |   CU 91.0 master: 自适应 - 没有从机时主机自己一个一个地做任务;一连上从机,主机就只分配任务和监控(上面 58.0 那一行"从不执行"现以本行为准)。   /cu91
+2026-12-21 23:39:24.755 +   46ms |   [master] 现在没有从机 -> 主机自己执行任务,一个一个来(从机一连上,主机就只分配任务和监控)。
+2026-12-21 23:39:25.037 +  283ms |   Web deck: http://127.0.0.1:17341/   page: local file | 1.43 MB | sha b510eec3 | build 91   (/deck = status, /deck open = open again)
+2026-12-21 23:39:25.043 +    6ms |   Link (kept secret, valid until this window closes): http://127.0.0.1:17341/#cu=17341.35b7d2f131c93153a4739abaf9b30d5413d431acbff4a436&pub=https%3A%2F%2Fbizuming1-ui.github.io%2Fxingyi%2F
+2026-12-21 23:39:25.048 +    5ms |   While a task runs, the share-screen browser window is minimised and restored afterwards (CU44_MINIMIZE=off / CU44_RESTORE=off change that).
+2026-12-21 23:39:25.177 +  129ms |   [net] 主机监听 TCP 17346。从机可填：172.20.10.9(lan)
+2026-12-21 23:39:25.186 +    8ms |   [net] 目前只有局域网地址。从机在别的网络时：两台都装 Tailscale / ZeroTier，或在路由器转发 TCP 17346。
+2026-12-21 23:39:25.191 +    5ms |   [net] 跨网络加密中继已开启：从机即使和主机不在同一个网络、没有公网 IP，只填配对码也能连上（直连可用时自动走直连）。
+2026-12-21 23:39:25.221 +   30ms |   CU 43.0 - DeepSeek V4.1 Computer Use + Real-App Reach + Zero Footprint + Unified Perception + Closed Loop + Kaggle Clone Voice (AUTOPAIR, gapless) + Space-Toggle Voice + Fast + Turbo + Precision + 中文语音播报 (ready in 26035 ms; native: cached assembly (13 ms); accel: managed C#; speed: x0.6)
+2026-12-21 23:39:27.484 + 2264ms |   [kaggle] https://voice.bizuming.ccwu.cc does not answer yet (HTTP 530 error code: 1033
+2026-12-21 23:39:27.484 +    0ms | ). The local voice is used until it does; the bridge keeps trying every 10 s.
+2026-12-21 23:39:27.499 +   15ms |   Mode: GUARD (deletes outside the work area ask, system + credential locations are refused). Failsafe: move mouse to the top-left corner. Ctrl+C stops.
+2026-12-21 23:39:27.503 +    4ms |   Autopilot: ON - no y/N prompts; a risky verb is allowed only when the task asks for it (CU_AUTO=0 = ask like before)
+2026-12-21 23:39:27.509 +    6ms |   Eyes: deepseek-flash
+2026-12-21 23:39:27.550 +   41ms |   Voice: press SPACE at the prompt and speak. Language: auto. Confirm before running: no.
+2026-12-21 23:39:27.556 +    5ms |   Speech engines (tried in this order): local whisper [python found] > cloud [deepseek key present] > Windows dictation [available]
+2026-12-21 23:39:27.562 +    7ms |   Understanding: pinyin/metaphone lexicon repair + learned corrections + AI repair (deepseek-flash). DSP: managed C# (loads on first use)
+2026-12-21 23:39:27.606 +   43ms |   Speaking: normal | engine: Kaggle clone voice (gapless bridge) | rate 1, volume 90 | progress remarks at most 4 per 10 min, 45 s apart
+2026-12-21 23:39:27.611 +    6ms |   /say on|off|quiet|normal|chatty | test | voice [name] | rate -10..10 | volume 0..100 | engine auto|sapi|edge | setup | log
+2026-12-21 23:39:27.690 +   78ms |   Brain: deepseek-flash (DeepSeek V4.1-Flash, 1M context, thinking only when stuck) | Media: ffmpeg ok (video frames, audio transcripts)
+2026-12-21 23:39:27.707 +   18ms |   Unfinished task from 12/21/2026 21:24:11 (step 170): type /resume to continue it.
+2026-12-21 23:39:27.811 +  104ms |   [relay] relay broker connected: test.mosquitto.org:1883
+2026-12-21 23:39:27.817 +    5ms |   [relay] relay broker connected: broker.emqx.io:8883 tls
+2026-12-21 23:39:36.162 + 8345ms |   Mission contract: risk HIGH | send+save+type+open+search | targets 0 | counts 12 | constraints 4  (/mission shows it, CU37=off disables)
+2026-12-21 23:39:36.170 +    9ms |   ! ambiguity: vague reference without an exact target - the agent will ask instead of guessing
+2026-12-21 23:39:36.217 +   47ms | TASK: 先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路原理图和PCB，PCB布线的时候用到顶层和底层布线，电路原理图严格按照规范，PCB绘制的时候板框可以更大，元器件之间的布局不要太紧密，走线不要碰到任何元器件，走线只能在元器件外部，不能从元器件内部经过，原理图和PCB都做好后，导出保存到桌面，通过浏览器QQ邮箱发送给bizuming@outlook.com，然后新建一个记事本，输入2026/12/07，命名为bzm，保存在桌面
+2026-12-21 23:39:36.217 +    0ms | 然后，打开浏览器，进入百度，搜索Deepseek，让ai介绍一下江门；然后再进入抖音，搜索江门，我需要视频时长小于30秒的，点开第10个视频，总结这个视频的内容，然后你根据ai的回复和视频总结帮我制作一个ppt，要求图文并茂，做好ppt后命名为P20240304001bzm，再进入知网，搜索ai，点开第100个内容，总结知网的内容，制作一个work文档，命名为P20240304001BZM，把这两个文件，通过QQ邮箱发送给bizuming@outlook.com，并提醒他记得今晚8点要开会，最后打开桌面上的P20240304001+毕祖铭+基于Kaggle部署的语音克隆+自动化操作系统文件，总结这个文件的所有内容，帮我做一个十分精美内容详细的ppt，要求图文并茂，图片可以在浏览器上找，ppt命名为2026，然后打开这个ppt，全屏展示，从第一页到最后一页，每一页间隔2秒展示这个ppt
+2026-12-21 23:39:36.217 +    0ms | [MISSION CONTRACT v37 - binding; the TASK above stays the source of truth]
+2026-12-21 23:39:36.217 +    0ms | SCOPE: do exactly what the TASK says. No extra side effects: no extra files, messages, settings or windows left changed.
+2026-12-21 23:39:36.217 +    0ms | COUNTS: 一 个工程 | 一 个简单的电 | 一 个记事本 | 10 个视频 | 一 个 | 100 个内容 | 一 个 | 两 个文件 | 一 个十分精美 | 一 页到最后一 | 一 页间隔 | 最后一 (resolve to exact identities in the memo once, then act on those only)
+2026-12-21 23:39:36.217 +    0ms | HARD CONSTRAINTS: 元器件之间的布局不要太紧密 ;; 走线不要碰到任何元器件 ;; 走线只能在元器件外部 ;; 不能从元器件内部经过
+2026-12-21 23:39:36.217 +    0ms | RISK: HIGH - declare budget before the first commit; one commit per verified identity
+2026-12-21 23:39:36.217 +    0ms | DONE ONLY WHEN: 1) the sent item is visible in the sent / chat view with the exact recipient and the exact text  2) Test-Path on the exact path is true and the size is greater than 0 (or the download list shows the file)  3) read the field back (focus: value= or b_read): it equals the requested text BEFORE pressing enter  4) the target window or page is in the foreground and its title / url matches the target  5) the result page / text for the exact query is on screen; quote it in evidence  (verify each against the CURRENT observation; evidence = what you saw)
+2026-12-21 23:39:36.217 +    0ms | IF BLOCKED OR AMBIGUOUS: use ask; never guess a target. KNOWN AMBIGUITY: vague reference without an exact target.
+2026-12-21 23:39:36.263 +   46ms |   [cu90] 这个任务提到嘉立创EDA并要求画图,但引擎没有把它交给 EDA 专用流程(EDA-Intent=False):文本里别的部分有 介绍/下载/教程/怎么/如何/注册 之类的词,或它是会被拆分的长任务。没走专用流程就只能用网页点击,画布上没有可点的元素,又慢又容易卡住。办法:把 EDA 部分单独发一条(以  eda:  开头)。
+2026-12-21 23:39:36.281 +   18ms |   [master] 没有可用的从机:这个任务由主机自己执行(一个一个做;从机一连上,下一个任务起主机只分配和监控)。
+2026-12-21 23:39:36.347 +   66ms |   [chain] 长任务拆成 9 个步骤,做完一步、核对一步,再做下一步(接着上次:前 0 步已完成,从第 1 步继续)  (/chain 查看,CU80=off 关闭)
+2026-12-21 23:39:36.353 +    5ms |     1. 先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路...   [EDA 专用流程]
+2026-12-21 23:39:36.359 +    6ms |     2. 新建一个记事本，输入2026/12/07，命名为bzm，保存在桌面
+2026-12-21 23:39:36.364 +    5ms |     3. 打开浏览器，进入百度，搜索Deepseek，让ai介绍一下江门
+2026-12-21 23:39:36.367 +    4ms |     4. 进入抖音，搜索江门，我需要视频时长小于30秒的，点开第10个视频，总结这个视频的...
+2026-12-21 23:39:36.372 +    5ms |     5. 你根据ai的回复和视频总结帮我制作一个ppt，要求图文并茂，做好ppt后命名为P...
+2026-12-21 23:39:36.376 +    3ms |     6. 进入知网，搜索ai，点开第100个内容，总结知网的内容，制作一个work文档，命...
+2026-12-21 23:39:36.379 +    4ms |     7. 把这两个文件，通过QQ邮箱发送给bizuming@outlook.com，并提醒...
+2026-12-21 23:39:36.383 +    4ms |     8. 打开桌面上的P20240304001+毕祖铭+基于Kaggle部署的语音克隆+自...
+2026-12-21 23:39:36.387 +    4ms |     9. 打开这个ppt，全屏展示，从第一页到最后一页，每一页间隔2秒展示这个ppt
+2026-12-21 23:39:36.414 +   27ms |   [chain 1/9] 先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路...
+2026-12-21 23:39:36.434 +   20ms |   [eda] 嘉立创EDA job: 先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路原理图和PCB，PCB布线的时候用到顶层和底层布线，电路原理图严格按照规范，PCB绘制的时候板框可以更大，元器件之间的布局不要太紧密，走线不要碰到任何元器件，走...
+2026-12-21 23:39:36.444 +   10ms |   [eda] BROWSER MODE: 嘉立创EDA 专业版 runs in your web browser; the desktop client and its command-line client are NOT started or used (CU49_BROWSER=off switches this off).
+2026-12-21 23:39:37.696 + 1252ms |   [eda] browser: Baidu search "嘉立创EDA专业版" opened (https://www.baidu.com/s?wd=%E5%98%89%E7%AB%8B%E5%88%9BEDA%E4%B8%93%E4%B8%9A%E7%89%88)
+2026-12-21 23:39:40.953 + 3256ms |   [eda] browser mode - opening the 嘉立创EDA 专业版 web editor in your browser: https://pro.lceda.cn/editor
+2026-12-21 23:39:45.478 + 4526ms |   [eda] connected through the bridge (port 49620, windows 1, cu47-tcp)
+2026-12-21 23:39:45.483 +    4ms |   [eda] plan: Simple 5V LED blinker: NE555 astable oscillator driving an LED through a current-limiting resistor. Supply 5V (VCC/GND), 2-layer PCB, board 60x40 mm with genero...  parts=7 nets=6
+2026-12-21 23:39:45.487 +    5ms |   [eda] new project ...
+2026-12-21 23:39:54.558 + 9071ms |   [eda] project ready
+2026-12-21 23:39:54.563 +    4ms |   [eda] waiting until the editor is stable after opening the project ...
+2026-12-21 23:39:55.819 + 1257ms |   [eda] after opening the project: editor stable (answered in 2 ms, 1 s)
+2026-12-21 23:39:55.842 +   22ms |   [eda] building the schematic from the plan (7 parts, 6 nets), part by part ...
+2026-12-21 23:39:55.870 +   28ms |   [eda] before the first part: editor stable (answered in 3 ms, 0 s)
+2026-12-21 23:39:58.634 + 2764ms |         U1  NE555 [C504549]  8 pins  (2.1 s)
+2026-12-21 23:40:00.148 + 1514ms |         R1  0603WAF1002T5E [C25804]  2 pins  (1.5 s)
+2026-12-21 23:40:02.480 + 2333ms |         R2  QR0603F47K0P05Z [C176147]  2 pins  (2.3 s)
+2026-12-21 23:40:04.404 + 1923ms |         R3  0603WAF3300T5E [C23138]  2 pins  (1.8 s)
+2026-12-21 23:40:06.128 + 1725ms |         C1  CL10A106KP8NNNC [C19702]  2 pins  (1.7 s)
+2026-12-21 23:40:08.140 + 2012ms |         C2  CC0603KRX7R9BB104 [C14663]  2 pins  (1.9 s)
+2026-12-21 23:40:11.149 + 3008ms |         D1  KT-0603R [C2286]  2 pins  (2.9 s)
+2026-12-21 23:40:11.167 +   19ms |   [eda] 3 of 19 pin references do not match the real pins of the placed parts - re-mapping the nets from the real pin tables (1 model call) ...
+2026-12-21 23:40:11.804 +  637ms |   [eda] nets re-mapped from the real pin tables: 19 valid pin references in 6 nets (was 16 valid of 19).
+2026-12-21 23:40:13.107 + 1303ms |         net VCC  4 pins
+2026-12-21 23:40:14.934 + 1827ms |         net GND  4 pins
+2026-12-21 23:40:14.967 +   32ms |         net U1.THR  4 pins
+2026-12-21 23:40:15.009 +   42ms |         net U1.DIS  3 pins
+2026-12-21 23:40:15.047 +   39ms |         net U1.OUT  2 pins
+2026-12-21 23:40:15.082 +   34ms |         net LED_A  2 pins
+2026-12-21 23:40:15.090 +    9ms |   [eda] checking the netlist (waits for the canvas to settle - EDA refreshes it about 1 s after a write) ...
+2026-12-21 23:40:17.780 + 2690ms |   [eda] schematic built and verified against the netlist (7/7 parts)
+2026-12-21 23:40:17.784 +    4ms |   [eda] PCB: import the schematic, lay the parts out inside the board outline, then click the editor auto-router (布线 -> 自动布线), DRC ...
+2026-12-21 23:40:19.097 + 1313ms |   [eda] CU79 preflight: editor stable (answered in 3 ms, 1 s)
+2026-12-21 23:40:29.686 +10588ms |   [eda] CU 90.0: the first router left the board without copper (CU79: check board before retry. incomplete pads or outline) - running the two-layer router (top + bottom, verified before drawing).
+2026-12-21 23:40:29.714 +   28ms |   [eda] CU 90.0: not drawn - no board outline on layer 11 - draw the outline first (H.pcbOutline) (plan / nets, clearance  mil,  ms)
+2026-12-21 23:40:29.717 +    3ms |   [eda] PCB stage: routed 0 connection(s), 99 left to finish
+2026-12-21 23:40:31.448 + 1731ms |   [eda 1] 原理图已建好，现在补上U1.5(CONT)去耦电容连接并检查网表。
+2026-12-21 23:40:31.767 +  320ms |         ok  {"placed":[],"stub":{"net":"GND","keys":[],"errors":["U1.5: part U1 is not on the sheet"],"warnings":[]},"nets":["error","raw"]}
+2026-12-21 23:40:33.082 + 1315ms |   [eda 2] 检查当前文档与原理图状态，确认元件是否仍在页面上。
+2026-12-21 23:40:33.095 +   12ms |         ok  {"doc":3,"placed":[],"nets":{"error":"no nets parsed from the netlist","raw":""}}
+2026-12-21 23:40:33.968 +  874ms |   [eda 3] 检查当前文档与工程状态，确认原理图是否已保存。
+2026-12-21 23:40:33.981 +   13ms |         err Cannot read properties of undefined (reading 'getAllProjectsInfo')
+2026-12-21 23:40:34.968 +  987ms |   [eda 4] 检查当前工程与文档状态，确认原理图页面是否已打开。
+2026-12-21 23:40:34.983 +   15ms |         err Cannot read properties of undefined (reading 'getCurrentProjectInfo')
+2026-12-21 23:40:35.649 +  665ms |   [eda 5] 检查当前文档与工程状态，确认原理图是否已保存。
+2026-12-21 23:40:35.662 +   14ms |         err Cannot read properties of undefined (reading 'getCurrentProjectInfo')
+2026-12-21 23:40:36.867 + 1205ms |   [eda 6] 检查当前工程与文档状态，确认原理图是否已保存。
+2026-12-21 23:40:36.879 +   12ms |         err Cannot read properties of undefined (reading 'getCurrentProjectInfo')
+2026-12-21 23:40:37.870 +  990ms |   [eda 7] 检查当前文档与工程状态，确认原理图是否已保存。
+2026-12-21 23:40:38.667 +  798ms |   [eda 8] 检查当前文档与工程状态，确认原理图是否已保存。
+2026-12-21 23:40:39.516 +  849ms |   [eda 9] 先查看当前工程与文档状态，确认原理图是否已保存。
+2026-12-21 23:40:39.537 +   20ms |         ok  {"doc":3,"placed":[],"nets":{"error":"no nets parsed from the netlist","raw":""}}
+2026-12-21 23:40:40.496 +  960ms |   [eda 10] 检查当前文档与工程状态，确认原理图是否已保存。
+2026-12-21 23:40:40.512 +   16ms |         err Cannot read properties of undefined (reading 'getCurrentProjectInfo')
+2026-12-21 23:40:41.463 +  951ms |   [eda 11] 先查看当前工程与文档状态，确认原理图是否已保存。
+2026-12-21 23:40:41.473 +    9ms |         ok  {"doc":3,"keys":[],"p":[]}
+2026-12-21 23:40:42.345 +  873ms |   [eda 12] 当前文档是PCB，先切回原理图核对已放置元件。
+2026-12-21 23:40:42.359 +   14ms |         ok  {"doc":3,"where":{"project":{"itemType":"Project","uuid":"53bcd707f2504eb8bf66e92b402e075c","friendlyName":"简易LED闪烁电路","name":"bizuming/简易LED闪烁电路","te...
+2026-12-21 23:40:43.488 + 1129ms |   [eda 13] 当前在PCB文档，先切回原理图页核对网表。
+2026-12-21 23:40:44.488 +  999ms |         ok  {"doc":1,"placed":[{"ref":"U1","id":"cdd52c3baa581253","pins":"8:VCC 7:DISCH 6:THRES 5:CONT 4:RESET 3:OUT 2:TRIG 1:GND"},{"ref":"R1","id":"d3a076cd462...
+2026-12-21 23:40:45.682 + 1194ms |   [eda 14] 原理图网表已确认完整，现在切换到PCB并导入器件。
+2026-12-21 23:40:46.777 + 1096ms |         err CU 76.0: this board is FROZEN - its first layout and routing are final. Layout, routing, import, auto-router and every edit of parts / tracks / vias / outline are blocked...
+2026-12-21 23:40:48.562 + 1785ms |   [eda 15] 原理图已完成并验证；PCB 已冻结，我先检查 PCB 当前状态。
+2026-12-21 23:40:48.577 +   15ms |         ok  {"doc":3,"pcb":{"uuid":"213a2449adeb86be","name":"PCB1"},"keys":["itemType","name","schematic","pcb","parentProjectUuid"]}
+2026-12-21 23:40:49.456 +  878ms |   [eda 16] PCB 文档已打开，先检查当前 PCB 状态与可用接口。
+2026-12-21 23:40:50.222 +  767ms |         ok  {"doc":3,"placed":[],"pads":[{"id":"74b6e58f731e63fc","ref":"C1","x":730,"y":740,"rot":0,"pads":[{"n":"2","x":757.6,"y":740,"net":"GND","w":31.5,"h":3...
+2026-12-21 23:40:51.159 +  936ms |   [eda 17] PCB 已冻结，先检查当前板框、走线与未布通网络。
+2026-12-21 23:40:52.712 + 1554ms |         ok  {"doc":3,"pads":[{"ref":"C1","x":730,"y":740},{"ref":"C2","x":1170,"y":750},{"ref":"D1","x":1625,"y":810},{"ref":"R1","x":540,"y":1510},{"ref":"R2","x...
+2026-12-21 23:40:53.698 +  986ms |   [eda 18] PCB 已冻结且无走线，先尝试铺铜并检查连通性。
+2026-12-21 23:40:55.873 + 2175ms |         ok  {"r":{"ok":false,"frozen":true,"error":"CU79 read only"},"chk":{"tracks":0,"vias":0,"top":0,"bottom":0,"violations":0,"sample":[],"pours":0,"openNets"...
+2026-12-21 23:40:57.830 + 1957ms |   [eda 20] PCB 已冻结且无走线，先尝试导出原理图与PCB文件。
+2026-12-21 23:41:09.880 +12049ms |         ok  {"r":{"files":["简易LED闪烁电路.epro2","简易LED闪烁电路_schematic.pdf","简易LED闪烁电路_Gerber","简易LED闪烁电路_PCB.pdf","简易LED闪烁电路_BOM.xlsx"],"errs":[]}}
+2026-12-21 23:41:10.856 +  976ms |   [eda 21] 导出已完成；PCB 因冻结规则无法布线，现检查导出文件并尝试邮件发送。
+2026-12-21 23:41:21.894 +11039ms |         ok  {"files":["简易LED闪烁电路.epro2","简易LED闪烁电路_schematic.pdf","简易LED闪烁电路_Gerber","简易LED闪烁电路_PCB.pdf","简易LED闪烁电路_BOM.xlsx"],"errs":[],"openNets":["GND","U1.THR...
+2026-12-21 23:41:23.436 + 1542ms |   [eda 22] PCB 已冻结且 0 走线，6 个网络未布通；导出文件已生成，但无法通过 API 操作浏览器 QQ 邮箱。
+2026-12-21 23:41:23.442 +    5ms |   [eda] FAILED: 原理图已完成并验证（VCC/GND/U1.DIS/U1.THR/U1.OUT/LED_A，U1.5 CONT 已接 GND）。PCB 已布局但被 CU79 冻结，无法自动布线或铺铜，当前 0 走线、6 个网络未布通，DRC 未通过。已导出工程、原理图 PDF、PCB PDF、Gerber 和 BOM，但无法通过 API 操作浏览器 QQ 邮箱发送给 bizuming@outlook.com。
+2026-12-21 23:41:23.484 +   43ms | NOT FINISHED: 第 1/9 步没有完成 [先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路...] - ended without a DONE summary: [eda 21] 导出已完成；PCB 因冻结规则无法布线，现检查导出文件并尝试邮件发送。 | ok  {"files":["简易LED闪烁电路.epro2","简易LED闪烁电路_schematic.pdf","简易LED闪烁电路_Gerber","简易LED闪烁电路_PCB.pdf","简易LED闪烁电路_BOM.xlsx"],"errs":[],"openNets":["GND","U1.THR... | [eda 22] PCB 已冻结且 0 走线，6 个网络未布通；导出文件已生成，但无法通过 API 操作浏览器 QQ 邮箱。 | [eda] FAILED: 原理图已完成并验证（VCC/GND/U1.DIS/U1.THR/U1.OUT/LED_A，U1.5 CONT 已接 GND）。PCB 已布局但被 CU79 冻结，无法自...  前面 0 步已完成并保存;同一个任务再发一次(或 /chain resume)从这一步继续。(EDA 步骤不会自动重跑,以免重复建工程;再发一次才会重新开始这一步)
