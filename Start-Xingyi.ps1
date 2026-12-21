@@ -1,4 +1,5 @@
 #requires -Version 7.4
+# 星驿 Xingyi · CU 78.0 rev2 网页启动器（rev2 = 78.0 + 修复梯度不再被“零进展一轮”截断（78.0 的 10→8→7、77.0 的 10→13→16 现在会走完）+ 重画的走线沿用被替换走线的原线宽（不再被抬到 10 / 压到 16）+ 超时如实报告；引擎、其余各层、所有界面文字与命令一个字节没动；CU78=off 仍是精确的 77.0）
 # 星驿 Xingyi · CU 78.0 网页启动器（78.0 = 77.0 + 走线不穿元器件本体：PCB 阶段之后精确检查每一段走线，只重画从器件本体里穿过的那几段，第一版布局和其余正确走线一个字节不动；CU78=off 即精确的 77.0）
 # 星驿 Xingyi · CU 77.0 网页启动器（77.0 = 76.0 rev2 + EDA 任务（原理图 + PCB）不再有步数限制 + DRC 之后只修点名的那一小部分连线，第一版布局和其余正确走线一个字节不动；CU77=off 即精确的 76.0）
 # 星驿 Xingyi · CU 76.0 rev2 网页启动器
@@ -8293,7 +8294,7 @@ function XY77-Repair($r) {
         $rep += ('repair round ' + $round + ' (clearance ' + $cl + '): source=' + [string]$rr.source + '; re-routed ' + $nf + ', connected ' + $nc + ', unresolved ' + $nu + '; removed ' + [int]$rr.removed + ' track(s) / ' + [int]$rr.removedVias + ' via(s), added ' + [int]$rr.added + ' track(s) / ' + [int]$rr.addedVias + ' via(s)' + $(if ($rr.rolledBack) { '; ROLLED BACK' } else { '' }))
         if ($nu) { $rep += ('unresolved: ' + (CU-Cut ((@($rr.unresolved) | ForEach-Object { [string]$_.net + ': ' + [string]$_.why }) -join ' // ') 360)) }
         $unres = $nu
-        if (-not $rr.changed) { break }
+        if (-not $rr.changed) { if ($nu -eq 0) { break }; continue }
         $any = $true; $fixed += $nf; $conn += $nc
         if ($rr.verdict -and -not ($rr.verdict.partsSame -eq $true -and $rr.verdict.othersSame -eq $true)) { $allSame = $false }
         CU-Say ('  [eda] CU77: 第 ' + $round + ' 轮 - 只重画了 ' + $nf + ' 处违规走线、补了 ' + $nc + ' 处断开的连线(删 ' + [int]$rr.removed + ' 段 / 加 ' + [int]$rr.added + ' 段);其余走线、过孔、器件核对无变化: ' + $(if ($rr.verdict -and $rr.verdict.partsSame -eq $true -and $rr.verdict.othersSame -eq $true) { '是' } else { '否(见报告)' })) $(if ($allSame) { 'Green' } else { 'Red' })
@@ -8416,8 +8417,9 @@ function CU77-SelfTest {
         & $t 'stage: the repair call names H.pcbPads, the open net and a clearance - and NO layout / route / import / clear / auto-router / pour call is ever made' (@($f.codes | Where-Object { $_ -match "p77Repair\(\{use:\[H\.pcbPads\],clearance:10,open:\['SDA'\]\}\)" }).Count -eq 1 -and $bad.Count -eq 0) ($f.codes -join ' || ')
         $f.codes.Clear(); $f.checks.Enqueue($dirty); $f.reps.Enqueue('{"ok":false,"changed":true,"fixed":[{"net":"SCL"}],"connected":[],"unresolved":[{"net":"SDA","why":"no clear path"}],"removed":1,"added":3,"verdict":{"partsSame":true,"othersSame":true}}'); $f.checks.Enqueue($dirty)
         $f.reps.Enqueue('{"ok":false,"changed":false,"fixed":[],"connected":[],"unresolved":[{"net":"SDA","why":"no clear path"}],"removed":0,"added":0,"verdict":{"partsSame":true,"othersSame":true}}')
+        $f.reps.Enqueue('{"ok":false,"changed":false,"fixed":[],"connected":[],"unresolved":[{"net":"SDA","why":"no clear path"}],"removed":0,"added":0,"verdict":{"partsSame":true,"othersSame":true}}')
         $s = XY77-Repair $before
-        & $t 'stage: something stays unresolved -> NOT clean, says what is left, never loops (a round that changes nothing ends it)' ($s.ok -eq $false -and $s.note -match 'unresolved: SDA: no clear path' -and $s.note -match 'NOT CLEAN after the surgical repair' -and @($f.codes | Where-Object { $_ -match 'p77Repair' }).Count -eq 2) $s.note
+        & $t 'stage: something stays unresolved -> NOT clean, says what is left, never loops (the clearance ladder 10 -> 13 -> 16 is walked once, then it ends)' ($s.ok -eq $false -and $s.note -match 'unresolved: SDA: no clear path' -and $s.note -match 'NOT CLEAN after the surgical repair' -and @($f.codes | Where-Object { $_ -match 'p77Repair' }).Count -eq 3) $s.note
         $f.codes.Clear(); $f.checks.Enqueue($dirty); $f.checks.Enqueue($dirty); $f.checks.Enqueue($dirty); $f.checks.Enqueue($dirty)
         1..3 | ForEach-Object { $f.reps.Enqueue('{"ok":true,"changed":true,"fixed":[{"net":"X"}],"connected":[],"unresolved":[],"removed":1,"added":1,"verdict":{"partsSame":true,"othersSame":true}}') }
         $s = XY77-Repair $before
@@ -8481,6 +8483,12 @@ $xyL78 = @'
 #      Proof inside the page: after = before - removed + added (tracks, vias, part positions); a failed create is rolled back.
 #   C. EDA-PcbStage (after the 77.0 stage): check; if something goes through a body, up to 3 repair rounds; then the same checks decide. A clean board is returned untouched.
 #   D. Prompt rules for the model: H.p78Check / H.p78Fix are the only tools for this, never move parts, never re-route the board.
+# rev2 (found by running the real stage against scripted editor answers and the engine fake editor with random detours through part bodies):
+#   (a) the clearance ladder stopped at the first round that changed nothing (78.0: 10 -> 8 -> 7, 77.0: 10 -> 13 -> 16), so a board where clearance 10 repaired NOTHING never got the other rungs;
+#       now a round without progress goes on to the next rung when something is still unresolved (a clean answer still ends it at once).
+#   (b) the new copper got width max(10, min(old, 16)): a 6 mil track was widened to 10 (and often had no path then), a 20 mil power track was cut to 16;
+#       now it keeps the width of the tracks it replaces (4 .. 24 mil).
+#   (c) a search stopped by the time budget was reported as "no path"; now it says so, and the next round tries again.
 # Switches: CU78=off (nothing loaded = exactly 77.0) | CU78_FIX=off (no check / no repair) | CU78_STRICT=off (leftovers are advisory, the result is not turned into "not clean")
 #           CU78_SIDES=both (bodies block both layers).   Commands: /cu78  /test78
 # Languages, said plainly: PowerShell (stage, switches, self-test) + JavaScript (check, router, proof - the same text runs in the editor page, in Node against the engine's fake editor
@@ -8763,7 +8771,7 @@ c2={};Object.keys(cfg).forEach(function(k){c2[k]=cfg[k];});c2.margin=margins[mi]
 for(ti=0;ti<tries.length&&!res;ti++){
 if(cfg.deadline&&Date.now()>cfg.deadline){break;}
 res=route(M,B,BD,net,[bp.A.x,bp.A.y],tries[ti][0],[bp.C.x,bp.C.y],tries[ti][1],w,c2);}}}
-if(!res){return {why:'no path around the component bodies and the other copper near '+r1(bp.A.x)+','+r1(bp.A.y)};}
+if(!res){if(cfg.deadline&&Date.now()>cfg.deadline){return {why:'time budget used up before a path was found near '+r1(bp.A.x)+','+r1(bp.A.y)+' (the next round tries again)'};}return {why:'no path around the component bodies and the other copper near '+r1(bp.A.x)+','+r1(bp.A.y)};}
 res.from=[r1(bp.A.x),r1(bp.A.y)];res.to=[r1(bp.C.x),r1(bp.C.y)];
 return res;};
 
@@ -8845,7 +8853,7 @@ before0.forEach(function(c,ci){c.forEach(function(it){owner.set(ky(it),ci);});})
 vs.forEach(function(v){M.segs[v.i].dead=true;});
 var after0=comps(netItems(M,net)),groups={};
 after0.forEach(function(c){if(!c.some(function(it){return it.t==='p';})){return;}var oc=owner.get(ky(c[0]));(groups[oc]=groups[oc]||[]).push(c);});
-var w=10;vs.forEach(function(v){w=Math.max(w,Math.min(M.segs[v.i].w,16));});
+var w=0;vs.forEach(function(v){w=Math.max(w,M.segs[v.i].w);});w=Math.max(4,Math.min(w||10,24));
 var mine=[],mineV=[],failed='';
 Object.keys(groups).forEach(function(k){
 var gl=groups[k];
@@ -8944,6 +8952,7 @@ store.lines=store.lines.filter(l=>l.id!==sig.id).concat(rogue);
 const c1=await H2.p78Check({});
 ck('check: the detour through the body of '+victim.c.ref+' is found',c1.count>c0.count&&c1.violations.some(v=>v.part===victim.c.ref&&(v.id==='rg1'||v.id==='rg2')),c0.count+' -> '+c1.count);
 const othersBefore=store.lines.filter(l=>l.id!=='rg1'&&l.id!=='rg2').map(lineKey).sort(),partsBefore=partsKey(),viasBefore=store.vias.length;
+const flagged=new Set(c1.violations.map(v=>v.id)),keepBefore=store.lines.filter(l=>!flagged.has(l.id)).map(l=>l.id+'|'+lineKey(l));
 const blocked=await eda.pcb_PrimitiveLine.create('X',1,0,0,10,10,10).then(()=>false,(e)=>/FROZEN/.test(String(e&&e.message)));
 ck('frozen: a raw track create is blocked by the 76.0 guard before the fix',blocked===true);
 const rl=await H2.pcbLayout({w:90,h:70,force:true});
@@ -8954,7 +8963,8 @@ ck('fix: both rogue segments are gone',!store.lines.some(l=>l.id==='rg1'||l.id==
 const c2=await H2.p78Check({});
 ck('fix: an independent read-back finds 0 tracks through a component body',c2.count===0&&c2.ok===true,'count '+c2.count);
 const nowKeys=store.lines.map(lineKey);
-ck('fix: EVERY other track is still there, byte for byte',othersBefore.filter(k=>true).every(k=>nowKeys.includes(k))||R.removed>2,'verdict '+JSON.stringify(R.verdict));
+const nowIdKeys=store.lines.map(l=>l.id+'|'+lineKey(l));
+ck('fix: EVERY track that was not flagged is still there, same id, same coordinates, same width',keepBefore.length>200&&keepBefore.every(k=>nowIdKeys.includes(k)),keepBefore.length+' kept, verdict '+JSON.stringify(R.verdict));
 ck('fix: proof inside the page: after = before - removed + added (tracks, vias)',R.verdict&&R.verdict.othersSame===true);
 ck('fix: no part moved',partsKey()===partsBefore&&R.verdict.partsSame===true);
 const chk2=await H2.pcbCheck();
@@ -8967,6 +8977,16 @@ const R2=await H2.p78Fix({clearance:10});
 ck('idempotent: a second fix changes nothing (no creates, no deletes)',R2.ok&&!R2.changed&&JSON.stringify(store.lines.map(lineKey))===snapLines&&store.vias.length===snapVias);
 const R3=await H2.p78Fix({clearance:10,dry:true});
 ck('dry: dry mode never writes',R3.ok&&JSON.stringify(store.lines.map(lineKey))===snapLines);
+const sig2=store.lines.filter(l=>l.layer===1&&l.net!==sig.net&&!/GND|VCC|3V3/.test(l.net)&&Math.hypot(l.x2-l.x1,l.y2-l.y1)>=60&&Math.hypot(l.x2-l.x1,l.y2-l.y1)<=500)[0];
+let victim2=null,bestD2=1e18;
+if(sig2){for(const c of cs){if(c.pads.some(p=>p.net===sig2.net))continue;const b=boxOf(c);if(b.x1-b.x0<60||b.y1-b.y0<30)continue;const d=Math.hypot(b.cx-(sig2.x1+sig2.x2)/2,b.cy-(sig2.y1+sig2.y2)/2);if(d<bestD2&&d<1500){bestD2=d;victim2={c,b}}}}
+if(sig2&&victim2){
+const idsBefore2=new Set(store.lines.map(l=>l.id));
+store.lines=store.lines.filter(l=>l.id!==sig2.id).concat([{id:'rn1',net:sig2.net,layer:1,x1:sig2.x1,y1:sig2.y1,x2:victim2.b.cx,y2:victim2.b.cy,w:6},{id:'rn2',net:sig2.net,layer:1,x1:victim2.b.cx,y1:victim2.b.cy,x2:sig2.x2,y2:sig2.y2,w:6}]);
+const R4=await H2.p78Fix({clearance:10});
+const mine2=store.lines.filter(l=>l.net===sig2.net&&!idsBefore2.has(l.id));
+ck('width: a 6 mil track that goes through a body is replaced by 6 mil copper (not widened to 10)',R4.ok&&R4.changed&&mine2.length>0&&mine2.every(l=>l.w===6),R4.ok+' new '+mine2.length+' widths '+mine2.map(l=>l.w).filter((x,i,a)=>a.indexOf(x)===i).join('/')+' '+JSON.stringify(R4.unresolved));
+}
 const H3=call(true);
 const pl=await H3.p78Route({bodies:true});
 ck('planner: routes every net of the 20-part board around the bodies (dry plan)',pl&&pl.segs&&pl.segs.length>50,pl.failed?('failed '+pl.failed.length+' '+JSON.stringify(pl.failed.slice(0,3))):pl.error);
@@ -9040,7 +9060,7 @@ function XY78-Stage($r) {
         $nf = @($rr.fixed).Count; $nu = @($rr.unresolved).Count; $left = [int]$rr.remaining; $unres = $nu
         $rep += ('fix round ' + $round + ' (clearance ' + $cl + '): re-routed ' + $nf + ' net(s); removed ' + [int]$rr.removed + ' track(s), added ' + [int]$rr.added + ' track(s) / ' + [int]$rr.addedVias + ' via(s); still through a body: ' + $left + $(if ($rr.rolledBack) { '; ROLLED BACK' } else { '' }))
         if ($nu) { $rep += ('unresolved: ' + (CU-Cut ((@($rr.unresolved) | ForEach-Object { [string]$_.net + ': ' + [string]$_.why }) -join ' // ') 360)) }
-        if (-not $rr.changed) { break }
+        if (-not $rr.changed) { if ($nu -eq 0) { break }; continue }
         $any = $true; $fixed += $nf
         if ($rr.verdict -and -not ($rr.verdict.partsSame -eq $true -and $rr.verdict.othersSame -eq $true)) { $allSame = $false }
         CU-Say ('  [eda] CU78: 第 ' + $round + ' 轮 - 重画了 ' + $nf + ' 个网络的穿体走线(删 ' + [int]$rr.removed + ' 段 / 加 ' + [int]$rr.added + ' 段);其余走线、过孔、器件核对无变化: ' + $(if ($rr.verdict -and $rr.verdict.partsSame -eq $true -and $rr.verdict.othersSame -eq $true) { '是' } else { '否(见报告)' }) + ';还剩 ' + $left + ' 段') $(if ($allSame) { 'Green' } else { 'Red' })
@@ -9160,12 +9180,18 @@ function CU78-SelfTest {
         $f.codes.Clear(); $f.q.check.Enqueue($dirty)
         $f.q.fix.Enqueue('{"ok":false,"changed":true,"fixed":[{"net":"NRST"}],"unresolved":[{"net":"GND","why":"no path around the component bodies","tracks":2}],"removed":1,"added":3,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
         $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"no path around the component bodies","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
+        $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"no path around the component bodies","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
         $f.q.p52.Enqueue($p52ok)
         $s = XY78-Stage $before
-        & $t 'stage: something stays unresolved -> NOT clean, names the net, never loops (a round that changes nothing ends it)' ($s.ok -eq $false -and $s.note -match 'unresolved: GND: no path' -and $s.note -match 'NOT CLEAN' -and @($f.codes | Where-Object { $_ -match 'p78Fix' }).Count -eq 2)
+        & $t 'stage: something stays unresolved -> NOT clean, names the net, never loops (the clearance ladder 10 -> 8 -> 7 is walked once, then it ends)' ($s.ok -eq $false -and $s.note -match 'unresolved: GND: no path' -and $s.note -match 'NOT CLEAN' -and @($f.codes | Where-Object { $_ -match 'p78Fix' }).Count -eq 3 -and @($f.codes | Where-Object { $_ -match 'p78Fix' })[-1] -match 'clearance:7')
+        $f.codes.Clear(); $f.q.check.Enqueue($dirty)
+        $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"no path around the component bodies","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
+        $f.q.fix.Enqueue($fixOk); $f.q.p52.Enqueue($p52ok)
+        $s = XY78-Stage ( @{ ok = $true; note = 'clean 77'; routed = 261; unrouted = 0; router = 'editor auto-router (job API)'; drc = $true } )
+        & $t 'ladder: nothing could be repaired at clearance 10 -> the stage still tries 8 and that repairs it (a round without progress no longer ends the ladder)' ($s.ok -eq $true -and @($f.codes | Where-Object { $_ -match 'p78Fix' }).Count -eq 2 -and $f.codes[1] -match 'clearance:10' -and $f.codes[2] -match 'clearance:8')
         $env:CU78_STRICT = 'off'
         $f.codes.Clear(); $f.q.check.Enqueue($dirty)
-        $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"x","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}')
+        1..3 | ForEach-Object { $f.q.fix.Enqueue('{"ok":false,"changed":false,"fixed":[],"unresolved":[{"net":"GND","why":"x","tracks":2}],"removed":0,"added":0,"remaining":2,"verdict":{"partsSame":true,"othersSame":true}}') }
         $s = XY78-Stage $before
         & $t 'switch: CU78_STRICT=off -> leftovers are advisory, the earlier ok stays' ($s.ok -eq $true -and $s.note -match 'NOT changed by CU78')
         $env:CU78_STRICT = $null
@@ -9202,7 +9228,7 @@ function CU78-SelfTest {
     }
     return (& $fin)
 }
-Write-Host ('  CU 78.0 no track through a component body: ' + $(if (-not $script:C78.On) { 'off (CU78=off, same as 77.0)' } else { 'on - after the PCB stage every track is checked against the bodies of the parts; only the tracks that go through a body are re-routed around it, the first layout and every other correct track stay exactly as they are' }) + '   (/cu78, /test78, CU78=off)') -ForegroundColor Cyan
+Write-Host ('  CU 78.0 rev2 no track through a component body: ' + $(if (-not $script:C78.On) { 'off (CU78=off, same as 77.0)' } else { 'on - after the PCB stage every track is checked against the bodies of the parts; only the tracks that go through a body are re-routed around it, the first layout and every other correct track stay exactly as they are' }) + '   (/cu78, /test78, CU78=off)') -ForegroundColor Cyan
 '@
 
 $xyL70 = @'
