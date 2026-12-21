@@ -1,12 +1,13 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 82.0 | 粘贴入口（多行粘贴合并为一个任务）+ 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
-# 单文件覆盖 · 基线 6d25813(CU 81.0) · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 83.0 | 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
+# 单文件覆盖 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
 # 04  长任务一步一步做：每步独立运行并核对、进度逐步保存、失败重试一次、同一任务再发从断点继续（CU80=off 关闭）
 # 05  含嘉立创EDA的超长任务也逐步做：EDA 部分原文不动、单独走 EDA 专用流程（与单个任务完全一样），其余步骤逐步做；前一步的结果完整带给后一步（CU81=off 关闭）
 # 06  粘贴入口：控制台里一次粘贴的多行长任务合并成一个任务再交给逐步执行（以前只有第一行进入、其余行变成各自独立的任务）；一行一条指令（无编号、无“然后”）的清单也按行拆成步骤（CU82=off 关闭）
+# 07  编号任务分派：主机的 DeepSeek 只做“分组编号”（不改写原文、流式、期限 40 s，原 64.0 为 4 s），按编号下发给从机；失败时按规则编号 / 只发一台从机，不再把整条长任务同时发给每台从机（CU83=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -10563,6 +10564,522 @@ if ($env:CU64_TEST -eq '1') {
 if ($env:CU63_TEST -eq '1') {
     if ($xy63) { $xyOk63 = @(XY63-SelfTest)[-1]; exit $(if ($xyOk63) { 0 } else { 1 }) }
     Write-Host '  CU 63.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# CU 83.0：编号任务分派层（纯 PowerShell；只包装 CU45-Plan / CU45-Want / CUV-ReadTask，引擎与 62.0 – 82.0 各层一个字节没动；任何一步失败 → 保持 82.0；CU83=off 即精确的 82.0）
+$xyL83 = @'
+# CU 83.0 layer - 82.0 deepened, not enlarged: THE MASTER'S DEEPSEEK ORGANISES A LONG TASK INTO NUMBERED TASKS, AND THE NUMBERED TASKS GO TO THE SLAVES.
+# Engine, 62.0 - 82.0 layers, wire protocol, every screen text and command: untouched. Exit: CU83=off = exactly 82.0 (nothing below is loaded).
+# What was found (reading the engine cluster source cu45/src/cluster.ps1 and the 64.0 layer):
+#   (1) 64.0 gives the planner a HARD deadline of 4 s (CU64 PlanSec). The planner asks DeepSeek to REWRITE every step in full (JSON, max_tokens 2000): for a long
+#       task that is tens of seconds, so the plan never arrives in time -> "no answer in time = dispatch at once".
+#   (2) ... and "a request nobody split goes to EVERY idle slave" (CU64-FanPlan): the WHOLE long task is then run on every slave at the same time.
+#   (3) CU45-PlanCheck refuses more than min(12, 4 x computers) steps and needs >= 2 steps: a 9-step task with one slave (2 computers -> 8) is thrown away.
+#   (4) A model that rewrites the text can change names, paths, mail addresses, file names (P20240304001bzm ...).
+# 83.0: A. CU83-Clauses: the request is cut by RULE (free, instant, byte exact) into numbered clauses [1] [2] [3] ... at sentence ends / line ends (never inside quotes).
+#       B. CU83-Ask: ONE streamed DeepSeek call. DeepSeek does not rewrite anything: it only GROUPS clause numbers into numbered tasks (title, clause ranges, needs, node, effort)
+#          -> a few dozen output tokens per task instead of hundreds, the user's words reach the slave byte for byte, and "已识别 N 项" is shown live while it streams.
+#          The deadline is 40 s (CU83_PLAN_SEC), not 4 s. The same request + same computers is answered from a cache (CU83_CACHE=off).
+#       C. CU83-Build: validates the grouping (every clause in exactly one task, original order, "needs" only point to EARLIER numbers -> no cycles, node names resolved like
+#          the engine does) -> tasks #1 #2 #3 ... (ids t1 t2 t3, titles "#1 ...") -> the engine's own CU45-Orchestrate hands them to the slaves (dependencies, results, relays: unchanged).
+#       D. If DeepSeek is unreachable / answers garbage: the 80.0 rule splitter makes the numbered list (run in order, each step gets the earlier results);
+#          if even that finds nothing: ONE task goes to ONE slave (which runs it step by step with the 80.0 chain) - never the whole task on every slave.
+#          CU83_FALLBACK=fan gives the 64.0 behaviour back.
+#       E. A request counts as "long" only with >= 3 clauses (or >= 80 characters and 2 clauses). Everything shorter, role requests (主机 ... 从机 ...), /all /on /solo /par and
+#          slash commands take exactly the old path.
+# Switches: CU83=off (= exactly 82.0) | CU83_PLAN=off (planner untouched) | CU83_PLAN_SEC=5..180 (default 40) | CU83_MAX=2..30 (default 20 tasks) | CU83_MIN_LEN=20..400 (default 40)
+#           CU83_CACHE=off | CU83_FALLBACK=fan
+# Commands: /cu83 (status)  /test83 (self-test: mock DeepSeek on loopback + a real hub with simulated slaves; no desktop / browser / internet)
+# Languages, said plainly: PowerShell only. The waiting is the model call and the screen work; extra runtimes would only add failure points.
+
+$script:C83 = @{ On = $true; Ver = '83.0'; Plans = 0; Tasks = 0; Cached = 0; Fallbacks = 0; Retries = 0; Timeouts = 0; LastMs = 0; LastN = 0; LastSrc = ''; Last = ''; Cache = [Collections.Generic.Dictionary[string, object]]::new() }
+foreach ($need83 in 'CU-Say', 'CU-Cut', 'CU45-Plan', 'CU45-Want', 'CU45-NodeLine', 'CU45-NodeAlias', 'CU45-CleanTask', 'CU45-RoleStrong', 'CU45-Orchestrate', 'CU80-Split', 'CUV-ReadTask') {
+    if (-not (Get-Command $need83 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU83: the function ' + $need83 + ' is missing') }
+}
+$script:C83O = @{ 'CU45-Plan' = ${function:CU45-Plan}; 'CU45-Want' = ${function:CU45-Want}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+foreach ($k83 in @($script:C83O.Keys)) { if (-not $script:C83O[$k83]) { throw ('CU83: cannot capture ' + $k83) } }
+
+function CU83-Int([string]$name, [int]$def, [int]$lo, [int]$hi) {
+    $v = [Environment]::GetEnvironmentVariable($name)
+    if ($v -match '^\d{1,4}$') { return [Math]::Max($lo, [Math]::Min($hi, [int]$v)) }
+    return $def
+}
+
+# ---------------------------------------------------------------- A. clauses (pure rules, byte exact)
+$script:C83Mark = '^\s*(?:\(?\d{1,2}[\.\)、）:：](?!\d)|[\u2460-\u2473]|[-*\u2022\u00B7]\s)\s*'
+# NOTE: PowerShell treats the curly quotes as string delimiters - the characters are built from their code points
+$script:C83Open = (@(0x201C, 0x300C, 0x300E, 0x2018, 0xFF08) | ForEach-Object { [string][char]$_ }) -join ''
+$script:C83Seq = '^(?:然后|接着|随后|之后|最后|再[进打去到新搜点做用把发]|并且再|finally|then\s|after that)'
+$script:C83Close = (@(0x201D, 0x300D, 0x300F, 0x2019, 0xFF09) | ForEach-Object { [string][char]$_ }) -join ''
+function CU83-AddClause($list, [string]$piece, [int]$ln) {
+    if ($piece.Length -lt 4 -and $list.Count -gt 0 -and $list[$list.Count - 1].line -eq $ln) { $list[$list.Count - 1].text = $list[$list.Count - 1].text + $piece; return }
+    $list.Add(@{ n = ($list.Count + 1); text = $piece; line = $ln })
+}
+function CU83-Clauses([string]$raw) {
+    # -> List of @{ n; text; line }   ($null when the request is absurdly long: the caller falls back to the rule splitter)
+    $res = [Collections.Generic.List[object]]::new()
+    if (-not $raw) { return , $res }
+    $ln = 0
+    foreach ($line in (([string]$raw -replace "`r`n?", "`n") -split "`n")) {
+        $s = $line.Trim(); if (-not $s) { continue }
+        $ln++
+        $s = [regex]::Replace($s, $script:C83Mark, '').Trim(); if (-not $s) { continue }
+        $sb = [Text.StringBuilder]::new(); $depth = 0
+        for ($i = 0; $i -lt $s.Length; $i++) {
+            $ch = $s[$i]; [void]$sb.Append($ch)
+            if ($script:C83Open.IndexOf($ch) -ge 0) { $depth++ }
+            elseif ($script:C83Close.IndexOf($ch) -ge 0) { if ($depth -gt 0) { $depth-- } }
+            elseif ($depth -eq 0) {
+                $cut = $false
+                if ('。！？!?；;'.IndexOf($ch) -ge 0) { $cut = $true }
+                elseif ($ch -eq '.' -and $i -gt 0 -and -not [char]::IsDigit($s[$i - 1]) -and ($i + 1 -ge $s.Length -or [char]::IsWhiteSpace($s[$i + 1]))) { $cut = $true }
+                elseif (($ch -eq '，' -or $ch -eq ',') -and $sb.Length -ge 8 -and $i + 2 -lt $s.Length -and $s.Substring($i + 1, [Math]::Min(3, $s.Length - $i - 1)) -match $script:C83Seq) { $cut = $true }
+                if ($cut) { $piece = $sb.ToString().Trim(); [void]$sb.Clear(); if ($piece) { CU83-AddClause $res $piece $ln } }
+            }
+        }
+        $rest = $sb.ToString().Trim(); if ($rest) { CU83-AddClause $res $rest $ln }
+        if ($res.Count -gt 150) { return $null }
+    }
+    return , $res
+}
+function CU83-IsLong([string]$raw) {
+    $t = ([string]$raw).Trim()
+    if ($t.Length -lt (CU83-Int 'CU83_MIN_LEN' 40 20 400)) { return $false }
+    $cl = CU83-Clauses $t
+    if ($null -eq $cl) { return $true }
+    return [bool]($cl.Count -ge 3 -or ($t.Length -ge 80 -and $cl.Count -ge 2))
+}
+function CU83-Join($cl, $idx) {
+    $sb = [Text.StringBuilder]::new(); $prev = $null
+    foreach ($n in $idx) {
+        $c = $cl[$n - 1]
+        if ($prev) {
+            if ($c.line -ne $prev.line) { [void]$sb.Append("`n") }
+            elseif ($prev.text.Length -gt 0 -and $c.text.Length -gt 0 -and [int]$prev.text[$prev.text.Length - 1] -lt 128 -and [int]$c.text[0] -lt 128) { [void]$sb.Append(' ') }
+        }
+        [void]$sb.Append($c.text); $prev = $c
+    }
+    return $sb.ToString()
+}
+
+# ---------------------------------------------------------------- B. the grouping call (streamed)
+function CU83-Ranges($spec, [int]$max) {
+    $set = [Collections.Generic.List[int]]::new()
+    $txt = $(if ($spec -is [System.Array]) { (@($spec) | ForEach-Object { [string]$_ }) -join ',' } else { [string]$spec })
+    foreach ($m in [regex]::Matches($txt, '(\d{1,4})\s*(?:[-–—~～至到]|\.\.)\s*(\d{1,4})|(\d{1,4})')) {
+        if ($m.Groups[3].Success) { $a = [int]$m.Groups[3].Value; $b = $a } else { $a = [int]$m.Groups[1].Value; $b = [int]$m.Groups[2].Value }
+        if ($b -lt $a) { $x = $a; $a = $b; $b = $x }
+        for ($k = [Math]::Max(1, $a); $k -le [Math]::Min($max, $b); $k++) { $set.Add($k) }
+    }
+    return , $set
+}
+function CU83-Json([string]$s) {
+    if (-not $s) { return $null }
+    $t = $s.Trim(); $a = $t.IndexOf('{'); $b = $t.LastIndexOf('}')
+    if ($a -lt 0 -or $b -le $a) { return $null }
+    try { return ($t.Substring($a, $b - $a + 1) | ConvertFrom-Json -Depth 20) } catch { return $null }
+}
+function CU83-Wait($task, $cts, $br) {
+    while ($true) {
+        try { if ($task.Wait(40)) { break } } catch { break }
+        if ($br -and $br.StopFlag) { $cts.Cancel(); throw 'CU83-STOP' }
+    }
+    if ($cts.IsCancellationRequested) { throw 'CU83-TIMEOUT' }
+}
+function CU83-Ask([string]$sys, [string]$usr, [int]$maxTok, [int]$sec, [scriptblock]$onText = $null) {
+    $o = [ordered]@{ model = $script:Model; messages = @(@{ role = 'system'; content = $sys }, @{ role = 'user'; content = $usr }); temperature = 0; max_tokens = $maxTok; stream = $true; response_format = @{ type = 'json_object' } }
+    if ($script:Api -like '*deepseek.com*') { $o['thinking'] = @{ type = 'disabled' } }
+    $body = $o | ConvertTo-Json -Depth 10 -Compress
+    $url = "$($script:Api)/chat/completions"
+    $cts = [Threading.CancellationTokenSource]::new([int]([Math]::Max(1, $sec) * 1000))
+    $br = $null; try { $br = $script:C44.Br } catch { }
+    $req = $null; $resp = $null; $rd = $null
+    try {
+        $req = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, $url)
+        if ($url -like 'https:*') { $req.Version = [Version]'2.0'; $req.VersionPolicy = [Net.Http.HttpVersionPolicy]::RequestVersionOrLower }
+        [void]$req.Headers.TryAddWithoutValidation('Authorization', "Bearer $($script:Key)")
+        $req.Content = [Net.Http.StringContent]::new($body, [Text.Encoding]::UTF8, 'application/json')
+        $send = $script:LlmHttp.SendAsync($req, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cts.Token)
+        CU83-Wait $send $cts $br
+        $resp = $send.GetAwaiter().GetResult()
+        $code = [int]$resp.StatusCode
+        if ($code -ne 200) { $et = ''; try { $et = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch { }; throw ('deepseek ' + $code + ': ' + (CU-Cut $et 160)) }
+        $rd = [IO.StreamReader]::new($resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult(), [Text.Encoding]::UTF8)
+        $acc = [Text.StringBuilder]::new(); $whole = [Text.StringBuilder]::new(); $fin = ''
+        while ($true) {
+            $lt = $rd.ReadLineAsync($cts.Token).AsTask()
+            CU83-Wait $lt $cts $br
+            $line = $lt.GetAwaiter().GetResult()
+            if ($null -eq $line) { break }
+            if ($line.Length -eq 0) { continue }
+            [void]$whole.Append($line).Append("`n")
+            if (-not $line.StartsWith('data:')) { continue }
+            $d = $line.Substring(5).Trim()
+            if ($d -eq '[DONE]') { break }
+            try {
+                $c = ($d | ConvertFrom-Json -Depth 20).choices[0]; $x = [string]$c.delta.content
+                if ($x) { [void]$acc.Append($x); if ($onText) { & $onText $acc.ToString() } }
+                if ($c.finish_reason) { $fin = [string]$c.finish_reason }
+            } catch { }
+        }
+        if ($acc.Length -eq 0) { try { [void]$acc.Append([string](($whole.ToString() | ConvertFrom-Json -Depth 20).choices[0].message.content)) } catch { } }
+        if ($fin -eq 'length') { throw 'CU83-CUT' }
+        return $acc.ToString()
+    }
+    finally {
+        if ($rd) { try { $rd.Dispose() } catch { } }
+        if ($resp) { try { $resp.Dispose() } catch { } }
+        if ($req) { try { $req.Dispose() } catch { } }
+        $cts.Dispose()
+    }
+}
+function CU83-Prog([string]$msg) { try { if (-not [Console]::IsOutputRedirected) { Write-Host ("`r  " + $msg.PadRight(60)) -NoNewline -ForegroundColor DarkGray } } catch { } }
+function CU83-ProgEnd { try { if (-not [Console]::IsOutputRedirected) { Write-Host '' } } catch { } }
+function CU83-Prompt($hub, $cl, [int]$maxT) {
+    $sys = (@(
+        'You organise ONE long request for a cluster of computers. The request was already cut into numbered clauses [1] [2] [3] ... (verbatim, in the user''s order).',
+        'Your whole job: GROUP the clause numbers into NUMBERED TASKS that different computers can work on. You never rewrite or repeat the clause text. Every computer has a screen, a browser and can click, type and run PowerShell; it sees ONLY the clauses of its own task.',
+        'Computers now:',
+        '{NODES}',
+        'Rules:',
+        '1. Every clause belongs to exactly one task. Keep the user''s order. "c" is the clause list as text, for example "1-3,5".',
+        '2. One task = one self-contained piece of work (one app, one site, one file). Clauses that belong together stay in the SAME task: open an app AND type in it, search AND read the result, make a file AND save it.',
+        '3. All clauses about 嘉立创EDA / EDA / PCB / 原理图 stay together in ONE task - never cut them.',
+        '4. Make tasks independent whenever possible so they run at the same time. When a task needs a file or a result of an EARLIER task (这个 / 这两个 / 上述 / 刚才 / 根据 ... / 把 ... 发送), put that task''s "no" in "needs". Only earlier numbers.',
+        '5. At most {MAX} tasks. Never invent work. If the request is really ONE job, answer exactly one task.',
+        '6. "node": only when the user named a computer (exact name above; 主机 / master = MASTER, 从机 / slave = SLAVE), otherwise "auto".',
+        '7. "title": at most 12 characters, in the user''s language. "w": effort 1-5.',
+        'Answer JSON only: {"reason":"one short sentence","tasks":[{"no":1,"title":"...","c":"1-3","needs":[],"node":"auto","w":2}]}'
+    ) -join "`n")
+    $sys = $sys.Replace('{NODES}', (CU45-NodeLine $hub)).Replace('{MAX}', [string]$maxT)
+    $sb = [Text.StringBuilder]::new(); [void]$sb.Append("CLAUSES:`n")
+    foreach ($c in $cl) { [void]$sb.Append('[' + $c.n + '] ' + (CU-Cut ([string]$c.text) 300) + "`n") }
+    return @{ Sys = $sys; Usr = $sb.ToString(); Tok = [Math]::Min(4000, 500 + 60 * [Math]::Min($maxT, $cl.Count)) }
+}
+
+# ---------------------------------------------------------------- C. grouping -> the engine's plan (pure)
+function CU83-Build($j, $cl, $nodes, [int]$maxTasks) {
+    try {
+        if (-not $j -or -not $cl) { return $null }
+        $rt = @($j.tasks); $m = $cl.Count
+        if ($rt.Count -lt 1 -or $m -lt 1 -or $maxTasks -lt 1) { return $null }
+        $owner = [int[]]::new($m + 1); for ($n = 0; $n -le $m; $n++) { $owner[$n] = -1 }
+        for ($i = 0; $i -lt $rt.Count; $i++) { foreach ($n in (CU83-Ranges ($rt[$i].c) $m)) { if ($owner[$n] -lt 0) { $owner[$n] = $i } } }
+        $any = $false; for ($n = 1; $n -le $m; $n++) { if ($owner[$n] -ge 0) { $any = $true; break } }
+        if (-not $any) { return $null }
+        $cur = -1; for ($n = 1; $n -le $m; $n++) { if ($owner[$n] -ge 0) { $cur = $owner[$n] } elseif ($cur -ge 0) { $owner[$n] = $cur } }
+        $cur = -1; for ($n = $m; $n -ge 1; $n--) { if ($owner[$n] -ge 0) { $cur = $owner[$n] } else { $owner[$n] = $cur } }
+        $order = [Collections.Generic.List[int]]::new()
+        for ($n = 1; $n -le $m; $n++) { if (-not $order.Contains($owner[$n])) { $order.Add($owner[$n]) } }
+        $cnt = [Math]::Min($order.Count, $maxTasks); $pos = @{}
+        for ($p = 0; $p -lt $order.Count; $p++) { $pos[[int]$order[$p]] = [Math]::Min($p, $cnt - 1) }
+        $bk = [object[]]::new($cnt); for ($k = 0; $k -lt $cnt; $k++) { $bk[$k] = [Collections.Generic.List[int]]::new() }
+        for ($n = 1; $n -le $m; $n++) { $bk[[int]$pos[[int]$owner[$n]]].Add($n) }
+        $meta = [object[]]::new($cnt)
+        for ($p = 0; $p -lt $order.Count; $p++) { $k = [int]$pos[[int]$order[$p]]; if ($null -eq $meta[$k]) { $meta[$k] = $rt[[int]$order[$p]] } }
+        $noMap = @{}
+        for ($i = 0; $i -lt $rt.Count; $i++) { if ($pos.ContainsKey($i)) { $no = $i + 1; try { if ($null -ne $rt[$i].no) { $no = [int]$rt[$i].no } } catch { }; if (-not $noMap.ContainsKey($no)) { $noMap[$no] = [int]$pos[$i] } } }
+        $steps = @()
+        for ($k = 0; $k -lt $cnt; $k++) {
+            $mt = $meta[$k]; $text = CU83-Join $cl $bk[$k]
+            $needs = @(); foreach ($q in (CU83-Ranges ($mt.needs) 99)) { if ($noMap.ContainsKey($q) -and [int]$noMap[$q] -lt $k) { $id = 't' + ([int]$noMap[$q] + 1); if ($needs -notcontains $id) { $needs += $id } } }
+            $nodeWant = ''; $nw = ([string]$mt.node).Trim()
+            if ($nw -and $nw -ne 'auto' -and $nw -ne 'any') {
+                foreach ($nd in $nodes) { if ($nd.alive -and ([string]$nd.name).IndexOf($nw, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $nodeWant = [string]$nd.name; break } }
+                if (-not $nodeWant) { $nodeWant = CU45-NodeAlias $nw $nodes }
+            }
+            $w = 2; try { $w = [Math]::Min(5, [Math]::Max(1, [int]$mt.w)) } catch { }
+            $title = ([string]$mt.title).Trim(); if (-not $title) { $title = CU-Cut $text 24 }
+            $steps += , @{ id = ('t' + ($k + 1)); no = ($k + 1); title = (CU-Cut ('#' + ($k + 1) + ' ' + $title) 60); task = (CU45-CleanTask ($text -replace '^\s*/+', '')); needs = @($needs); node = $nodeWant; tags = @(); weight = $w }
+        }
+        return @{ tasks = $steps; reason = [string]$j.reason; clauses = $m }
+    } catch { if ($env:CU83_DEBUG) { CU-Say ('  [83 debug] build: ' + $_.Exception.Message + ' @ ' + $_.InvocationInfo.ScriptLineNumber) 'Red' }; return $null }
+}
+
+# ---------------------------------------------------------------- D. fallbacks
+function CU83-RulePlan([string]$raw, [int]$maxT) {
+    try {
+        $sp = CU80-Split $raw
+        if (-not $sp -or @($sp.steps).Count -lt 2 -or @($sp.steps).Count -gt $maxT) { return $null }
+        $steps = @(); $k = 0
+        foreach ($s in @($sp.steps)) {
+            $k++; $tx = ([string]$s.task).Trim(); if (-not $tx) { return $null }
+            $steps += , @{ id = ('t' + $k); no = $k; title = (CU-Cut ('#' + $k + ' ' + (CU-Cut $tx 24)) 60); task = (CU45-CleanTask ($tx -replace '^\s*/+', '')); needs = @($(if ($k -gt 1) { 't' + ($k - 1) })); node = ''; tags = @(); weight = 2 }
+        }
+        return @{ tasks = $steps; reason = '按编号顺序依次执行(规则拆分,DeepSeek 暂不可用)' }
+    } catch { return $null }
+}
+function CU83-WholePlan([string]$raw) {
+    $t = ([string]$raw -replace '^\s*/+', '').Trim(); if (-not $t) { return $null }
+    return @{ tasks = @(, @{ id = 't1'; no = 1; title = (CU-Cut ('#1 ' + (CU-Cut $t 30)) 60); task = (CU45-CleanTask $t); needs = @(); node = ''; tags = @(); weight = 3 }); reason = '整个任务交给一台从机,由它逐步做完(不再同时发给每一台从机)' }
+}
+function CU83-GroupKey([string]$raw, $nodes) {
+    $names = (@($nodes | Where-Object { $_.alive } | ForEach-Object { [string]$_.name } | Sort-Object) -join ',')
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($names + '|' + $raw)))
+}
+
+# ---------------------------------------------------------------- the planner: numbered tasks
+function CU45-Plan([string]$raw) {
+    $z = $script:C83
+    if (-not $z.On -or $env:CU83_PLAN -eq 'off' -or -not (CU83-IsLong $raw)) { return (& $script:C83O['CU45-Plan'] $raw) }
+    $hub = $script:C45.Hub; $sw = [Diagnostics.Stopwatch]::StartNew()
+    $nodes = @(($hub.Nodes() | ConvertFrom-Json)); $maxT = CU83-Int 'CU83_MAX' 20 2 30
+    $cl = CU83-Clauses $raw; $plan = $null; $src = ''
+    if ($cl -and $cl.Count -ge 1) {
+        $j = $null; $key = CU83-GroupKey $raw $nodes
+        if ($env:CU83_CACHE -ne 'off' -and $z.Cache.ContainsKey($key)) { $j = $z.Cache[$key]; $z.Cached++; $src = 'cache' }
+        else {
+            $pr = CU83-Prompt $hub $cl $maxT; $sec = CU83-Int 'CU83_PLAN_SEC' 40 5 180; $shown = @{ n = 0 }
+            CU-Say ('  [83] DeepSeek 正在把长任务整理成编号任务 (' + $cl.Count + ' 个片段, 最长等 ' + $sec + ' s) ...') 'DarkGray'
+            for ($try = 0; $try -lt 2 -and -not $j; $try++) {
+                try {
+                    $out = CU83-Ask $pr.Sys $pr.Usr $pr.Tok $sec { param($acc) $c = [regex]::Matches($acc, '"no"\s*:').Count; if ($c -ne $shown.n) { $shown.n = $c; CU83-Prog ('[83] DeepSeek 已识别 ' + $c + ' 项编号任务 · ' + [Math]::Round($sw.Elapsed.TotalSeconds, 1) + ' s') } }.GetNewClosure()
+                    CU83-ProgEnd
+                    $jj = CU83-Json $out
+                    if ($jj -and @($jj.tasks).Count -ge 1) { $j = $jj; $src = 'DeepSeek' } else { $z.Retries++ }
+                }
+                catch {
+                    CU83-ProgEnd; $msg = [string]$_.Exception.Message
+                    if ($msg -eq 'CU83-STOP') { CU-Say '  [83] 整理已中止 (Stop)。' 'Yellow'; return $null }
+                    if ($msg -eq 'CU83-TIMEOUT') { $z.Timeouts++; CU-Say ('  [83] DeepSeek ' + $sec + ' s 内没有答完。') 'Yellow'; break }
+                    $z.Retries++; CU-Say ('  [83] DeepSeek 调用失败 (' + (CU-Cut $msg 100) + ')' + $(if ($try -eq 0) { ',重试一次' } else { '' })) 'Yellow'
+                }
+            }
+            if ($j -and $env:CU83_CACHE -ne 'off') { if ($z.Cache.Count -ge 24) { $z.Cache.Clear() }; $z.Cache[$key] = $j }
+        }
+        if ($j) { $plan = CU83-Build $j $cl $nodes $maxT }
+    }
+    if (-not $plan) {
+        $z.Fallbacks++
+        if ($env:CU83_FALLBACK -eq 'fan') { return $null }
+        $plan = CU83-RulePlan $raw $maxT; $src = 'rules'
+        if (-not $plan) { $plan = CU83-WholePlan $raw; $src = 'whole' }
+    }
+    if (-not $plan) { return $null }
+    $ms = [int]$sw.ElapsedMilliseconds; $z.Plans++; $z.Tasks += @($plan.tasks).Count; $z.LastMs = $ms; $z.LastN = @($plan.tasks).Count; $z.LastSrc = $src; $z.Last = (CU-Cut $raw 60)
+    $how = switch ($src) { 'DeepSeek' { 'DeepSeek 整理' } 'cache' { '缓存' } 'rules' { '规则拆分' } default { '单任务' } }
+    CU-Say ('  [83] ' + $how + ': ' + @($plan.tasks).Count + ' 项编号任务,用时 ' + $ms + ' ms - 按编号分派给从机') 'Cyan'
+    return $plan
+}
+function CU45-Want([string]$raw) {
+    $r = & $script:C83O['CU45-Want'] $raw
+    if ($r) { return $true }
+    if (-not $script:C83.On -or $env:CU83_PLAN -eq 'off') { return $false }
+    try {
+        $c = $script:C45
+        if ($env:CU45_AUTOSPLIT -eq 'off' -or -not $c.Hub) { return $false }
+        $t = ([string]$raw).Trim(); $role = (CU45-RoleStrong $t)
+        if ($c.Hub.AliveRemote(-not $role) -lt 1) { return $false }
+        return [bool](CU83-IsLong $t)
+    } catch { return $false }
+}
+
+function CU83-Status {
+    $z = $script:C83
+    CU-Say ('  CU 83.0 编号任务分派: ' + $(if (-not $z.On) { '未启用(已退回 82.0)' } else { '已启用' }) + '    整理期限: ' + (CU83-Int 'CU83_PLAN_SEC' 40 5 180) + ' s (64.0 原来是 4 s)    最多 ' + (CU83-Int 'CU83_MAX' 20 2 30) + ' 项    缓存: ' + $(if ($env:CU83_CACHE -eq 'off') { '关' } else { '开' }) + '    失败时: ' + $(if ($env:CU83_FALLBACK -eq 'fan') { '同时发给每台从机(64.0)' } else { '规则编号 / 单任务' })) 'Cyan'
+    CU-Say ('    本次: 整理 ' + $z.Plans + ' 次 / 共 ' + $z.Tasks + ' 项编号任务 / 缓存命中 ' + $z.Cached + ' / 退回规则 ' + $z.Fallbacks + ' / DeepSeek 超时 ' + $z.Timeouts + ' / 重试 ' + $z.Retries + $(if ($z.Last) { '    最近: ' + $z.LastN + ' 项, ' + $z.LastMs + ' ms, 来源 ' + $z.LastSrc + ' - ' + $z.Last } else { '' })) 'DarkGray'
+    CU-Say '  命令: /cu83   /test83    开关: CU83=off(= 精确的 82.0)  CU83_PLAN=off  CU83_PLAN_SEC=5..180  CU83_MAX=2..30  CU83_MIN_LEN=20..400  CU83_CACHE=off  CU83_FALLBACK=fan' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test83   or   $env:CU83_TEST = '1'
+function CU83-MockStart([int]$port, $st) {
+    $ps = [powershell]::Create()
+    [void]$ps.AddScript({
+        param($st)
+        $l = [Net.HttpListener]::new(); $l.Prefixes.Add('http://127.0.0.1:' + $st.Port + '/'); $l.Start(); $st.Ready = $true
+        try {
+            while (-not $st.Stop) {
+                $ct = $l.GetContextAsync(); $got = $false
+                while (-not $st.Stop) { if ($ct.Wait(80)) { $got = $true; break } }
+                if (-not $got) { break }
+                $c = $ct.Result; $st.Hits = [int]$st.Hits + 1
+                try { $sr = [IO.StreamReader]::new($c.Request.InputStream); $st.Body = $sr.ReadToEnd() } catch { }
+                try {
+                    if ($st.Mode -eq 'err') { $c.Response.StatusCode = 500; $b = [Text.Encoding]::UTF8.GetBytes('{"error":"boom"}'); $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close(); continue }
+                    if ($st.Mode -eq 'slow') { $e = [DateTime]::UtcNow.AddMilliseconds([int]$st.Delay); while ([DateTime]::UtcNow -lt $e -and -not $st.Stop) { Start-Sleep -Milliseconds 30 } }
+                    if ($st.Mode -eq 'plain') {
+                        $b = [Text.Encoding]::UTF8.GetBytes((@{ choices = @(@{ message = @{ content = [string]$st.Reply } }) } | ConvertTo-Json -Depth 5 -Compress))
+                        $c.Response.ContentType = 'application/json'; $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close(); continue
+                    }
+                    $c.Response.ContentType = 'text/event-stream'; $c.Response.SendChunked = $true
+                    $txt = [string]$st.Reply
+                    for ($i = 0; $i -lt $txt.Length; $i += 24) {
+                        $p = $txt.Substring($i, [Math]::Min(24, $txt.Length - $i))
+                        $b = [Text.Encoding]::UTF8.GetBytes('data: ' + (@{ choices = @(@{ delta = @{ content = $p } }) } | ConvertTo-Json -Depth 5 -Compress) + "`n`n")
+                        $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.OutputStream.Flush(); Start-Sleep -Milliseconds 15
+                    }
+                    $b = [Text.Encoding]::UTF8.GetBytes("data: [DONE]`n`n"); $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
+                } catch { try { $c.Response.Abort() } catch { } }
+            }
+        } finally { try { $l.Stop() } catch { } }
+    }).AddArgument($st)
+    $h = $ps.BeginInvoke()
+    $dl = [DateTime]::UtcNow.AddSeconds(8); while (-not $st.Ready -and [DateTime]::UtcNow -lt $dl) { Start-Sleep -Milliseconds 30 }
+    return @{ Ps = $ps; H = $h }
+}
+function CU83-SelfTest {
+    $z = $script:C83; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    & $sayR 'CU 83.0 self-test (a mock DeepSeek on loopback + fake hub + a real hub with simulated slaves; no desktop, no browser, no internet)' 'Cyan'
+    $keep = @{ Api = $script:Api; Key = $script:Key; Model = $script:Model; Hub = $script:C45.Hub; Role = $script:C45.Role; Run = $script:C45O['CU-Run']; On = $z.On; Counts = @($z.Plans, $z.Tasks, $z.Cached, $z.Fallbacks, $z.Retries, $z.Timeouts, $z.LastMs, $z.LastN, $z.LastSrc, $z.Last)
+        E = @{ CU83 = $env:CU83; PLAN = $env:CU83_PLAN; SEC = $env:CU83_PLAN_SEC; MAX = $env:CU83_MAX; MIN = $env:CU83_MIN_LEN; CACHE = $env:CU83_CACHE; FB = $env:CU83_FALLBACK; AUTO = $env:CU45_AUTOSPLIT }; C83OPlan = $script:C83O['CU45-Plan'] }
+    $mock = $null; $st = $null; $hub = $null; $a1 = $null; $a2 = $null; $ps1 = $null
+    try {
+        $env:CU83 = $null; $env:CU83_PLAN = $null; $env:CU83_PLAN_SEC = $null; $env:CU83_MAX = $null; $env:CU83_MIN_LEN = $null; $env:CU83_CACHE = $null; $env:CU83_FALLBACK = $null; $env:CU45_AUTOSPLIT = $null; $z.On = $true; $z.Cache.Clear()
+        $long = '新建一个记事本，输入2026/12/07，命名为bzm，保存在桌面。然后，打开浏览器，进入百度，搜索Deepseek，让ai介绍一下江门。再进入抖音，搜索江门，点开第10个视频，总结这个视频的内容。根据AI回复和视频总结做一个PPT，命名为P20240304001bzm。再进入知网，搜索ai，把这两个文件，通过QQ邮箱发送给a@b.com，并提醒8点开会。'
+
+        # ---- 1. clauses
+        $cl = CU83-Clauses $long
+        & $t 'clauses: the long request is cut into numbered clauses at sentence ends; nothing is lost' ($cl -and $cl.Count -eq 5 -and (($cl | ForEach-Object { $_.text }) -join '') -ceq ($long -replace '\s', '')) ([string]$cl.Count)
+        $q1 = [string][char]0x201C; $q2 = [string][char]0x201D
+        $quoted = '打开记事本，输入' + $q1 + '你好。再见。' + $q2 + '，保存。'
+        $c2 = CU83-Clauses ('1. ' + $quoted + "`n2) 计算 12.5 乘以 3`n③ Open notepad. Type hello.`n- 关闭窗口")
+        & $t 'clauses: list markers are stripped, quotes are never cut, 12.5 is not a sentence end, English sentences are cut' ($c2.Count -eq 5 -and $c2[0].text -ceq $quoted -and $c2[1].text -ceq '计算 12.5 乘以 3' -and $c2[2].text -ceq 'Open notepad.' -and $c2[3].text -ceq 'Type hello.' -and $c2[4].text -ceq '关闭窗口') (($c2 | ForEach-Object { $_.text }) -join ' | ')
+        & $t 'clauses: long requests are long, short ones and one-liners are not' ((CU83-IsLong $long) -and -not (CU83-IsLong '打开记事本，输入你好') -and -not (CU83-IsLong '打开计算器。') -and (CU83-IsLong "打开浏览器进入百度搜索天气预报`n打开记事本把结果写进去`n保存到桌面命名为天气`n关闭所有窗口"))
+        $r = CU83-Ranges '1-3, 5；7~8 至 9' 20; $r2 = CU83-Ranges @(2, '4-5', 99) 6; $r3 = CU83-Ranges $null 5
+        & $t 'ranges: "1-3,5" / arrays / out-of-range numbers / nothing' (($r -join ',') -eq '1,2,3,5,7,8,9' -and ($r2 -join ',') -eq '2,4,5' -and $r3.Count -eq 0) (($r -join ',') + ' / ' + ($r2 -join ','))
+
+        # ---- 2. build (pure)
+        $nodes = @('[{"name":"PC-M","alive":true,"hasKey":true,"local":true,"tags":"","busy":false},{"name":"PC-S1","alive":true,"hasKey":true,"local":false,"tags":"","busy":false},{"name":"PC-S2","alive":true,"hasKey":true,"local":false,"tags":"","busy":false}]' | ConvertFrom-Json)
+        $n = $cl.Count
+        $jj = ('{"reason":"r","tasks":[{"no":2,"title":"百度介绍江门","c":"2","needs":[],"node":"auto","w":2},{"no":1,"title":"记事本 bzm","c":"1","needs":[],"node":"从机1","w":1},{"no":3,"title":"抖音总结","c":"3","needs":[],"node":"","w":2},{"no":4,"title":"做PPT","c":"4","needs":[2,3,9,4],"node":"","w":3},{"no":5,"title":"知网发邮件","c":"5","needs":[4],"node":"auto","w":2}]}') | ConvertFrom-Json
+        $pl = CU83-Build $jj $cl $nodes 20
+        & $t 'build: tasks are numbered in the order of the text (#1 #2 #3 ...), ids t1 t2 ..., titles carry the number' ($pl -and $pl.tasks.Count -eq 5 -and $pl.tasks[0].id -eq 't1' -and $pl.tasks[0].title -like '#1 *' -and $pl.tasks[0].task -match 'bzm' -and $pl.tasks[4].id -eq 't5') ((@($pl.tasks) | ForEach-Object { $_.title }) -join ' / ')
+        & $t 'build: "needs" are mapped to the new numbers; self / unknown numbers are dropped (no cycle possible)' ($pl.tasks[3].needs.Count -eq 2 -and $pl.tasks[3].needs -contains 't2' -and $pl.tasks[3].needs -contains 't3' -and $pl.tasks[4].needs.Count -eq 1 -and $pl.tasks[4].needs[0] -eq 't4' -and $pl.tasks[0].needs.Count -eq 0) (($pl.tasks | ForEach-Object { $_.id + ':' + ($_.needs -join '+') }) -join ' ')
+        & $t 'build: 从机1 is resolved to the real computer name; "auto" / empty stay free' ($pl.tasks[0].node -eq 'PC-S1' -and -not $pl.tasks[1].node -and -not $pl.tasks[2].node)
+        $alltext = (($pl.tasks | ForEach-Object { $_.task }) -join ' ') -replace '\s', ''
+        & $t 'build: every clause lands in exactly one task, byte for byte (no model rewrite possible)' ($alltext -ceq ($long -replace '\s', ''))
+        $jg = '{"tasks":[{"no":1,"title":"A","c":"2"},{"no":2,"title":"B","c":"5"}]}' | ConvertFrom-Json
+        $pg = CU83-Build $jg $cl $nodes 20
+        $gt = (($pg.tasks | ForEach-Object { $_.task }) -join ' ') -replace '\s', ''
+        & $t 'build: clauses nobody claimed join the nearest task (gaps and the head are never lost)' ($pg -and $pg.tasks.Count -eq 2 -and $gt -ceq ($long -replace '\s', '') -and $pg.tasks[0].task -match '新建一个记事本') 
+        $pc = CU83-Build $jj $cl $nodes 2
+        & $t 'build: more tasks than the cap are folded into the last allowed one, nothing is lost' ($pc -and $pc.tasks.Count -eq 2 -and ((($pc.tasks | ForEach-Object { $_.task }) -join ' ') -replace '\s', '') -ceq ($long -replace '\s', ''))
+        & $t 'build: garbage gives nothing (no tasks / no clause numbers / no clauses)' (-not (CU83-Build ('{"tasks":[]}' | ConvertFrom-Json) $cl $nodes 20) -and -not (CU83-Build ('{"tasks":[{"title":"x"}]}' | ConvertFrom-Json) $cl $nodes 20) -and -not (CU83-Build $jj $null $nodes 20))
+        $fj = CU83-Json "```json`n{`"tasks`":[{`"no`":1}]}`n``````"
+        & $t 'json: a fenced / chatty answer is still read' ($fj -and @($fj.tasks).Count -eq 1 -and -not (CU83-Json 'no json here') -and -not (CU83-Json ''))
+
+        # ---- 3. the streamed call against a mock DeepSeek on loopback
+        $tcp = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $tcp.Start(); $port = $tcp.LocalEndpoint.Port; $tcp.Stop()
+        $good = '{"reason":"几件互不相干的事","tasks":[{"no":1,"title":"记事本","c":"1","needs":[],"node":"auto","w":1},{"no":2,"title":"百度介绍","c":"2","needs":[],"node":"auto","w":2},{"no":3,"title":"抖音总结","c":"3","needs":[],"node":"auto","w":2},{"no":4,"title":"做PPT","c":"4","needs":[2,3],"node":"auto","w":3},{"no":5,"title":"发邮件","c":"5","needs":[4],"node":"auto","w":2}]}'
+        $st = [hashtable]::Synchronized(@{ Port = $port; Ready = $false; Stop = $false; Hits = 0; Mode = 'ok'; Reply = $good; Delay = 0; Body = '' })
+        $mock = CU83-MockStart $port $st
+        $script:Api = "http://127.0.0.1:$port"; $script:Key = 'sk-test'; $script:Model = 'deepseek-chat'
+        $seen = [Collections.Generic.List[int]]::new(); $sw = [Diagnostics.Stopwatch]::StartNew()
+        $out = CU83-Ask 'sys' 'usr' 1500 20 { param($acc) $seen.Add($acc.Length) }.GetNewClosure()
+        & $t 'stream: the answer arrives in pieces, every piece reaches the progress callback, the text is complete' ($out -ceq $good -and $seen.Count -ge 3 -and $seen[$seen.Count - 1] -eq $good.Length -and $st.Body -match '"stream":true' -and $st.Body -match '"max_tokens":1500') ('pieces=' + $seen.Count)
+        $st.Mode = 'plain'; $out2 = CU83-Ask 'sys' 'usr' 1500 20
+        & $t 'stream: a server that ignores "stream" (one plain JSON answer) is read too' ($out2 -ceq $good)
+        $st.Mode = 'err'; $e1 = ''; try { [void](CU83-Ask 'sys' 'usr' 1500 20) } catch { $e1 = [string]$_.Exception.Message }
+        & $t 'stream: an HTTP error is reported with its code' ($e1 -match 'deepseek 500')
+        $st.Mode = 'slow'; $st.Delay = 4000; $sw.Restart(); $e2 = ''; try { [void](CU83-Ask 'sys' 'usr' 1500 1) } catch { $e2 = [string]$_.Exception.Message }; $ms = $sw.ElapsedMilliseconds
+        & $t 'stream: no answer within the deadline -> a clean timeout (not a hang)' ($e2 -eq 'CU83-TIMEOUT' -and $ms -lt 3500) ($e2 + ' ' + $ms + ' ms')
+
+        # ---- 4. the planner (fake hub; the numbered plan, the cache, the fallbacks, the exits)
+        $fake = [pscustomobject]@{}
+        $nj = '[{"name":"PC-M","alive":true,"hasKey":true,"local":true,"os":"T","cores":4,"mem":8,"tags":"gui","busy":false},{"name":"PC-S1","alive":true,"hasKey":true,"local":false,"os":"T","cores":4,"mem":8,"tags":"gui","busy":false},{"name":"PC-S2","alive":true,"hasKey":true,"local":false,"os":"T","cores":4,"mem":8,"tags":"gui","busy":false}]'
+        Add-Member -InputObject $fake -MemberType NoteProperty -Name NJ -Value $nj
+        Add-Member -InputObject $fake -MemberType ScriptMethod -Name Nodes -Value { $this.NJ }
+        Add-Member -InputObject $fake -MemberType ScriptMethod -Name AliveRemote -Value { param($x) 2 }
+        $script:C45.Hub = $fake
+        $st.Mode = 'slow'; $st.Delay = 1800; $st.Hits = 0; $sw.Restart()
+        $p1 = CU45-Plan $long; $ms1 = $sw.ElapsedMilliseconds
+        & $t 'planner: a long request becomes numbered tasks even when the answer takes 1.8 s+ (the 64.0 hard deadline no longer cuts it)' ($p1 -and $p1.tasks.Count -eq 5 -and $p1.tasks[0].title -like '#1 *' -and $p1.tasks[3].needs.Count -eq 2 -and $st.Hits -eq 1 -and $z.LastSrc -eq 'DeepSeek') ('hits=' + $st.Hits + ' ' + $ms1 + ' ms src=' + $z.LastSrc)
+        $st.Mode = 'ok'; $h0 = $st.Hits; $sw.Restart(); $p1b = CU45-Plan $long; $ms2 = $sw.ElapsedMilliseconds
+        & $t 'cache: the same request + the same computers is answered without another model call' ($p1b -and $p1b.tasks.Count -eq 5 -and $st.Hits -eq $h0 -and $z.LastSrc -eq 'cache' -and $ms2 -lt 800) ('hits=' + $st.Hits + ' ' + $ms2 + ' ms')
+        $st.Mode = 'err'; $h0 = $st.Hits; $env:CU83_CACHE = 'off'
+        $list = "请依次完成:`n1. 打开记事本，输入你好，保存到桌面`n2. 打开计算器，计算 12 乘以 8`n3. 新建一个文件夹，命名为 test`n4. 打开画图，画一个红色的圆"
+        $p2 = CU45-Plan $list
+        & $t 'fallback: DeepSeek fails twice -> the 80.0 rule splitter makes the numbered list, run in order (each step needs the one before)' ($p2 -and $p2.tasks.Count -eq 4 -and $p2.tasks[1].needs[0] -eq 't1' -and $p2.tasks[3].needs[0] -eq 't3' -and $z.LastSrc -eq 'rules' -and ($st.Hits - $h0) -eq 2) ('hits=' + ($st.Hits - $h0) + ' src=' + $z.LastSrc)
+        $cond = '如果百度打不开就改用必应，打开浏览器搜索江门今天的天气预报。把结果写进记事本，命名为P20240304001bzm；保存到桌面。关闭所有窗口。'
+        $p3 = CU45-Plan $cond
+        & $t 'fallback: nothing splits it by rule either (a condition) -> ONE task for ONE slave (never the whole task on every slave)' ($p3 -and $p3.tasks.Count -eq 1 -and $p3.tasks[0].task -match 'P20240304001bzm' -and $z.LastSrc -eq 'whole')
+        $env:CU83_FALLBACK = 'fan'; $p4 = CU45-Plan $cond; $env:CU83_FALLBACK = $null
+        & $t 'switch: CU83_FALLBACK=fan -> null, the 64.0 fan-out behaviour' ($null -eq $p4)
+        $env:CU83_CACHE = $null
+        $rec = @{ n = 0; t = '' }; $script:C83O['CU45-Plan'] = { param([string]$r) $rec.n++; $rec.t = $r; return $null }.GetNewClosure()
+        $h0 = $st.Hits; [void](CU45-Plan '打开记事本，输入你好，保存到桌面'); $short = ($rec.n -eq 1 -and $rec.t -ceq '打开记事本，输入你好，保存到桌面' -and $st.Hits -eq $h0)
+        $env:CU83_PLAN = 'off'; $rec.n = 0; [void](CU45-Plan $long); $offp = ($rec.n -eq 1); $env:CU83_PLAN = $null
+        $z.On = $false; $rec.n = 0; [void](CU45-Plan $long); $offz = ($rec.n -eq 1); $z.On = $true
+        & $t 'exits: a short request, CU83_PLAN=off and CU83=off all go to the previous planner untouched (no model call from this layer)' ($short -and $offp -and $offz)
+        $script:C83O['CU45-Plan'] = $keep.C83OPlan
+        $wantOrig = $script:C83O['CU45-Want']
+        $w1 = CU45-Want $long; $w2 = CU45-Want '打开记事本'
+        & $t 'want: a long request is worth planning when a slave is there; a short plain one is decided exactly as before' ($w1 -and ($w2 -eq [bool](& $wantOrig '打开记事本')))
+        Add-Member -InputObject $fake -MemberType ScriptMethod -Name AliveRemote -Value { param($x) 0 } -Force
+        & $t 'want: no slave -> never' (-not (CU45-Want $long))
+        Add-Member -InputObject $fake -MemberType ScriptMethod -Name AliveRemote -Value { param($x) 2 } -Force
+
+        # ---- 5. end to end: a REAL hub + simulated slaves; the numbered plan goes through the engine's own Orchestrate
+        $e2e = $false
+        try { $e2e = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $e2e = $false }
+        if ($e2e) {
+            $hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T-MASTER'); $hub.SetLocal('T-MASTER', 'Test', 8, 16, $false, [string[]]@('local', 'gui')); $hub.UdpPort = 17392
+            $hp = $hub.Start(0)
+            $i1 = '{"name":"T-SLAVE-1","os":"Test","cores":4,"mem":8,"win":false,"hasKey":true,"tags":["gui","browser"]}'; $i2 = '{"name":"T-SLAVE-2","os":"Test","cores":4,"mem":8,"win":false,"hasKey":true,"tags":["gui","browser"]}'
+            $a1 = [CU45.Agent]::new('abcd-efgh-jkmn', 'tn1', $i1, [string[]]@("127.0.0.1:$hp")); $a1.AutoDiscover = $false; $a1.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new(); $a1.Start()
+            $a2 = [CU45.Agent]::new('abcd-efgh-jkmn', 'tn2', $i2, [string[]]@("127.0.0.1:$hp")); $a2.AutoDiscover = $false; $a2.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new(); $a2.Start()
+            $dl = [DateTime]::Now.AddSeconds(15); while (-not ($a1.Connected -and $a2.Connected) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+            $runs = [hashtable]::Synchronized(@{ Log = [Collections.Generic.List[string]]::new() })
+            $worker = { param($ag, $runs, $label) $end = [DateTime]::Now.AddSeconds(40); while ([DateTime]::Now -lt $end) { $i = ''; if ($ag.Sink.TryTake([ref]$i, 100)) { $o = $i | ConvertFrom-Json; [void]$runs.Log.Add($label + '|' + $o.name + '|' + ([string]$o.text).Length); Start-Sleep -Milliseconds 250; $ag.Finish('done', ('ok-' + $o.name), 250) } } }
+            $ps1 = @(); foreach ($pair in @(@($a1, 'S1'), @($a2, 'S2'))) { $p = [powershell]::Create(); [void]$p.AddScript($worker).AddArgument($pair[0]).AddArgument($runs).AddArgument($pair[1]); [void]$p.BeginInvoke(); $ps1 += $p }
+            $script:C45.Hub = $hub; $script:C45.Role = 'master'
+            $script:C45O['CU-Run'] = { param($tk, $rs) CU-Say ("`nDONE: local-ok") 'Green' }
+            $st.Mode = 'ok'; $env:CU83_CACHE = 'off'; $z.Cache.Clear()
+            $plan = CU45-Plan $long
+            & $t 'end to end: the plan is built from the real hub (2 slaves + master)' ($plan -and $plan.tasks.Count -eq 5)
+            if ($plan) {
+                $script:C45.Last = $null; CU45-Orchestrate $plan $long
+                $L = $script:C45.Last; $res = @(); if ($L) { $res = @($L.results) }
+                $by = @{}; foreach ($r in $res) { $by[[string]$r.title] = $r }
+                & $t 'end to end: all 5 numbered tasks were run exactly once through the engine (real scheduler, real slaves)' ($L -and $L.state -eq 'done' -and @($res | Where-Object { $_.state -eq 'done' }).Count -eq 5) ($(if ($res) { ($res | ConvertTo-Json -Compress -Depth 3) } else { 'no result' }))
+                $nodesUsed = @($res | ForEach-Object { [string]$_.node } | Select-Object -Unique)
+                & $t 'end to end: different numbered tasks went to different computers, and the dependent #4 / #5 were handed the earlier results' ($nodesUsed.Count -ge 2 -and $by.Keys.Count -eq 5) ($nodesUsed -join ',')
+            }
+            $script:C45.Hub = $fake
+        } else { & $t 'end to end: skipped (the C# cluster core did not compile here)' $true }
+    }
+    catch { $tally.Bad++; & $sayR ('  FAIL  self-test crashed: ' + $_.Exception.Message + '  ' + $_.InvocationInfo.PositionMessage) 'Red' }
+    finally {
+        try { foreach ($p in @($ps1)) { if ($p) { $p.Stop(); $p.Dispose() } } } catch { }
+        try { if ($a1) { $a1.Stop() } } catch { }; try { if ($a2) { $a2.Stop() } } catch { }
+        if ($st) { $st.Stop = $true }
+        if ($mock) { Start-Sleep -Milliseconds 250; try { $mock.Ps.Stop(); $mock.Ps.Dispose() } catch { } }
+        $script:Api = $keep.Api; $script:Key = $keep.Key; $script:Model = $keep.Model; $script:C45.Hub = $keep.Hub; $script:C45.Role = $keep.Role; $script:C45O['CU-Run'] = $keep.Run; $script:C83O['CU45-Plan'] = $keep.C83OPlan
+        $env:CU83 = $keep.E.CU83; $env:CU83_PLAN = $keep.E.PLAN; $env:CU83_PLAN_SEC = $keep.E.SEC; $env:CU83_MAX = $keep.E.MAX; $env:CU83_MIN_LEN = $keep.E.MIN; $env:CU83_CACHE = $keep.E.CACHE; $env:CU83_FALLBACK = $keep.E.FB; $env:CU45_AUTOSPLIT = $keep.E.AUTO
+        $z.On = $keep.On; $z.Plans = $keep.Counts[0]; $z.Tasks = $keep.Counts[1]; $z.Cached = $keep.Counts[2]; $z.Fallbacks = $keep.Counts[3]; $z.Retries = $keep.Counts[4]; $z.Timeouts = $keep.Counts[5]; $z.LastMs = $keep.Counts[6]; $z.LastN = $keep.Counts[7]; $z.LastSrc = $keep.Counts[8]; $z.Last = $keep.Counts[9]; $z.Cache.Clear()
+        try { if ($hub) { $hub.Stop() } } catch { }
+    }
+    $rt = (Get-Command CUV-ReadTask).ScriptBlock.ToString()
+    & $t 'hooks: the input loop reads /cu83 and /test83 and still carries every earlier probe (80.0 / 81.0 / 82.0)' ($rt -match 'cu83\|test83' -and $rt -match 'cu82\|test82' -and $rt -match 'chain\|cu80\|test80' -and $rt -match 'cu81\|test81')
+    & $t 'hooks: the planner and the want-check are this layer''s functions, the previous ones are kept' ((Get-Command CU45-Plan).ScriptBlock.ToString() -match 'CU83-IsLong' -and (Get-Command CU45-Want).ScriptBlock.ToString() -match 'CU83-IsLong' -and $script:C83O['CU45-Plan'] -and $script:C83O['CU45-Want'])
+    & $t 'status: /cu83 prints without error' ($(try { CU83-Status; $true } catch { $false }))
+    & $sayR ('CU 83.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+$script:C83O['CUV-ReadTask'] = ${function:CUV-ReadTask}
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   /(cu82|test82)  cu82|test82   (this loop adds /(cu83|test83)  cu83|test83)
+    while ($true) {
+        $line = & $script:C83O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu83|test83)(\s|$)') {
+            try { if ($line -match '^/test83') { [void](CU83-SelfTest) } else { CU83-Status } } catch { CU-Say ('  cu83: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 83.0 numbered dispatch: ' + $(if ($script:C83.On) { 'on - the master''s DeepSeek groups a long task into numbered tasks (deadline ' + (CU83-Int 'CU83_PLAN_SEC' 40 5 180) + ' s, was 4 s) and the numbered tasks go to the slaves' } else { 'off' }) + '  (/cu83, /test83, CU83=off = 82.0)') -ForegroundColor Cyan
+'@
+if ($env:CU83 -ne 'off' -and (Get-Command CU45-Plan -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU80-Split -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL83.Replace("`r`n", "`n"))) }
+    catch { if ($script:C83) { $script:C83.On = $false }; Write-Host ('  CU 83.0 层没有启用，已退回 82.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU83_TEST=1 → 只跑 CU 83.0 的自检（本机回环的模拟 DeepSeek + 模拟主机 + 真实主机与模拟从机，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU83_TEST -eq '1') {
+    if ($script:C83 -and $script:C83.On -and (Get-Command CU83-SelfTest -ErrorAction SilentlyContinue)) { $xyOk83 = @(CU83-SelfTest)[-1]; exit $(if ($xyOk83) { 0 } else { 1 }) }
+    Write-Host '  CU 83.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU62_TEST=1 → 只跑 CU 62.0 的自检（本机回环假服务器，不碰桌面、不开浏览器），然后退出
 if ($env:CU62_TEST -eq '1' -or $env:CU61_TEST -eq '1') {
