@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 88.0 | 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
-# 单文件覆盖 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -13,6 +13,7 @@
 # 10  逐条下发：83.0 整理出的编号任务，第 k 项同时依赖第 k-1 项——上一项做完并核对才发下一项，前面的结果带给下一项，某项失败后面的不再执行（CU86=off 关闭；CU86_SERIAL=off 回到并行）
 # 11  同一台电脑逐条做：86.0 逐条下发时调度器每项都另选一台空闲电脑（实测 4 项落在 主机/从机1/从机2/从机2），上一项在 A 机打开的浏览器、保存的文件，下一项却发到 B 机；87.0 把整条编号任务固定到同一台从机（空闲优先、再看速度），上一项的桌面状态原地接着做；同时启动器可直接使用旁边的 web\index.html（build 87，模拟器与真实集群的编号逐条规则一致）（CU87=off 关闭；CU87_STICKY=off 回到任意空闲电脑）
 # 12  画面更流畅：只改默认值——原生屏幕墙主机请求帧率 24→30（CU75_FPS）、从机上限 30→60（CU75_FPS_LIVE），两者都由 75.0 原有的自适应阶梯（按往返时延、抓屏耗时、发送窗口自动降档，预览最多占 2/3 CPU）兜底；网页 build 88（web\index.html）：共享屏幕默认 60 帧 / 最高 8 Mbit/s、拥塞时用“balanced”（原来 maintain-resolution 一拥塞就只剩几帧）；浏览器里保存过的旧设置只在仍是出厂值（30 帧 + 自动码率）时升级一次，改过的不动（CU88=off 或 CU88_FPS=off 关闭；CU75_FPS / CU75_FPS_LIVE 自己设置的值优先）
+# 13  运行日志与流畅调优：控制台每一行（含主机收到的从机进度）写入 %LOCALAPPDATA%\cu44\logs\run-时间.log，带毫秒时间戳；每个动作（CU-DoW）和每次观察（CU-Observe）精确计时；导出文件顶部自动给出性能摘要（模型 p50/p90、缓存命中、动作耗时排行、最慢步骤、失败数、自动建议）；网页面板里的“下载完整运行日志”按钮指向只监听 127.0.0.1 的小服务（随机端口 + 48 位令牌，只读）；/log89 把同一份文件存到桌面。调优：1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台“快速编辑”（在黑窗口点一下鼠标会让所有输出暂停）；API 密钥与配对码在日志里自动打码（CU89=off 关闭；CU89_LOG / CU89_PERF / CU89_TUNE / CU89_PRIO=off 分项关闭；CU89_QUICKEDIT=on 保留鼠标选择）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -11913,6 +11914,604 @@ if ($env:CU62_TEST -eq '1' -or $env:CU61_TEST -eq '1') {
     if ($script:C62 -and $script:C62.On) { $xyOk = @(CU62-SelfTest)[-1]; exit $(if ($xyOk) { 0 } else { 1 }) }
     Write-Host '  CU 62.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
+# CU 89.0：运行日志 + 流畅调优（纯新增；C# 核心编译失败 / 层加载失败 → 保持 88.0；CU89=off 即精确的 88.0）
+$xyCs89 = @'
+// 星驿 CU 89.0 · 运行日志记录器 + 性能分析 + 本机下载服务 + Windows 实时性调优
+// 纯新增：不改引擎、不改 62.0 – 88.0 各层。由 layer89.ps1 通过 Add-Type 编译；编译失败 → 整层不启用（= 精确的 88.0）。
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Runtime;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace Xy89
+{
+    public sealed class Stat { public int N; public long Ms; public long Max; public int Fail; }
+    public sealed class StepRec { public string At; public long Interval; public long Model; public string Label; }
+
+    // ------------------------------------------------------------------------------------------
+    // 每一行控制台输出 → 一行带毫秒时间戳的日志；同时从“tokens: / eyes: / [n]”等行里提取性能数据。
+    // 日志文件在整个会话里只增不减（引擎自带的 run.log 超过 3 MB 会被轮转丢弃，这里不会）。
+    // ------------------------------------------------------------------------------------------
+    public sealed class Recorder
+    {
+        readonly object gate = new object();
+        StreamWriter w;
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        long lastMs = 0;
+        readonly DateTime started = DateTime.Now;
+
+        public string LogPath = "";
+        public string Dir = "";
+        public string Role = "";
+        public string Machine = Environment.MachineName;
+        public string Version = "89.0";
+        public string Extra = "";
+        public int Lines;
+
+        public int ModelCalls; public long ModelMs; public long ModelMax;
+        public long InTok; public long CacheTok; public long OutTok; public long ThinkTok;
+        readonly List<int> modelLat = new List<int>();
+        public int EyeCalls; public long EyeMs;
+        readonly Dictionary<string, Stat> stats = new Dictionary<string, Stat>();
+        readonly List<StepRec> steps = new List<StepRec>();
+        public int Fails; public int NoEffect; public int Refused; public int Tasks; public int Thoughts;
+        long lastTokMs = -1;
+        string thought = "";
+
+        static readonly Regex Ansi = new Regex("\u001b\\[[0-9;?]*[ -/]*[@-~]", RegexOptions.Compiled);
+        static readonly Regex KeyRx = new Regex("sk-[A-Za-z0-9_-]{12,}", RegexOptions.Compiled);
+        static readonly Regex PairRx = new Regex("\\b[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}\\b", RegexOptions.Compiled);
+        static readonly Regex Tok = new Regex("tokens: in (\\d+) \\(cache hit (\\d+)\\) out (\\d+)(?: \\(thinking (\\d+)\\))? \\| (\\d+)ms", RegexOptions.Compiled);
+        static readonly Regex Eyes = new Regex("eyes: .*\\| in (\\d+) out (\\d+) \\| (\\d+)ms", RegexOptions.Compiled);
+        static readonly Regex Step = new Regex("^\\[(\\d+)\\]\\s*(.*)$", RegexOptions.Compiled);
+
+        public Recorder(string dir)
+        {
+            Dir = dir;
+            Directory.CreateDirectory(dir);
+            LogPath = System.IO.Path.Combine(dir, "run-" + started.ToString("yyyyMMdd-HHmmss") + ".log");
+            var fs = new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            w = new StreamWriter(fs, new UTF8Encoding(false));
+            w.AutoFlush = false;
+            Prune(30);
+        }
+
+        void Prune(int keep)
+        {
+            try
+            {
+                var files = new DirectoryInfo(Dir).GetFiles("run-*.log").OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+                for (int i = keep; i < files.Count; i++)
+                {
+                    if (string.Equals(files[i].FullName, LogPath, StringComparison.OrdinalIgnoreCase)) continue;
+                    try { files[i].Delete(); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        void WriteRaw(string s)
+        {
+            long now = clock.ElapsedMilliseconds;
+            long d = now - lastMs;
+            lastMs = now;
+            w.Write(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"));
+            w.Write(" +");
+            w.Write(d.ToString().PadLeft(5));
+            w.Write("ms | ");
+            w.WriteLine(s);
+            Lines++;
+        }
+
+        // 一段控制台文字（可含多行）
+        public void Line(string text)
+        {
+            if (text == null) return;
+            foreach (var raw in text.Replace("\r", "").Split('\n'))
+            {
+                string s = Ansi.Replace(raw, "").TrimEnd();
+                if (s.Length == 0) continue;
+                s = KeyRx.Replace(s, "sk-***");
+                if (s.IndexOf("pair", StringComparison.OrdinalIgnoreCase) >= 0 || s.IndexOf("配对", StringComparison.Ordinal) >= 0) s = PairRx.Replace(s, "****-****-****");
+                if (s.Length > 4000) s = s.Substring(0, 4000) + " ...";
+                lock (gate)
+                {
+                    try { WriteRaw(s); w.Flush(); Analyze(s); } catch { }
+                }
+            }
+        }
+
+        // 精确计时（由 CU-DoW / CU-Observe 的包装器直接报告，不靠猜）
+        public void Perf(string kind, string name, long ms, bool bad)
+        {
+            lock (gate)
+            {
+                try
+                {
+                    string k = kind + ":" + (name ?? "");
+                    Stat st;
+                    if (!stats.TryGetValue(k, out st)) { st = new Stat(); stats[k] = st; }
+                    st.N++; st.Ms += ms; if (ms > st.Max) st.Max = ms; if (bad) st.Fail++;
+                    WriteRaw("    [perf] " + k + " " + ms + "ms" + (bad ? " ERROR" : ""));
+                    w.Flush();
+                }
+                catch { }
+            }
+        }
+
+        static string Cut(string s, int n) { return s.Length <= n ? s : s.Substring(0, n) + "…"; }
+
+        void Analyze(string s)
+        {
+            var m = Tok.Match(s);
+            if (m.Success)
+            {
+                long ms = long.Parse(m.Groups[5].Value);
+                ModelCalls++; ModelMs += ms; if (ms > ModelMax) ModelMax = ms; modelLat.Add((int)Math.Min(ms, int.MaxValue));
+                InTok += long.Parse(m.Groups[1].Value); CacheTok += long.Parse(m.Groups[2].Value); OutTok += long.Parse(m.Groups[3].Value);
+                if (m.Groups[4].Success) ThinkTok += long.Parse(m.Groups[4].Value);
+                long now = clock.ElapsedMilliseconds;
+                if (lastTokMs >= 0)
+                {
+                    long iv = now - lastTokMs;
+                    if (iv < 300000 && steps.Count < 20000) steps.Add(new StepRec { At = DateTime.Now.ToString("HH:mm:ss"), Interval = iv, Model = ms, Label = thought });
+                }
+                lastTokMs = now;
+                return;
+            }
+            m = Eyes.Match(s);
+            if (m.Success) { EyeCalls++; EyeMs += long.Parse(m.Groups[3].Value); return; }
+            m = Step.Match(s);
+            if (m.Success) { Thoughts++; thought = "[" + m.Groups[1].Value + "] " + Cut(m.Groups[2].Value, 70); return; }
+            if (s.StartsWith("▶ ")) { Tasks++; lastTokMs = -1; return; }
+            if (s.Contains("DONE:") || s.Contains("ABORTED")) { lastTokMs = -1; }
+            if (s.Contains("FAIL:") || s.Contains("FAIL ")) Fails++;
+            if (s.Contains("NO VISIBLE EFFECT")) NoEffect++;
+            if (s.Contains("refused:")) Refused++;
+        }
+
+        static long Pct(List<int> v, double p)
+        {
+            if (v.Count == 0) return 0;
+            var a = v.OrderBy(x => x).ToArray();
+            int i = (int)Math.Min(a.Length - 1, Math.Floor(p * a.Length));
+            return a[i];
+        }
+
+        public string Summary()
+        {
+            var sb = new StringBuilder();
+            string nl = Environment.NewLine;
+            lock (gate)
+            {
+                sb.Append("---- 性能摘要（自动统计，用于下一轮优化）----" + nl);
+                sb.Append("任务数 " + Tasks + "  |  模型步骤 " + Thoughts + "  |  日志行 " + Lines + nl);
+                if (ModelCalls > 0)
+                {
+                    long avg = ModelMs / ModelCalls;
+                    double hit = InTok > 0 ? 100.0 * CacheTok / InTok : 0;
+                    sb.Append("模型调用 " + ModelCalls + " 次 | 合计 " + (ModelMs / 1000.0).ToString("0.0") + " s | 平均 " + avg + " ms | p50 " + Pct(modelLat, 0.5) + " ms | p90 " + Pct(modelLat, 0.9) + " ms | 最大 " + ModelMax + " ms" + nl);
+                    sb.Append("token: 输入 " + InTok + "（缓存命中 " + hit.ToString("0") + "%）| 输出 " + OutTok + "（其中思考 " + ThinkTok + "）" + nl);
+                }
+                else sb.Append("模型调用 0 次（日志里还没有 tokens: 行）" + nl);
+                if (EyeCalls > 0) sb.Append("视觉（eyes） " + EyeCalls + " 次 | 合计 " + (EyeMs / 1000.0).ToString("0.0") + " s | 平均 " + (EyeMs / EyeCalls) + " ms" + nl);
+
+                long sumIv = 0, sumModel = 0;
+                foreach (var st in steps) { sumIv += st.Interval; sumModel += Math.Min(st.Model, st.Interval); }
+                double modelShare = sumIv > 0 ? (double)sumModel / sumIv : 0;
+                if (steps.Count > 0)
+                {
+                    sb.Append("步间隔 " + steps.Count + " 个 | 平均 " + (sumIv / steps.Count) + " ms | 其中等模型 " + (modelShare * 100).ToString("0") + "%，动作+观察+其它 " + ((1 - modelShare) * 100).ToString("0") + "%" + nl);
+                }
+
+                var rows = stats.OrderByDescending(kv => kv.Value.Ms).Take(14).ToList();
+                if (rows.Count > 0)
+                {
+                    sb.Append("动作 / 观察耗时（精确计时，按总耗时降序）：" + nl);
+                    foreach (var kv in rows)
+                    {
+                        var st = kv.Value;
+                        sb.Append("  " + kv.Key.PadRight(22) + " " + st.N.ToString().PadLeft(5) + " 次 | 合计 " + (st.Ms / 1000.0).ToString("0.0").PadLeft(7) + " s | 平均 " + (st.Ms / Math.Max(1, st.N)).ToString().PadLeft(6) + " ms | 最大 " + st.Max.ToString().PadLeft(6) + " ms | 出错 " + st.Fail + nl);
+                    }
+                }
+                var slow = steps.OrderByDescending(x => x.Interval).Take(8).ToList();
+                if (slow.Count > 0)
+                {
+                    sb.Append("最慢的 " + slow.Count + " 个步骤（间隔 = 上一次模型回复到这一次回复）：" + nl);
+                    foreach (var st in slow) sb.Append("  " + st.At + "  间隔 " + st.Interval.ToString().PadLeft(6) + " ms（模型 " + st.Model + " ms）  " + st.Label + nl);
+                }
+                sb.Append("失败行 " + Fails + " | 无可见效果 " + NoEffect + " | 被拒绝 " + Refused + nl);
+
+                // 自动建议：只说日志里看得到的事
+                var tips = new List<string>();
+                if (steps.Count >= 5 && modelShare >= 0.65) tips.Add("等模型占 " + (modelShare * 100).ToString("0") + "%：瓶颈在模型往返。让模型一次给多个动作（批量），拿不准才深度思考。");
+                if (steps.Count >= 5 && modelShare <= 0.45) tips.Add("动作+观察占 " + ((1 - modelShare) * 100).ToString("0") + "%：看上面“动作/观察耗时”里平均最大的几项（多是页面加载、b_wait、视觉）。");
+                if (ModelCalls >= 5 && InTok > 0 && 100.0 * CacheTok / InTok < 55) tips.Add("缓存命中只有 " + (100.0 * CacheTok / InTok).ToString("0") + "%：提示词前缀被频繁改动，会让每步输入变慢。");
+                if (ModelCalls >= 5 && Pct(modelLat, 0.9) > 2500) tips.Add("模型 p90 " + Pct(modelLat, 0.9) + " ms 偏高：检查网络到 DeepSeek 的延迟，或思考次数是否过多。");
+                int acts = stats.Where(kv => kv.Key.StartsWith("act:")).Sum(kv => kv.Value.N);
+                if (acts >= 10 && Fails * 100 / Math.Max(1, acts) >= 15) tips.Add("失败行占动作数 " + (Fails * 100 / Math.Max(1, acts)) + "%：失败重试是最大的时间浪费，先看 FAIL / NO VISIBLE EFFECT 的原因。");
+                foreach (var kv in stats.Where(k => k.Key.StartsWith("act:") && k.Value.N >= 3 && k.Value.Ms / k.Value.N > 1500).OrderByDescending(k => k.Value.Ms).Take(3))
+                    tips.Add("动作 " + kv.Key.Substring(4) + " 平均 " + (kv.Value.Ms / kv.Value.N) + " ms，偏慢。");
+                if (tips.Count > 0) { sb.Append("自动建议：" + nl); foreach (var t in tips) sb.Append("  - " + t + nl); }
+            }
+            return sb.ToString();
+        }
+
+        string Header()
+        {
+            string nl = Environment.NewLine;
+            var sb = new StringBuilder();
+            sb.Append("==== 星驿 CU " + Version + " 运行日志 ====" + nl);
+            sb.Append("机器: " + Machine + "  |  角色: " + (Role == "" ? "未确定" : Role) + nl);
+            sb.Append("会话开始: " + started.ToString("yyyy-MM-dd HH:mm:ss") + "  |  导出时间: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + nl);
+            sb.Append("每行格式: 本机时间 +距上一行的毫秒 | 内容    （[perf] 行 = 精确计时，不显示在控制台）" + nl);
+            if (Extra.Length > 0) sb.Append(Extra + nl);
+            sb.Append(nl);
+            return sb.ToString();
+        }
+
+        public string FileName()
+        {
+            string role = Regex.Replace(Role ?? "", "[^A-Za-z0-9_-]", "");
+            if (role.Length == 0) role = "cu";
+            return "xingyi-run-" + role + "-" + started.ToString("yyyyMMdd-HHmmss") + ".log";
+        }
+
+        // 完整导出：头部 + 性能摘要 + 整个会话的日志文件
+        public string Export()
+        {
+            string body;
+            lock (gate) { try { w.Flush(); } catch { } }
+            try
+            {
+                using (var fs = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(fs, Encoding.UTF8)) body = r.ReadToEnd();
+            }
+            catch (Exception e) { body = "(无法读取日志文件: " + e.Message + ")"; }
+            string nl = Environment.NewLine;
+            return Header() + Summary() + nl + "==== 完整运行日志 ====" + nl + body;
+        }
+
+        public void Close() { lock (gate) { try { w.Flush(); w.Dispose(); } catch { } } }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 只监听 127.0.0.1 的小服务：面板上的“下载完整运行日志”按钮指向它。
+    // 随机端口 + 48 位随机令牌 + Host 头校验（防 DNS 重绑定）；只读、只有 GET。
+    // ------------------------------------------------------------------------------------------
+    public sealed class Server
+    {
+        readonly Recorder rec;
+        HttpListener l;
+        Thread th;
+        volatile bool run;
+        public string Token = "";
+        public int Port;
+
+        public Server(Recorder r) { rec = r; }
+
+        public string Url { get { return Port == 0 ? "" : "http://127.0.0.1:" + Port + "/log?t=" + Token; } }
+
+        public int Start()
+        {
+            if (run) return Port;
+            var b = new byte[24];
+            using (var g = RandomNumberGenerator.Create()) g.GetBytes(b);
+            Token = BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
+            var rnd = new Random();
+            for (int i = 0; i < 60; i++)
+            {
+                int p = 38100 + rnd.Next(0, 900);
+                var h = new HttpListener();
+                try
+                {
+                    h.Prefixes.Add("http://127.0.0.1:" + p + "/");
+                    h.Start();
+                    l = h; Port = p; run = true;
+                    th = new Thread(Loop) { IsBackground = true, Name = "xy89-log" };
+                    th.Start();
+                    return p;
+                }
+                catch { try { h.Close(); } catch { } }
+            }
+            return 0;
+        }
+
+        public void Stop() { run = false; try { l.Stop(); l.Close(); } catch { } }
+
+        void Loop()
+        {
+            while (run)
+            {
+                HttpListenerContext c;
+                try { c = l.GetContext(); } catch { break; }
+                ThreadPool.QueueUserWorkItem(_ => { try { Handle(c); } catch { try { c.Response.Abort(); } catch { } } });
+            }
+        }
+
+        void Reply(HttpListenerResponse s, int code, string type, string text, string disp)
+        {
+            var pre = new UTF8Encoding(true).GetPreamble();
+            var body = Encoding.UTF8.GetBytes(text);
+            s.StatusCode = code;
+            s.ContentType = type + "; charset=utf-8";
+            s.AddHeader("Cache-Control", "no-store");
+            s.AddHeader("X-Content-Type-Options", "nosniff");
+            s.AddHeader("Referrer-Policy", "no-referrer");
+            if (disp != null) s.AddHeader("Content-Disposition", disp);
+            bool bom = disp != null;
+            s.ContentLength64 = body.Length + (bom ? pre.Length : 0);
+            if (bom) s.OutputStream.Write(pre, 0, pre.Length);
+            s.OutputStream.Write(body, 0, body.Length);
+            s.OutputStream.Close();
+        }
+
+        void Handle(HttpListenerContext c)
+        {
+            var r = c.Request; var s = c.Response;
+            string host = r.Headers["Host"] ?? "";
+            bool hostOk = host == "127.0.0.1:" + Port || host == "localhost:" + Port;
+            if (!hostOk || r.HttpMethod != "GET" || r.QueryString["t"] != Token) { Reply(s, 403, "text/plain", "forbidden", null); return; }
+            string path = r.Url.AbsolutePath;
+            if (path == "/log") { Reply(s, 200, "text/plain", rec.Export(), "attachment; filename=\"" + rec.FileName() + "\""); return; }
+            if (path == "/perf") { Reply(s, 200, "text/plain", rec.Summary(), null); return; }
+            Reply(s, 404, "text/plain", "not found", null);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Windows 实时性调优（全部尽力而为；任何一项失败都只是跳过）
+    //   1 ms 系统计时器          Start-Sleep / 等待不再被 15.6 ms 的时钟粒度放大
+    //   关闭“电源节流/效率模式”   Windows 11 会把后台、被遮挡的 PowerShell 窗口降速，表现就是“卡一下”
+    //   GC 低延迟               长时间运行时回收内存不再整体停顿
+    //   线程池预热               桥接 / 屏幕墙 / 日志服务同时来请求时不用等线程慢慢长出来
+    //   控制台“快速编辑”关闭      在黑色窗口里点一下鼠标会让整个程序暂停输出（Write-Host 卡住），这是最常见的“莫名卡死”
+    // ------------------------------------------------------------------------------------------
+    public static class Tune
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct PTS { public uint Version; public uint ControlMask; public uint StateMask; }
+
+        [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessInformation(IntPtr h, int cls, ref PTS info, int size);
+        [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int n);
+        [DllImport("kernel32.dll")] static extern bool GetConsoleMode(IntPtr h, out uint m);
+        [DllImport("kernel32.dll")] static extern bool SetConsoleMode(IntPtr h, uint m);
+
+        public static string Apply(bool prio, bool quickEditOff)
+        {
+            var done = new List<string>();
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return "非 Windows，跳过";
+            try { if (timeBeginPeriod(1) == 0) done.Add("1ms 计时器"); } catch { }
+            try
+            {
+                var s = new PTS { Version = 1, ControlMask = 5, StateMask = 0 };
+                IntPtr h; using (var p = Process.GetCurrentProcess()) h = p.Handle;
+                bool ok = SetProcessInformation(h, 4, ref s, Marshal.SizeOf(typeof(PTS)));
+                if (!ok) { s.ControlMask = 1; ok = SetProcessInformation(h, 4, ref s, Marshal.SizeOf(typeof(PTS))); }
+                if (ok) done.Add("关闭电源节流");
+            }
+            catch { }
+            try { GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency; done.Add("GC 低延迟"); } catch { }
+            try { int wk, io; ThreadPool.GetMinThreads(out wk, out io); if (wk < 32) { ThreadPool.SetMinThreads(32, Math.Max(io, 32)); done.Add("线程池 32"); } } catch { }
+            if (prio)
+            {
+                try { using (var p = Process.GetCurrentProcess()) { if (p.PriorityClass == ProcessPriorityClass.Normal) { p.PriorityClass = ProcessPriorityClass.AboveNormal; done.Add("优先级 高于正常"); } } } catch { }
+            }
+            if (quickEditOff)
+            {
+                try
+                {
+                    IntPtr h = GetStdHandle(-10); uint m;
+                    if (GetConsoleMode(h, out m) && (m & 0x40) != 0 && SetConsoleMode(h, (m & ~0x40u) | 0x80u)) done.Add("关闭控制台快速编辑");
+                }
+                catch { }
+            }
+            return done.Count == 0 ? "无（已是最佳或系统不允许）" : string.Join("、", done);
+        }
+    }
+}
+'@
+$xyL89 = @'
+# CU 89.0 layer - 88.0 deepened, not enlarged: A COMPLETE, TIMESTAMPED RUN LOG YOU CAN DOWNLOAD + THE LAG SOURCES OF A LONG-RUNNING WINDOWS PROCESS REMOVED.
+# Engine, 62.0 - 88.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU89=off = exactly 88.0 (nothing below is loaded).
+# (1) Every console line the engine prints (CU-Say) is also written, with a millisecond time stamp, to %LOCALAPPDATA%\cu44\logs\run-<time>.log (the engine's own run.log has no time and is cut at 3 MB).
+#     CU-DoW (every action) and CU-Observe (every observation) are timed exactly; "tokens:" / "eyes:" lines give the model times. A performance summary + automatic hints are put on top of the export.
+# (2) A tiny loopback-only server (random port + 48-hex token + Host check, GET only) serves the export; the panel button "下载完整运行日志" points to it. /log89 saves the same file to the Desktop.
+# (3) Windows tuning (each item best effort): 1 ms timer, no power throttling, GC low latency, thread pool pre-warm, console QuickEdit off (a mouse click in the black window freezes all output).
+# Switches: CU89=off  CU89_LOG=off  CU89_PERF=off (no timing wrappers)  CU89_TUNE=off  CU89_PRIO=off  CU89_QUICKEDIT=on (keep mouse selection in the console)
+
+$script:C89O = @{ 'CU-Say' = ${function:CU-Say}; 'CUV-ReadTask' = ${function:CUV-ReadTask}; 'CU-DoW' = ${function:CU-DoW}; 'CU-Observe' = ${function:CU-Observe} }
+$script:C89 = @{ On = $true; Ver = '89.0'; Log = ($env:CU89_LOG -ne 'off'); Perf = ($env:CU89_PERF -ne 'off'); Tune = ($env:CU89_TUNE -ne 'off'); Rec = $null; Srv = $null; Url = ''; Role = ''; Tuned = ''; Err = ''; Dir = '' }
+
+function CU89-Dir {
+    $base = $null
+    try { $base = [string]$script:DataDir } catch { }
+    if (-not $base) { $base = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'cu44' }
+    return (Join-Path $base 'logs')
+}
+function CU89-Extra {
+    $o = [Collections.Generic.List[string]]::new()
+    try { $o.Add('系统: ' + [Runtime.InteropServices.RuntimeInformation]::OSDescription + ' | PowerShell ' + $PSVersionTable.PSVersion + ' | CPU 核数 ' + [Environment]::ProcessorCount) } catch { }
+    try {
+        $kv = @(Get-ChildItem Env: -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(CU|XY)' -and $_.Name -notmatch 'KEY|TOKEN|PAIR|SECRET|PASS|MASTER|HOME' } | Sort-Object Name | ForEach-Object { $_.Name + '=' + $_.Value })
+        if ($kv.Count) { $o.Add('开关: ' + ($kv -join ' ')) }
+    } catch { }
+    if ($script:C89.Tuned) { $o.Add('调优: ' + $script:C89.Tuned) }
+    return ($o -join [Environment]::NewLine)
+}
+function CU89-Start {
+    $z = $script:C89
+    if (-not ('Xy89.Recorder' -as [type])) { Add-Type -TypeDefinition $script:xyCs89 -Language CSharp -ErrorAction Stop }
+    if ($z.Tune) {
+        try { $z.Tuned = [Xy89.Tune]::Apply(($env:CU89_PRIO -ne 'off'), ($env:CU89_QUICKEDIT -ne 'on')) } catch { $z.Tuned = '' }
+    }
+    if ($z.Log) {
+        $z.Dir = CU89-Dir
+        $z.Rec = [Xy89.Recorder]::new($z.Dir)
+        $z.Rec.Extra = CU89-Extra
+        $z.Srv = [Xy89.Server]::new($z.Rec)
+        [void]$z.Srv.Start()
+        $z.Url = [string]$z.Srv.Url
+        $z.Rec.Line('[cu89] log started: ' + $z.Rec.LogPath + $(if ($z.Url) { '  (download server on port ' + $z.Srv.Port + ')' } else { '  (download server did not start)' }))
+        if ($z.Tuned) { $z.Rec.Line('[cu89] tuning: ' + $z.Tuned) }
+    }
+}
+function CU89-Role {
+    $z = $script:C89
+    if ($z.Role -or -not $z.Rec) { return }
+    try {
+        $r = [string]$script:C45.Role
+        if ($r) { $z.Role = $r; $z.Rec.Role = $r; $z.Rec.Line('[cu89] role=' + $r) }
+    } catch { }
+}
+
+# ---------------------------------------------------------------- wrappers (originals are kept and called)
+function CU-Say([string]$text, [string]$color = 'Gray') {
+    & $script:C89O['CU-Say'] $text $color
+    $z = $script:C89
+    if ($z.Rec) {
+        try { if (-not $z.Role) { CU89-Role }; $z.Rec.Line($text) } catch { }
+    }
+}
+function CU-DoW($a) {
+    $z = $script:C89
+    if (-not $z.Perf -or -not $z.Rec) { return (& $script:C89O['CU-DoW'] $a) }
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $bad = $true
+    try { $r = & $script:C89O['CU-DoW'] $a; $bad = $false; return $r }
+    finally { try { $z.Rec.Perf('act', [string]$a.a, $sw.ElapsedMilliseconds, $bad) } catch { } }
+}
+if ($script:C89O['CU-Observe']) {
+    function CU-Observe {
+        $z = $script:C89
+        if (-not $z.Perf -or -not $z.Rec) { return (& $script:C89O['CU-Observe'] @args) }
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $bad = $true
+        try { $r = & $script:C89O['CU-Observe'] @args; $bad = $false; return $r }
+        finally { try { $z.Rec.Perf('obs', 'observe', $sw.ElapsedMilliseconds, $bad) } catch { } }
+    }
+}
+
+# ---------------------------------------------------------------- export to the Desktop (/log89) and status (/cu89)
+function CU89-Save {
+    $z = $script:C89
+    if (-not $z.Rec) { CU-Say '  CU 89.0: 日志记录没有启用（CU89_LOG=off 或编译失败）。' 'Yellow'; return $null }
+    $dir = [Environment]::GetFolderPath('Desktop'); if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { $dir = $z.Dir }
+    $file = Join-Path $dir $z.Rec.FileName()
+    [IO.File]::WriteAllText($file, $z.Rec.Export(), [Text.UTF8Encoding]::new($true))
+    return $file
+}
+function CU89-Status {
+    $z = $script:C89
+    CU-Say ('  CU 89.0 运行日志 + 流畅调优: ' + $(if (-not $z.On) { '未启用(已退回 88.0)' } else { '已启用' })) 'Cyan'
+    if ($z.Rec) {
+        CU-Say ('    日志文件: ' + $z.Rec.LogPath + '   (' + $z.Rec.Lines + ' 行)') 'Gray'
+        CU-Say ('    网页面板按钮: ' + $(if ($z.Url) { '下载完整运行日志 -> 本机端口 ' + $z.Srv.Port } else { '本机下载服务没有启动，按钮改为下载“本页收到的日志”' })) 'Gray'
+        CU-Say ('    精确计时: ' + $(if ($z.Perf) { '开（每个动作 / 每次观察）' } else { '关' })) 'Gray'
+    } else { CU-Say '    日志: 关' 'Gray' }
+    CU-Say ('    系统调优: ' + $(if ($z.Tuned) { $z.Tuned } else { '关 / 无' })) 'Gray'
+    CU-Say '  命令: /cu89   /log89（把完整日志存到桌面并显示性能摘要）   /perf89（只看性能摘要）   /test89    开关: CU89=off(= 精确的 88.0)  CU89_LOG=off  CU89_PERF=off  CU89_TUNE=off  CU89_PRIO=off  CU89_QUICKEDIT=on' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test (loopback + temp dir only; no desktop / browser / internet)
+function CU89-SelfTest {
+    $tally = @{ Ok = 0; Bad = 0 }
+    $t = { param([string]$name, $cond) if ($cond) { $tally.Ok++; Write-Host ('  ok   ' + $name) -ForegroundColor Green } else { $tally.Bad++; Write-Host ('  FAIL ' + $name) -ForegroundColor Red } }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xy89-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    $rec = $null; $srv = $null
+    try {
+        & $t 'compile: the C# core is loaded' ('Xy89.Recorder' -as [type])
+        $rec = [Xy89.Recorder]::new($tmp)
+        $rec.Role = 'master'
+        $rec.Line('▶ 开始执行')
+        $rec.Line("  tokens: in 4280 (cache hit 3840) out 144 | 1116ms")
+        $rec.Line('[1] Start: open browser to Baidu.')
+        $rec.Line('  > {"a":"open","target":"https://www.baidu.com"}')
+        $rec.Perf('act', 'open', 820, $false)
+        $rec.Line("  tokens: in 5695 (cache hit 3712) out 143 | 744ms")
+        $rec.Line('    FAIL: element [139] is gone (the page changed)')
+        $rec.Line('  eyes: deepseek-flash | in 1039 out 79 | 692ms')
+        $rec.Line('key sk-abcdefghijklmnop1234 pair ABCD-EFGH-JKLM')
+        $sum = $rec.Summary()
+        & $t 'summary: 2 model calls and the eyes call are counted' ($sum.Contains('模型调用 2 次') -and $sum.Contains('视觉（eyes） 1 次'))
+        & $t 'summary: the timed action is listed' ($sum.Contains('act:open'))
+        & $t 'summary: a FAIL line is counted' ($sum.Contains('失败行 1'))
+        $exp = $rec.Export()
+        & $t 'export: header + summary + the whole file' ($exp.Contains('完整运行日志') -and $exp.Contains('Start: open browser') -and $exp.Contains(' +'))
+        & $t 'export: the API key and the pair code are masked' (-not $exp.Contains('abcdefghijklmnop1234') -and -not $exp.Contains('ABCD-EFGH-JKLM'))
+        $srv = [Xy89.Server]::new($rec)
+        $port = $srv.Start()
+        & $t 'server: started on loopback' ($port -gt 0)
+        $h = [Net.Http.HttpClient]::new(); $h.Timeout = [TimeSpan]::FromSeconds(10)
+        try {
+            $r1 = $h.GetAsync($srv.Url).GetAwaiter().GetResult()
+            $txt = $r1.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            $cd = ''; try { $cd = [string]($r1.Content.Headers.ContentDisposition) } catch { }
+            & $t 'server: /log with the token answers 200, attachment, the full export' ([int]$r1.StatusCode -eq 200 -and $cd -match 'attachment' -and $txt.Contains('Start: open browser'))
+            $r2 = $h.GetAsync("http://127.0.0.1:$port/log?t=wrong").GetAwaiter().GetResult()
+            & $t 'server: a wrong token is refused (403)' ([int]$r2.StatusCode -eq 403)
+            $r3 = $h.GetAsync("http://127.0.0.1:$port/log").GetAwaiter().GetResult()
+            & $t 'server: no token is refused (403)' ([int]$r3.StatusCode -eq 403)
+            $rq = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, $srv.Url)
+            $r4 = $h.SendAsync($rq).GetAwaiter().GetResult()
+            & $t 'server: POST is refused (403)' ([int]$r4.StatusCode -eq 403)
+        } finally { $h.Dispose() }
+        $lp = ${function:CUV-ReadTask}.ToString()
+        & $t 'hooks: the input loop reads /cu89 /log89 /perf89 /test89 and still carries every earlier probe' ($lp -match 'cu89\|test89' -and $lp -match 'cu87\|test87' -and $lp -match 'cu86\|test86' -and $lp -match 'cu85\|test85' -and $lp -match 'chain\|cu80\|test80')
+        & $t 'wrappers: CU-Say is the 89.0 wrapper and calls the older one' ((${function:CU-Say}.ToString() -match 'C89O') -and $script:C89O['CU-Say'])
+        & $t 'status: /cu89 prints without error' ($(try { CU89-Status; $true } catch { $false }))
+    }
+    catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false }
+    finally {
+        try { if ($srv) { $srv.Stop() } } catch { }
+        try { if ($rec) { $rec.Close() } } catch { }
+        try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+    }
+    Write-Host ('CU 89.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') -ForegroundColor $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- start (all or nothing: any failure leaves 88.0 exactly as it was)
+try { CU89-Start } catch { $script:C89.Err = $_.Exception.Message; $script:C89.Rec = $null; $script:C89.Srv = $null; $script:C89.Url = '' }
+
+# ---------------------------------------------------------------- hooks (installed LAST)
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   /(cu82|test82)  cu82|test82   /(cu83|test83)  cu83|test83   /(cu84|test84)  cu84|test84   CU84-Warm   /(cu85|test85)  cu85|test85   /(cu86|test86)  cu86|test86   /(cu87|test87)  cu87|test87   (this loop adds /(cu89|test89|log89|perf89)  cu89|test89)
+    while ($true) {
+        $line = & $script:C89O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu89|test89|log89|perf89)(\s|$)') {
+            try {
+                if ($line -match '^/test89') { [void](CU89-SelfTest) }
+                elseif ($line -match '^/log89') {
+                    $f = CU89-Save
+                    if ($f) { CU-Say ('  CU 89.0: 完整运行日志已保存到 ' + $f) 'Green'; foreach ($l in ($script:C89.Rec.Summary() -split "`r?`n")) { if ($l) { CU-Say ('  ' + $l) 'Gray' } } }
+                }
+                elseif ($line -match '^/perf89') { if ($script:C89.Rec) { foreach ($l in ($script:C89.Rec.Summary() -split "`r?`n")) { if ($l) { CU-Say ('  ' + $l) 'Gray' } } } else { CU-Say '  CU 89.0: 日志记录没有启用。' 'Yellow' } }
+                else { CU89-Status }
+            } catch { CU-Say ('  cu89: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 89.0 run log + smooth tuning: ' + $(if ($script:C89.Rec) { 'on - every console line is saved with a time stamp (panel button "下载完整运行日志", /log89 = Desktop)' } else { 'log off' }) + $(if ($script:C89.Tuned) { '; tuned: ' + $script:C89.Tuned } else { '' }) + $(if ($script:C89.Err) { '; log did not start: ' + $script:C89.Err } else { '' }) + '  (/cu89, /test89, CU89=off = 88.0)') -ForegroundColor Cyan
+'@
+if ($env:CU89 -ne 'off' -and (Get-Command CU-Say -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CUV-ReadTask -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU-DoW -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL89.Replace("`r`n", "`n"))) }
+    catch { if ($script:C89) { $script:C89.On = $false; $script:C89.Rec = $null }; Write-Host ('  CU 89.0 层没有启用，已退回 88.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU89_TEST=1 → 只跑 CU 89.0 的自检（临时目录 + 本机回环，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU89_TEST -eq '1') {
+    if ($script:C89 -and $script:C89.On -and (Get-Command CU89-SelfTest -ErrorAction SilentlyContinue)) { $xyOk89 = @(CU89-SelfTest)[-1]; exit $(if ($xyOk89) { 0 } else { 1 }) }
+    Write-Host '  CU 89.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
 $xyCode = CU45-NewCode
 $xyIPs = @([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' } | ForEach-Object { $_.GetIPProperties().UnicastAddresses } | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' -and $_.Address.IPAddressToString -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)' } | ForEach-Object { $_.Address.IPAddressToString })
 $xyNonce = CU44-Hex 32
@@ -11969,12 +12568,20 @@ try {token ||= JSON.parse(sessionStorage.getItem('xy.deck')||'null')?.token} cat
 if(!/^[a-f0-9]{48}$/.test(token||''))return;
 addEventListener('DOMContentLoaded',()=>{
 const box=document.createElement('aside');document.body.append(box);box.style='position:fixed;right:16px;top:16px;z-index:2147483646';const root=box.attachShadow({mode:'closed'});
-root.innerHTML=`<style>details{font:15px/1.65 system-ui;background:#101d32;color:#ecf5ff;border:1px solid #416089;padding:15px;border-radius:14px;max-width:min(385px,80vw);max-height:80vh;overflow:auto}summary,button{cursor:pointer;color:#7bdcff}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:175px;overflow:auto}textarea,button{padding:10px;border-radius:8px;background:#203454;color:white;border:1px solid #385674}textarea{box-sizing:border-box;width:100%}button:disabled{opacity:.5}button:first-of-type{background:#2563eb}</style><details open><summary>星驿 · 任务调度　（点击收起）</summary><pre id="state">等待本机连接…</pre><div hidden><textarea placeholder="输入要分配给从机的任务" rows="3" maxlength="3000"></textarea><button disabled>分配任务</button> <button>停止当前任务</button></div><pre id="log"></pre></details>`;
+root.innerHTML=`<style>details{font:15px/1.65 system-ui;background:#101d32;color:#ecf5ff;border:1px solid #416089;padding:15px;border-radius:14px;max-width:min(385px,80vw);max-height:80vh;overflow:auto}summary,button{cursor:pointer;color:#7bdcff}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:175px;overflow:auto}textarea,button{padding:10px;border-radius:8px;background:#203454;color:white;border:1px solid #385674}textarea{box-sizing:border-box;width:100%}button:disabled{opacity:.5}button:first-of-type{background:#2563eb}#tools{margin-top:10px}#dl{width:100%;background:#0f766e;border-color:#14b8a6;color:#fff}</style><details open><summary>星驿 · 任务调度　（点击收起）</summary><pre id="state">等待本机连接…</pre><div hidden><textarea placeholder="输入要分配给从机的任务" rows="3" maxlength="3000"></textarea><button disabled>分配任务</button> <button>停止当前任务</button></div><pre id="log"></pre><div id="tools"><button id="dl" type="button">⬇ 下载完整运行日志</button></div></details>`;
 const q=s=>root.querySelector(s),state=q('#state'),log=q('#log'),send=q('button'),input=q('textarea');let ready=false,pending=false,last=0;const ADDRS='__ADDRS__';
 function note(t){log.textContent=(t+'\n'+log.textContent).slice(0,3500)}
+const LOGURL='__LOGURL__',evs=[];
+q('#dl').onclick=()=>{
+ const give=(href,name)=>{const a=document.createElement('a');a.href=href;if(name)a.download=name;else{a.target='_blank';a.rel='noopener'}root.append(a);a.click();a.remove()};
+ if(LOGURL){give(LOGURL);note('已请求下载完整运行日志（在浏览器的下载目录里；命令 /log89 可存到桌面）');return}
+ const txt=evs.map(v=>new Date(v.ts||Date.now()).toISOString()+' ['+v.k+'] '+(v.t||'')).join('\n');
+ const u=URL.createObjectURL(new Blob(['\ufeff'+txt],{type:'text/plain'}));give(u,'xingyi-run-'+Date.now()+'.log');setTimeout(()=>URL.revokeObjectURL(u),4000);
+ note('本机日志服务未启动，已下载“本页收到的日志”（完整日志请用命令 /log89）');
+};
 const stream=new EventSource('/cu/events?t='+token+'&since=0');
 stream.onerror=()=>{ready=false;send.disabled=true;state.textContent='本机连接中断，正在重连…'};
-stream.onmessage=e=>{const ev=JSON.parse(e.data);if(ev.k==='cluster'){
+stream.onmessage=e=>{const ev=JSON.parse(e.data);if(ev.k!=='cluster'&&ev.k!=='state'&&evs.length<30000)evs.push(ev);if(ev.k==='cluster'){
  const s=JSON.parse(ev.t),main=s.role==='master',nodes=s.slaves||[];last=Date.now();q('div').hidden=!main;
  ready=main&&nodes.some(n=>n.alive&&n.key);send.disabled=!ready||pending;
  state.textContent=main?'主机 · '+s.ip+(ADDRS?'\n从机可填：'+ADDRS:'')+'\n'+(nodes.map(n=>n.name+'　'+(!n.alive?'离线':!n.key?'缺少密钥':n.busy?'执行中':'就绪')).join('\n')||'等待从机加入 · 请核对 IP 和配对码'):'从机 · '+(s.master.connected?'已连接 '+s.master.name:'未连接 '+(s.master.fault||'正在重试，请核对 IP、配对码和防火墙'));
@@ -12072,7 +12679,7 @@ try {
         $html=[Text.Encoding]::UTF8.GetString($bridge.Html)
         $xyAddrText=''
         if ($xy63 -and $xyRole -eq 'master') { try { $xyAddrText=((XY63-Advertise | ForEach-Object { $_.Addr }) -join ' / '); if ($xyAddrText -notmatch '^[0-9A-Za-z.:/ -]*$') { $xyAddrText='' } } catch { $xyAddrText='' } }
-        $bridge.Html=[Text.Encoding]::UTF8.GetBytes($html.Replace('</head>',($xyPanel.Replace('__ADDRS__',$xyAddrText)+'</head>')))
+        $bridge.Html=[Text.Encoding]::UTF8.GetBytes($html.Replace('</head>',($xyPanel.Replace('__ADDRS__',$xyAddrText).Replace('__LOGURL__',$(if ($script:C89 -and $script:C89.Url) { [string]$script:C89.Url } else { '' }))+'</head>')))
         Send-Xy $script:xyPending 200 $url
         $script:xyPending=$null
         $xyServer.Stop()
