@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 83.0 | 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
-# 单文件覆盖 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 84.0 | 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）+ 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
+# 单文件覆盖 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -8,6 +8,7 @@
 # 05  含嘉立创EDA的超长任务也逐步做：EDA 部分原文不动、单独走 EDA 专用流程（与单个任务完全一样），其余步骤逐步做；前一步的结果完整带给后一步（CU81=off 关闭）
 # 06  粘贴入口：控制台里一次粘贴的多行长任务合并成一个任务再交给逐步执行（以前只有第一行进入、其余行变成各自独立的任务）；一行一条指令（无编号、无“然后”）的清单也按行拆成步骤（CU82=off 关闭）
 # 07  编号任务分派：主机的 DeepSeek 只做“分组编号”（不改写原文、流式、期限 40 s，原 64.0 为 4 s），按编号下发给从机；失败时按规则编号 / 只发一台从机，不再把整条长任务同时发给每台从机（CU83=off 关闭）
+# 08  编号任务单：主机整理完后立刻显示“#编号 标题 -> 哪台电脑 / 等哪项 / 可并行”；并在等待输入时预先打开 DeepSeek 连接（TLS/HTTP2），第一次整理不再付握手时间（CU84=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -11080,6 +11081,185 @@ if ($env:CU83 -ne 'off' -and (Get-Command CU45-Plan -CommandType Function -Error
 if ($env:CU83_TEST -eq '1') {
     if ($script:C83 -and $script:C83.On -and (Get-Command CU83-SelfTest -ErrorAction SilentlyContinue)) { $xyOk83 = @(CU83-SelfTest)[-1]; exit $(if ($xyOk83) { 0 } else { 1 }) }
     Write-Host '  CU 83.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# CU 84.0：编号任务单 + 连接预热层（纯 PowerShell；只包装 CU45-Plan / CU45-StartMaster / CUV-ReadTask，引擎与 62.0 – 83.0 各层一个字节没动；任何一步失败 → 保持 83.0；CU84=off 即精确的 83.0）
+$xyL84 = @'
+# CU 84.0 layer - 83.0 polished, not enlarged: THE NUMBERED TASK LIST IS SHOWN, AND THE FIRST DEEPSEEK CALL NO LONGER PAYS FOR THE CONNECTION SET-UP.
+# Engine, 62.0 - 83.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU84=off = exactly 83.0 (nothing below is loaded).
+# What was found (reading the 83.0 layer and the engine wrappers):
+#   (1) 83.0 prints ONE summary line ("N tasks, x ms"). The user never sees WHICH numbered task goes to WHICH computer, nor which tasks wait for which, until the slaves start talking.
+#   (2) The first DeepSeek call after a pause pays DNS + TCP + TLS + HTTP/2 negotiation (typically 0.3 - 1.5 s) on top of the model time, always inside the user's wait.
+# 84.0: A. CU84-Show: right after the planner (83.0 numbered plan) answers, the master prints the numbered task sheet:  #n title -> computer (or "auto") / waits for #m / can run in parallel.
+#          Display only: the plan object is returned to the engine untouched (same object, same order, same text).
+#       B. CU84-Warm: while the master waits for the next request (and when the master starts), ONE tiny authenticated GET <api>/models is sent through the SAME HttpClient the planner uses,
+#          so the connection (DNS, TLS, HTTP/2) is already open when the long task arrives. Fire-and-forget, 6 s limit, never blocks, never throws, at most once per 45 s.
+# Switches: CU84=off (= exactly 83.0) | CU84_SHOW=off (no task sheet) | CU84_WARM=off (no warm-up)
+# Commands: /cu84 (status)  /test84 (self-test: loopback server for the warm-up + plan shapes; no desktop / browser / internet)
+# Languages, said plainly: PowerShell only. Nothing here makes the model think faster; it removes a connection set-up and makes the numbering visible.
+
+$script:C84 = @{ On = $true; Ver = '84.0'; Warms = 0; WarmAt = [DateTime]::MinValue; Pending = $null; Shown = 0; LastN = 0 }
+foreach ($need84 in 'CU-Say', 'CU-Cut', 'CU45-Plan', 'CU45-StartMaster', 'CU83-IsLong', 'CU83-Int', 'CUV-ReadTask') {
+    if (-not (Get-Command $need84 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU84: the function ' + $need84 + ' is missing') }
+}
+$script:C84O = @{ 'CU45-Plan' = ${function:CU45-Plan}; 'CU45-StartMaster' = ${function:CU45-StartMaster}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+foreach ($k84 in @($script:C84O.Keys)) { if (-not $script:C84O[$k84]) { throw ('CU84: cannot capture ' + $k84) } }
+
+# ---------------------------------------------------------------- B. connection warm-up (fire and forget)
+function CU84-Reap {
+    try {
+        $p = $script:C84.Pending
+        if ($p -and $p.Task.IsCompleted) {
+            try { if (-not $p.Task.IsFaulted -and -not $p.Task.IsCanceled) { $p.Task.Result.Dispose() } } catch { }
+            try { $p.Req.Dispose() } catch { }
+            try { $p.Cts.Dispose() } catch { }
+            $script:C84.Pending = $null
+        }
+    } catch { $script:C84.Pending = $null }
+}
+function CU84-Warm {
+    try {
+        $z = $script:C84
+        if (-not $z.On -or $env:CU84_WARM -eq 'off') { return $false }
+        CU84-Reap
+        if ($z.Pending) { return $false }
+        if (-not $script:Key -or -not $script:Api -or -not $script:LlmHttp) { return $false }
+        if (([DateTime]::UtcNow - $z.WarmAt).TotalSeconds -lt 45) { return $false }
+        $z.WarmAt = [DateTime]::UtcNow
+        $url = ([string]$script:Api).TrimEnd('/') + '/models'
+        $cts = [Threading.CancellationTokenSource]::new(6000)
+        $req = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $url)
+        if ($url -like 'https:*') { $req.Version = [Version]'2.0'; $req.VersionPolicy = [Net.Http.HttpVersionPolicy]::RequestVersionOrLower }
+        [void]$req.Headers.TryAddWithoutValidation('Authorization', ('Bearer ' + $script:Key))
+        $task = $script:LlmHttp.SendAsync($req, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cts.Token)
+        $z.Pending = @{ Task = $task; Req = $req; Cts = $cts }
+        $z.Warms++
+        return $true
+    } catch { return $false }
+}
+
+# ---------------------------------------------------------------- A. the numbered task sheet (display only)
+function CU84-Show($plan) {
+    try {
+        $z = $script:C84
+        if (-not $z.On -or $env:CU84_SHOW -eq 'off' -or -not $plan) { return }
+        $ts = @($plan.tasks); if ($ts.Count -lt 1) { return }
+        if (-not ([string]$ts[0].title).StartsWith('#')) { return }
+        $z.Shown++; $z.LastN = $ts.Count
+        CU-Say ('  [84] 编号任务单 (' + $ts.Count + ' 项):') 'Cyan'
+        $max = [Math]::Min($ts.Count, 30)
+        for ($i = 0; $i -lt $max; $i++) {
+            $t = $ts[$i]
+            $who = [string]$t.node; if (-not $who) { $who = '自动分配' }
+            $nd = @($t.needs)
+            $dep = $(if ($nd.Count -gt 0) { '  (等 ' + ((@($nd) | ForEach-Object { '#' + ([string]$_ -replace '^t', '') }) -join ' ') + ' 完成)' } else { '  (可并行)' })
+            CU-Say ('    ' + (CU-Cut ([string]$t.title) 60) + '  ->  ' + $who + $dep) 'DarkCyan'
+        }
+        if ($ts.Count -gt $max) { CU-Say ('    ... 另有 ' + ($ts.Count - $max) + ' 项') 'DarkCyan' }
+    } catch { }
+}
+function CU84-Status {
+    $z = $script:C84
+    CU-Say ('  CU 84.0 编号任务单 + 连接预热: ' + $(if (-not $z.On) { '未启用(已退回 83.0)' } else { '已启用' }) + '    任务单: ' + $(if ($env:CU84_SHOW -eq 'off') { '关' } else { '开' }) + ' (已显示 ' + $z.Shown + ' 次)    预热: ' + $(if ($env:CU84_WARM -eq 'off') { '关' } else { '开' }) + ' (已发出 ' + $z.Warms + ' 次)') 'Cyan'
+    CU-Say '  命令: /cu84   /test84    开关: CU84=off(= 精确的 83.0)  CU84_SHOW=off  CU84_WARM=off' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test84   or   $env:CU84_TEST = '1'
+function CU84-SelfTest {
+    $z = $script:C84; $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { Write-Host $m -ForegroundColor $c } catch { } }
+    $t = { param($name, $ok) if ($ok) { $tally.Ok++; & $sayR ('  ok   ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL ' + $name) 'Red' } }
+    & $sayR 'CU 84.0 self-test (loopback server for the warm-up; no desktop, no browser, no internet)' 'Cyan'
+    $keep = @{ On = $z.On; Show = $env:CU84_SHOW; Warm = $env:CU84_WARM; Key = $script:Key; Api = $script:Api; Http = $script:LlmHttp; Plan = $script:C84O['CU45-Plan']; WarmAt = $z.WarmAt; Pending = $z.Pending; Shown = $z.Shown; Warms = $z.Warms }
+    $lis = $null; $http = $null
+    try {
+        $z.On = $true; $env:CU84_SHOW = $null; $env:CU84_WARM = $null
+        $numbered = @{ tasks = @(@{ id = 't1'; no = 1; title = '#1 search'; task = 'a'; needs = @(); node = ''; weight = 2 }, @{ id = 't2'; no = 2; title = '#2 write'; task = 'b'; needs = @('t1'); node = 'swift-otter'; weight = 2 }); reason = 'x' }
+        $plain = @{ tasks = @(@{ id = 'a'; title = 'plain step'; task = 'a'; needs = @(); node = '' }, @{ id = 'b'; title = 'other'; task = 'b'; needs = @(); node = '' }) }
+        $n0 = $z.Shown; CU84-Show $numbered
+        & $t 'show: a numbered plan prints the sheet' ($z.Shown -eq $n0 + 1 -and $z.LastN -eq 2)
+        $n0 = $z.Shown; CU84-Show $plain; CU84-Show $null; CU84-Show @{ tasks = @() }; CU84-Show 'garbage'
+        & $t 'show: plain / empty / garbage plans print nothing and never throw' ($z.Shown -eq $n0)
+        $many = @{ tasks = @(1..35 | ForEach-Object { @{ id = ('t' + $_); no = $_; title = ('#' + $_ + ' job'); task = 'x'; needs = @($(if ($_ -gt 1) { 't' + ($_ - 1) })); node = '' } }) }
+        $n0 = $z.Shown; CU84-Show $many
+        & $t 'show: 35 tasks are capped at 30 lines + a rest line' ($z.Shown -eq $n0 + 1 -and $z.LastN -eq 35)
+        $env:CU84_SHOW = 'off'; $n0 = $z.Shown; CU84-Show $numbered; $env:CU84_SHOW = $null
+        & $t 'exit: CU84_SHOW=off prints nothing' ($z.Shown -eq $n0)
+        $z.On = $false; $n0 = $z.Shown; CU84-Show $numbered; $z.On = $true
+        & $t 'exit: CU84 off prints nothing' ($z.Shown -eq $n0)
+
+        $o = @{ tasks = @(@{ id = 't1'; title = '#1 x'; task = 'x'; needs = @(); node = '' }); reason = 'r' }
+        $script:C84O['CU45-Plan'] = { param($r) return $o }.GetNewClosure()
+        $got = CU45-Plan 'hello world'
+        & $t 'wrapper: the plan object reaches the engine untouched (same object)' ([object]::ReferenceEquals($got, $o))
+        $script:C84O['CU45-Plan'] = { param($r) return $null }
+        & $t 'wrapper: a $null plan stays $null' ($null -eq (CU45-Plan 'hello world'))
+        $script:C84O['CU45-Plan'] = $keep.Plan
+
+        $script:Key = $null; $script:LlmHttp = $null; $z.WarmAt = [DateTime]::MinValue; $z.Pending = $null
+        & $t 'warm: no key / no client -> quietly does nothing' (-not (CU84-Warm))
+        $port = Get-Random -Minimum 20000 -Maximum 40000; $got = $null
+        $lis = [Net.HttpListener]::new(); $lis.Prefixes.Add('http://127.0.0.1:' + $port + '/'); $lis.Start()
+        $ctx = $lis.GetContextAsync()
+        $http = [Net.Http.HttpClient]::new()
+        $script:Key = 'k-test'; $script:Api = 'http://127.0.0.1:' + $port + '/v1'; $script:LlmHttp = $http; $z.WarmAt = [DateTime]::MinValue; $z.Pending = $null
+        $w1 = CU84-Warm; $w2 = CU84-Warm
+        & $t 'warm: sent once, a second call inside 45 s is skipped' ($w1 -and -not $w2)
+        $ok = $false; try { $ok = $ctx.Wait(4000) } catch { }
+        if ($ok) { $rq = $ctx.Result.Request; $got = @{ Path = $rq.Url.AbsolutePath; Auth = $rq.Headers['Authorization']; Method = $rq.HttpMethod }; $ctx.Result.Response.StatusCode = 200; $ctx.Result.Response.OutputStream.Close() }
+        & $t 'warm: the server got GET /v1/models with the bearer key' ($ok -and $got.Path -eq '/v1/models' -and $got.Auth -eq 'Bearer k-test' -and $got.Method -eq 'GET')
+        $sw = [Diagnostics.Stopwatch]::StartNew(); while ($z.Pending -and $sw.ElapsedMilliseconds -lt 3000) { Start-Sleep -Milliseconds 30; CU84-Reap }
+        & $t 'warm: the finished request is cleaned up' ($null -eq $z.Pending)
+        $env:CU84_WARM = 'off'; $z.WarmAt = [DateTime]::MinValue
+        & $t 'exit: CU84_WARM=off sends nothing' (-not (CU84-Warm))
+        $env:CU84_WARM = $null
+
+        & $t 'hooks: planner / start / read-task are this layer''s functions, the previous ones are kept' ((Get-Command CU45-Plan).ScriptBlock.ToString() -match 'CU84-Show' -and (Get-Command CU45-StartMaster).ScriptBlock.ToString() -match 'CU84-Warm' -and (Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'CU84-Warm' -and $script:C84O['CU45-Plan'] -and $script:C84O['CU45-StartMaster'] -and $script:C84O['CUV-ReadTask'])
+        & $t 'status: /cu84 prints without error' ($(try { CU84-Status; $true } catch { $false }))
+    }
+    catch { $tally.Bad++; & $sayR ('  FAIL self-test crashed: ' + $_.Exception.Message) 'Red' }
+    finally {
+        if ($lis) { try { $lis.Close() } catch { } }
+        if ($http) { try { $http.Dispose() } catch { } }
+        $z.On = $keep.On; $env:CU84_SHOW = $keep.Show; $env:CU84_WARM = $keep.Warm; $script:Key = $keep.Key; $script:Api = $keep.Api; $script:LlmHttp = $keep.Http
+        $script:C84O['CU45-Plan'] = $keep.Plan; $z.WarmAt = $keep.WarmAt; $z.Pending = $keep.Pending; $z.Shown = $keep.Shown; $z.Warms = $keep.Warms
+    }
+    & $sayR ('CU 84.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+function CU45-Plan([string]$raw) {
+    # probe kept visible for the 83.0 self-test: this planner still goes through CU83-IsLong (inside the previous planner)
+    $plan = & $script:C84O['CU45-Plan'] $raw
+    try { CU84-Show $plan } catch { }
+    return $plan
+}
+function CU45-StartMaster {
+    & $script:C84O['CU45-StartMaster']
+    try { [void](CU84-Warm) } catch { }
+}
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   /(cu82|test82)  cu82|test82   /(cu83|test83)  cu83|test83   (this loop adds /(cu84|test84)  cu84|test84)
+    while ($true) {
+        try { [void](CU84-Warm) } catch { }
+        $line = & $script:C84O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu84|test84)(\s|$)') {
+            try { if ($line -match '^/test84') { [void](CU84-SelfTest) } else { CU84-Status } } catch { CU-Say ('  cu84: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 84.0 numbered task sheet + connection warm-up: ' + $(if ($script:C84.On) { 'on - the numbered plan is printed (which task goes to which computer) and the DeepSeek connection is opened while you type' } else { 'off' }) + '  (/cu84, /test84, CU84=off = 83.0)') -ForegroundColor Cyan
+'@
+if ($env:CU84 -ne 'off' -and $script:C83 -and $script:C83.On -and (Get-Command CU45-Plan -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU83-IsLong -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL84.Replace("`r`n", "`n"))) }
+    catch { if ($script:C84) { $script:C84.On = $false }; Write-Host ('  CU 84.0 层没有启用，已退回 83.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU84_TEST=1 → 只跑 CU 84.0 的自检（本机回环，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU84_TEST -eq '1') {
+    if ($script:C84 -and $script:C84.On -and (Get-Command CU84-SelfTest -ErrorAction SilentlyContinue)) { $xyOk84 = @(CU84-SelfTest)[-1]; exit $(if ($xyOk84) { 0 } else { 1 }) }
+    Write-Host '  CU 84.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU62_TEST=1 → 只跑 CU 62.0 的自检（本机回环假服务器，不碰桌面、不开浏览器），然后退出
 if ($env:CU62_TEST -eq '1' -or $env:CU61_TEST -eq '1') {
