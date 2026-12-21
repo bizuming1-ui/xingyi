@@ -1,9 +1,10 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 79.0 | 嘉立创 EDA 专业版
-# 单文件覆盖 · 基线 d84b122 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 80.0 | 长任务逐步执行 + 嘉立创 EDA 专业版
+# 单文件覆盖 · 基线 d84b122 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
+# 04  长任务一步一步做：每步独立运行并核对、进度逐步保存、失败重试一次、同一任务再发从断点继续（CU80=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -9655,6 +9656,399 @@ if ($script:Strict79) {
         } catch {return (& $fail $_.Exception.Message)} finally {$script:Writing79=$false}
     }
     Write-Host '  CU 79.0 | external fan-out | freeze first | unlimited EDA turns' -ForegroundColor Cyan
+}
+# CU 80.0：长任务逐步执行层（纯 PowerShell；只包装步骤执行入口 $script:C45O['CU-Run']，引擎一个字节没动；任何一步失败 → 保持 79.0；CU80=off 即精确的 79.0）
+$xyL80 = @'
+# CU 80.0 layer - 79.0 deepened, not enlarged: A LONG TASK RUNS ONE STEP AT A TIME (each step finished and checked before the next one starts).
+# Engine, 62.0 - 79.0 layers, wire protocol, every screen text and command: untouched. Exit: CU80=off = exactly 79.0 (nothing below is loaded).
+# What was found (reading the engine: CU-Run, CU45-SlaveRun, CU45-Classify, CU45-Orchestrate):
+#   (1) One long request = ONE engine run. Everything the model did for 40 steps (history, EARLIER STEPS digest, screenshots) stays in that one run, the
+#       prompt keeps growing, and if the run ends without a DONE line nothing says which part was finished.
+#   (2) The cluster planner (CU45-Plan) only splits for several computers; on one computer (a slave executes, the master only dispatches) a numbered list is never split.
+#   (3) No checkpoint at the level of "step k of n": a dropped run starts again from the beginning.
+# 80.0 (wraps ONLY the step runner $script:C45O['CU-Run'] - the function every executor uses: slave job, /solo, solo role):
+#   A. CU80-Split (pure, no model call, no cost): numbered / "第N步" / "Step N" / circled-number lists -> steps; or prose with 2+ sequence words
+#      (然后 接着 随后 之后 最后 / and then, after that, afterwards, finally, then) -> steps. Anything unclear (conditions, loops, "repeat above", "go back to step",
+#      role words 主机/从机, 嘉立创EDA jobs, slash commands, /resume, a single instruction) is NOT touched: the original text goes to the original runner, byte for byte.
+#   B. CU80-Execute: every step is its own engine run: fresh history, fresh budget, a short prompt (goal + one line per finished step + THIS step + the name of the next
+#      one). The mission contract of the whole request is appended to every step unchanged. A step ends only with its own DONE line; a step that ends without one is
+#      retried once (CU80_RETRY=0..3) with the reason; then the chain stops and says which step. Memory is released between steps.
+#   C. Outcome per step is read with the engine's own CU45-Classify on a private capture; the outer capture (the slave job) only sees the FINAL line, so the master
+#      gets exactly one DONE (all steps) or none (NOT FINISHED + the step that failed) - never the DONE of step 1 mistaken for the whole job.
+#   D. Checkpoint after every step (LocalAppData/cu45/chain80.json, atomic write). The same request sent again continues at the first unfinished step (CU80_AUTORESUME=off
+#      to disable); /chain resume does it from the console; /chain reset forgets. Stop (web deck) or the failsafe ends the chain at once and keeps the checkpoint.
+# Switches: CU80=off (nothing loaded = exactly 79.0) | CU80_CHAIN=off (loaded, never splits) | CU80_RETRY=0..3 (default 1) | CU80_AUTORESUME=off | CU80_GC=off
+# Commands: /chain (status)  /chain resume  /chain reset  /chain off|on (this session)  /test80 (self-test)
+# Languages, said plainly: PowerShell only. The work is text splitting and bookkeeping; a compiler or another runtime on every PC would add failure points and no speed.
+# (EDA-Intent: the 46.0 hook text is kept visible in the hook below on purpose - the engine self-test /test46 looks for it.)
+
+$script:C80 = @{ On = $true; Ver = '80.0'; Paused = $false; Busy = $false; ForceResume = $false; Chains = 0; Steps = 0; Retries = 0; Failed = 0; Stopped = 0; Resumed = 0; Last = '' }
+foreach ($need80 in 'CU-Say', 'CU-Cut', 'CU45-NewCap', 'CU45-Classify', 'EDA-Intent', 'CUV-ReadTask') {
+    if (-not (Get-Command $need80 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU80: the engine function ' + $need80 + ' is missing') }
+}
+if (-not $script:C45 -or -not $script:C45.On -or -not ($script:C45O -is [hashtable]) -or -not $script:C45O['CU-Run']) { throw 'CU80: no CU 45 step runner' }
+
+$script:C80ItemRe = '^\s*(?:(?:第\s*[一二三四五六七八九十\d]+\s*[步项个]|步骤\s*\d+|step\s*\d+)\s*[:：.、)）\-]?|\d{1,2}\s*[\.\)、）](?!\d)|[\(（]\d{1,2}[\)）]|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮])\s*'
+$script:C80GuardRe = '重复上述|重复以上|重复步骤|重复第|回到第|返回第|跳回|同上|go back to step|repeat (?:the )?(?:above|steps?)|same as (?:above|step)'
+$script:C80CondRe = '如果|假如|若是|除非|直到|重复|循环|每隔|(?<![A-Za-z])(?:if|while|until|unless|every)(?![A-Za-z])'
+$script:C80EdaRe = '嘉立创|立创\s*EDA|EasyEDA|LCEDA|JLC\s*EDA'
+$script:C80SeqRe = '(?:然后再|然后|接着再|接着|随后|再然后|最终|最后(?![一二两三个的那])|(?<=(?:^|[，,。；;、！!？?])\s*)之后再?|(?<![A-Za-z])(?:and then|after that|afterwards|finally|then)(?![A-Za-z]))'
+$script:C80Trim = " `t`r`n,，;；。.:：、"
+
+# ---------------------------------------------------------------- pure: text -> steps (or $null = leave the request alone)
+function CU80-Split([string]$t) {
+    if (-not $t) { return $null }
+    $t = $t.Trim()
+    if ($t -match $script:C80GuardRe) { return $null }
+    $lines = @($t -split "\r?\n")
+    $goal = [Collections.Generic.List[string]]::new(); $items = [Collections.Generic.List[string]]::new()
+    foreach ($ln in $lines) {
+        if ($ln -match $script:C80ItemRe) { $items.Add(($ln -replace $script:C80ItemRe, '').Trim()); continue }
+        $s = $ln.Trim(); if (-not $s) { continue }
+        if ($items.Count -gt 0) { $items[$items.Count - 1] = ($items[$items.Count - 1] + ' ' + $s).Trim() } else { $goal.Add($s) }
+    }
+    if ($items.Count -ge 2) {
+        if ($items.Count -gt 40) { return $null }
+        foreach ($it in $items) { if ($it.Length -lt 2) { return $null } }
+        $steps = @(); foreach ($it in $items) { $steps += , @{ title = (CU-Cut $it 40); task = $it; state = 'todo'; result = ''; ms = 0 } }
+        return @{ mode = 'list'; goal = ($goal -join ' '); steps = $steps }
+    }
+    if ($items.Count -eq 1) { return $null }
+    $flat = ($t -replace '\s*\r?\n\s*', ' ').Trim()
+    if ($flat.Length -lt 20 -or $flat -match $script:C80CondRe) { return $null }
+    $parts = @([regex]::Split($flat, $script:C80SeqRe, 'IgnoreCase') | ForEach-Object { ([string]$_).Trim($script:C80Trim) } | Where-Object { $_ })
+    if ($parts.Count -lt 2) { return $null }
+    $parts[0] = ($parts[0] -replace '^(?:请\s*)?(?:首先|先|第一步?|first(?:ly)?)[\s,，:：]*', '').Trim($script:C80Trim)
+    $parts = @($parts | Where-Object { $_ })
+    if ($parts.Count -lt 2 -or $parts.Count -gt 40) { return $null }
+    if (-not ($parts.Count -ge 3 -or $flat.Length -ge 120)) { return $null }
+    foreach ($p in $parts) { if ($p.Length -lt 2 -or $p.Length -gt 600) { return $null } }
+    $steps = @(); foreach ($p in $parts) { $steps += , @{ title = (CU-Cut $p 40); task = $p; state = 'todo'; result = ''; ms = 0 } }
+    return @{ mode = 'seq'; goal = ''; steps = $steps }
+}
+
+# ---------------------------------------------------------------- checkpoint (atomic write, never fatal)
+function CU80-File {
+    $d = $env:CU80_DIR; if (-not $d) { $d = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'cu45' }
+    return (Join-Path $d 'chain80.json')
+}
+function CU80-Fp([string]$t) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((($t -replace '\s+', ' ').Trim())))) }
+function CU80-Save($p) {
+    try {
+        $f = CU80-File; [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($f))
+        $rows = @(); foreach ($s in @($p.steps)) { $rows += , ([ordered]@{ title = [string]$s.title; task = [string]$s.task; state = [string]$s.state; result = [string]$s.result; ms = [int64]$s.ms }) }
+        $o = [ordered]@{ ver = '80.0'; fp = [string]$p.fp; raw = [string]$p.raw; suffix = [string]$p.suffix; goal = [string]$p.goal; mode = [string]$p.mode; atS = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); finished = [bool]$p.finished; steps = $rows }
+        $tmp = $f + '.tmp'; [IO.File]::WriteAllText($tmp, ($o | ConvertTo-Json -Depth 6 -Compress), [Text.UTF8Encoding]::new($false)); Move-Item -LiteralPath $tmp -Destination $f -Force
+    } catch { }
+}
+function CU80-Load {
+    try {
+        $f = CU80-File; if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { return $null }
+        $j = [IO.File]::ReadAllText($f) | ConvertFrom-Json -Depth 8
+        if ($j -and $j.fp -and @($j.steps).Count) { return $j }
+    } catch { }
+    return $null
+}
+function CU80-Forget { try { $f = CU80-File; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } } catch { } }
+
+# ---------------------------------------------------------------- request -> plan ($null = hand the request to the original runner untouched)
+function CU80-Plan([string]$task) {
+    $z = $script:C80
+    if (-not $z.On -or $z.Paused -or $env:CU80_CHAIN -eq 'off') { return $null }
+    $suffix = ''; $raw = $task; $i = $task.IndexOf("`n`n[MISSION CONTRACT v37")
+    if ($i -gt 0) { $raw = $task.Substring(0, $i); $suffix = $task.Substring($i) }
+    $t = $raw.Trim()
+    if ($t.Length -lt 24 -or $t.StartsWith('/')) { return $null }
+    if ($t -match $script:C80EdaRe) { return $null }
+    if (EDA-Intent $task) { return $null }
+    try { if (CU45-RoleStrong $t) { return $null } } catch { }
+    $sp = CU80-Split $t
+    if (-not $sp) { return $null }
+    foreach ($s in @($sp.steps)) { if (EDA-Intent $s.task) { return $null } }
+    $p = @{ raw = $t; suffix = $suffix; goal = [string]$sp.goal; mode = [string]$sp.mode; steps = @($sp.steps); fp = (CU80-Fp $t); start = 0; finished = $false; resumed = $false }
+    $st = CU80-Load
+    if ($st -and [string]$st.fp -eq $p.fp -and -not [bool]$st.finished -and @($st.steps).Count -eq $p.steps.Count -and (($env:CU80_AUTORESUME -ne 'off') -or $z.ForceResume)) {
+        $age = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [int64]$st.atS
+        if ($age -lt 172800) {
+            for ($k = 0; $k -lt $p.steps.Count; $k++) {
+                $o = @($st.steps)[$k]
+                if ([string]$o.state -eq 'done') { $p.steps[$k].state = 'done'; $p.steps[$k].result = [string]$o.result; $p.steps[$k].ms = [int64]$o.ms }
+            }
+            $p.resumed = $true
+        }
+    }
+    $z.ForceResume = $false
+    $first = -1; for ($k = 0; $k -lt $p.steps.Count; $k++) { if ($p.steps[$k].state -ne 'done') { $first = $k; break } }
+    if ($first -lt 0) { return $null }
+    $p.start = $first
+    return $p
+}
+
+# ---------------------------------------------------------------- the prompt of ONE step
+function CU80-StepText($p, [int]$i, [int]$try, [string]$why) {
+    $n = @($p.steps).Count; $s = $p.steps[$i]; $sb = [Text.StringBuilder]::new()
+    [void]$sb.Append('[CHAIN STEP ' + ($i + 1) + ' OF ' + $n + '] A long job is run one step at a time. Do ONLY step ' + ($i + 1) + ' below. Look at the real screen first (an earlier step may already have changed it). When this step is really finished and you have checked it, end with DONE: <what you saw>. Do NOT start any later step - each one runs on its own.' + "`n")
+    $ctx = $(if ($p.goal) { $p.goal } elseif ($p.mode -eq 'seq') { $p.raw } else { '' })
+    if ($ctx) { [void]$sb.Append('OVERALL REQUEST (background only): ' + (CU-Cut ($ctx -replace '\s+', ' ') 500) + "`n") }
+    $done = @(); for ($k = 0; $k -lt $i; $k++) { if ($p.steps[$k].state -eq 'done') { $done += ('  ' + ($k + 1) + ') ' + $p.steps[$k].title + ' -> ' + (CU-Cut (([string]$p.steps[$k].result) -replace '\s+', ' ') 140)) } }
+    if ($done.Count) { [void]$sb.Append('ALREADY DONE (do not redo; just build on it):' + "`n" + (@($done | Select-Object -Last 6) -join "`n") + "`n") }
+    [void]$sb.Append('THIS STEP: ' + $s.task + "`n")
+    if ($i + 1 -lt $n) { [void]$sb.Append('NEXT STEP (only for orientation, do NOT do it now): ' + (CU-Cut $p.steps[$i + 1].task 120) + "`n") }
+    if ($try -gt 1) { [void]$sb.Append('PREVIOUS ATTEMPT AT THIS STEP DID NOT FINISH: ' + (CU-Cut (([string]$why) -replace '\s+', ' ') 300) + ' Check the real screen first, then do only what is still missing.' + "`n") }
+    return ($sb.ToString().TrimEnd("`n") + [string]$p.suffix)
+}
+
+function CU80-Tidy {
+    if ($env:CU80_GC -eq 'off') { return }
+    try { [Runtime.GCSettings]::LargeObjectHeapCompactionMode = [Runtime.GCLargeObjectHeapCompactionMode]::CompactOnce; [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect() } catch { }
+}
+
+# ---------------------------------------------------------------- run the steps, one after the other
+function CU80-Execute($p) {
+    $z = $script:C80; $c = $script:C45; $prev = $script:C80O['CU-Run']; $n = @($p.steps).Count
+    $retry = 1; try { if ($env:CU80_RETRY -match '^[0-3]$') { $retry = [int]$env:CU80_RETRY } } catch { }
+    $outer = $c.Cap; $swAll = [Diagnostics.Stopwatch]::StartNew(); $state = 'done'; $badAt = -1; $badWhy = ''; $z.Busy = $true; $z.Chains++
+    if ($p.resumed) { $z.Resumed++ }
+    try {
+        CU-Say ('  [chain] 长任务拆成 ' + $n + ' 个步骤,做完一步、核对一步,再做下一步' + $(if ($p.resumed) { '(接着上次:前 ' + $p.start + ' 步已完成,从第 ' + ($p.start + 1) + ' 步继续)' } else { '' }) + '  (/chain 查看,CU80=off 关闭)') 'Cyan'
+        for ($k = 0; $k -lt $n; $k++) { CU-Say ('    ' + ($k + 1) + '. ' + $p.steps[$k].title + $(if ($p.steps[$k].state -eq 'done') { '   [已完成]' } else { '' })) 'DarkGray' }
+        CU80-Save $p
+        for ($i = $p.start; $i -lt $n; $i++) {
+            $s = $p.steps[$i]; if ($s.state -eq 'done') { continue }
+            $halt = $false; try { CU44-Halt } catch { $halt = ([string]$_.Exception.Message -eq 'FAILSAFE') }
+            if ($halt) { try { $b = $script:C44.Br; if ($b) { $b.StopFlag = $false } } catch { }; if ($outer) { $outer.Aborted = $true }; $state = 'stopped'; $badAt = $i; break }
+            $try = 0; $why = ''
+            while ($true) {
+                $try++
+                CU-Say ("`n  [chain " + ($i + 1) + '/' + $n + '] ' + $s.title + $(if ($try -gt 1) { '  (第 ' + $try + ' 次)' } else { '' })) 'Cyan'
+                $text = CU80-StepText $p $i $try $why
+                try { $script:C44.LastText = (CU-Cut ('[chain ' + ($i + 1) + '/' + $n + '] ' + $s.title) 200) } catch { }
+                $cap = CU45-NewCap; $c.Cap = $cap; $sw1 = [Diagnostics.Stopwatch]::StartNew(); $err = ''
+                try { & $prev $text $null } catch { $err = [string]$_.Exception.Message }
+                finally { $c.Cap = $outer }
+                if ($outer) { foreach ($l in @($cap.Lines | Select-Object -Last 12)) { if ($outer.Lines.Count -lt 400) { $outer.Lines.Add($l) } }; if ($cap.Aborted) { $outer.Aborted = $true } }
+                if ($err -eq 'FAILSAFE') { $s.state = 'todo'; CU80-Save $p; $z.Stopped++; $z.Last = ('stopped at step ' + ($i + 1) + '/' + $n); CU-Say ('  [chain] 已停止在第 ' + ($i + 1) + '/' + $n + ' 步,进度已保存。同一个任务再发一次,或输入 /chain resume,从这一步继续。') 'Yellow'; throw 'FAILSAFE' }
+                $r = CU45-Classify $cap $err
+                if ($r.state -eq 'done') { $s.state = 'done'; $s.result = [string]$r.result; $s.ms = $sw1.ElapsedMilliseconds; $z.Steps++; CU80-Save $p; CU-Say ('  [chain] 第 ' + ($i + 1) + '/' + $n + ' 步完成 (' + [Math]::Round($sw1.Elapsed.TotalSeconds, 1) + ' s)') 'Green'; break }
+                if ($r.state -eq 'stopped') { $state = 'stopped'; $badAt = $i; $badWhy = 'stopped'; break }
+                $why = [string]$r.result
+                if ($try -le $retry) { $z.Retries++; CU-Say ('  [chain] 第 ' + ($i + 1) + ' 步没有给出完成结果,再来一次(带上原因): ' + (CU-Cut $why 160)) 'Yellow'; continue }
+                $s.state = 'failed'; $s.result = $why; $state = 'error'; $badAt = $i; $badWhy = $why; $z.Failed++; CU80-Save $p; break
+            }
+            if ($state -ne 'done') { break }
+            if ($i + 1 -lt $n) { CU80-Tidy }
+        }
+    }
+    finally { $c.Cap = $outer; $z.Busy = $false }
+    if ($state -eq 'done') {
+        $p.finished = $true; CU80-Save $p; CU80-Forget
+        $parts = @(); for ($k = 0; $k -lt $n; $k++) { $parts += (($k + 1).ToString() + ') ' + $p.steps[$k].title + ': ' + (CU-Cut (([string]$p.steps[$k].result) -replace '\s+', ' ') 120)) }
+        $z.Last = ('done ' + $n + ' steps in ' + [Math]::Round($swAll.Elapsed.TotalSeconds, 1) + ' s')
+        CU-Say ("`nDONE: " + $n + ' 步全部完成 (' + [Math]::Round($swAll.Elapsed.TotalSeconds, 1) + ' s) - ' + (CU-Cut ($parts -join ' ; ') 2400)) 'Green'
+    } elseif ($state -eq 'stopped') {
+        CU80-Save $p; $z.Stopped++; $z.Last = ('stopped at step ' + ($badAt + 1) + '/' + $n)
+        CU-Say ("`n  [chain] 已停止在第 " + ($badAt + 1) + '/' + $n + ' 步,进度已保存(同一个任务再发一次,或 /chain resume)。') 'Yellow'
+    } else {
+        $z.Last = ('step ' + ($badAt + 1) + '/' + $n + ' failed')
+        CU-Say ("`nNOT FINISHED: 第 " + ($badAt + 1) + '/' + $n + ' 步没有完成 [' + $p.steps[$badAt].title + '] - ' + (CU-Cut $badWhy 400) + '  前面 ' + $badAt + ' 步已完成并保存;同一个任务再发一次(或 /chain resume)从这一步继续。') 'Yellow'
+    }
+}
+
+function CU80-Run([string]$task, $resume) {
+    $prev = $script:C80O['CU-Run']; $plan = $null
+    if (-not $resume -and -not $script:C80.Busy) { try { $plan = CU80-Plan $task } catch { $plan = $null } }
+    if (-not $plan) { & $prev $task $resume; return }
+    CU80-Execute $plan
+}
+
+# ---------------------------------------------------------------- status + commands
+function CU80-Status {
+    $z = $script:C80
+    CU-Say ('  CU 80.0 长任务逐步执行: ' + $(if ($env:CU80_CHAIN -eq 'off') { '已加载,但 CU80_CHAIN=off(不拆分)' } elseif ($z.Paused) { '本次会话已暂停(/chain on 恢复)' } else { '已启用' })) 'Cyan'
+    CU-Say ('    本次: 拆分 ' + $z.Chains + ' 次 / 完成 ' + $z.Steps + ' 步 / 重试 ' + $z.Retries + ' / 失败 ' + $z.Failed + ' / 停止 ' + $z.Stopped + ' / 续做 ' + $z.Resumed + '    最近: ' + $(if ($z.Last) { $z.Last } else { '-' })) 'Gray'
+    $st = CU80-Load
+    if ($st -and -not [bool]$st.finished) {
+        $rows = @($st.steps); $dn = @($rows | Where-Object { [string]$_.state -eq 'done' }).Count
+        $nx = @($rows | Where-Object { [string]$_.state -ne 'done' } | Select-Object -First 1)
+        CU-Say ('    未完成的任务: ' + $dn + '/' + $rows.Count + ' 步已完成' + $(if ($nx.Count) { ',下一步: ' + [string]$nx[0].title } else { '' }) + '   (/chain resume 继续,/chain reset 放弃)') 'Yellow'
+    } else { CU-Say '    没有未完成的任务。' 'DarkGray' }
+    CU-Say '  命令: /chain   /chain resume   /chain reset   /chain on|off   /test80    开关: CU80=off(= 精确的 79.0)  CU80_CHAIN=off  CU80_RETRY=0..3  CU80_AUTORESUME=off  CU80_GC=off' 'DarkGray'
+}
+function CU80-Cmd([string]$line) {
+    $m = [regex]::Match($line.Trim(), '^/(chain|cu80|test80)\s*(\S*)')
+    $verb = $m.Groups[2].Value.ToLowerInvariant()
+    if ($m.Groups[1].Value -eq 'test80') { [void](CU80-SelfTest); return $null }
+    switch ($verb) {
+        'reset' { CU80-Forget; CU-Say '  [chain] 未完成的任务已清除。' 'Yellow' }
+        'off' { $script:C80.Paused = $true; CU-Say '  [chain] 本次会话不再拆分长任务(/chain on 恢复)。' 'Yellow' }
+        'on' { $script:C80.Paused = $false; CU-Say '  [chain] 已恢复拆分长任务。' 'Green' }
+        'resume' {
+            $st = CU80-Load
+            if (-not $st -or [bool]$st.finished) { CU-Say '  [chain] 这台电脑上没有未完成的任务。' 'Yellow'; return $null }
+            $master = $false; try { $master = ($script:C45.Role -eq 'master' -and (CU58-Active)) } catch { }
+            if ($master) { CU-Say '  [chain] 主机只调度、不执行:未完成的任务保存在执行它的那台从机上,请在那台电脑输入 /chain resume,或把同一个任务再发给主机。' 'Yellow'; return $null }
+            $script:C80.ForceResume = $true
+            return @{ task = [string]$st.raw }
+        }
+        default { CU80-Status }
+    }
+    return $null
+}
+
+# ================================================================ self-test   /test80   or   $env:CU80_TEST = '1'   (no desktop, no browser, no internet: a scripted step runner stands in for the engine run)
+function CU80-SelfTest {
+    $z = $script:C80; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
+    $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
+    $fin = { & $sayR ('CU 80.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    & $sayR 'CU 80.0 self-test (a long task runs one step at a time: splitting rules, per-step prompts, retry, stop, checkpoint, resume; a scripted runner stands in for the engine)' 'Cyan'
+    $keep = @{ Run = $script:C80O['CU-Run']; Dir = $env:CU80_DIR; Cap = $script:C45.Cap; Retry = $env:CU80_RETRY; Auto = $env:CU80_AUTORESUME; Chain = $env:CU80_CHAIN; Gc = $env:CU80_GC; Text = $script:C44.LastText
+        Paused = $z.Paused; Busy = $z.Busy; Force = $z.ForceResume; Counts = @($z.Chains, $z.Steps, $z.Retries, $z.Failed, $z.Stopped, $z.Resumed, $z.Last) }
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ('cu80t' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); $env:CU80_DIR = $dir
+    try {
+        $env:CU80_RETRY = $null; $env:CU80_AUTORESUME = $null; $env:CU80_CHAIN = $null; $env:CU80_GC = 'off'; $z.Paused = $false; $z.Busy = $false; $z.ForceResume = $false
+        $script:C80T = @{ Log = [Collections.Generic.List[string]]::new(); Mode = @{}; Seen = @{} }
+        $script:C80O['CU-Run'] = {
+            param([string]$task, $resume = $null)
+            $T = $script:C80T; [void]$T.Log.Add($task)
+            $key = [regex]::Match($task, 'THIS STEP: ([^\n]*)').Groups[1].Value
+            $mode = ''; foreach ($k in @($T.Mode.Keys)) { if ($key.Contains($k)) { $mode = [string]$T.Mode[$k]; break } }
+            $T.Seen[$key] = 1 + [int]$T.Seen[$key]
+            if ($mode -eq 'stop') { throw 'FAILSAFE' }
+            if ($mode -eq 'fail' -or ($mode -eq 'failonce' -and $T.Seen[$key] -lt 2)) { CU-Say '  nothing visible happened' 'DarkGray'; return }
+            CU-Say ("`nDONE: did " + $key) 'Green'
+        }
+        $reset = { $script:C80T.Log.Clear(); $script:C80T.Mode = @{}; $script:C80T.Seen = @{}; CU80-Forget }
+
+        # ---- 1. splitting rules (pure)
+        $a = CU80-Split ("请在记事本里完成:`n1. 打开记事本`n2. 输入 你好世界`n3、保存到桌面 hello.txt")
+        & $t 'split: a numbered list -> 3 steps, the intro is the goal' ($a -and $a.mode -eq 'list' -and $a.steps.Count -eq 3 -and $a.goal -eq '请在记事本里完成:' -and $a.steps[1].task -eq '输入 你好世界') ($a | ConvertTo-Json -Depth 4 -Compress)
+        $a = CU80-Split ("1. 把宽度设为 1.5 厘米`n2. 把高度设为 2.5 厘米`n   然后检查结果")
+        & $t 'split: decimals are not list markers; a wrapped line belongs to its item' ($a -and $a.steps.Count -eq 2 -and $a.steps[0].task -eq '把宽度设为 1.5 厘米' -and $a.steps[1].task -eq '把高度设为 2.5 厘米 然后检查结果')
+        $a = CU80-Split ("第一步 打开浏览器`n第二步 搜索今天的天气`nStep 3: 截图保存")
+        & $t 'split: 第N步 / Step N markers' ($a -and $a.steps.Count -eq 3 -and $a.steps[0].task -eq '打开浏览器' -and $a.steps[2].task -eq '截图保存')
+        $a = CU80-Split '先打开记事本,然后输入一段问候的话,接着把文件保存到桌面,最后关闭记事本窗口'
+        & $t 'split: prose with 3 sequence words -> 4 steps, the leading 先 is dropped' ($a -and $a.mode -eq 'seq' -and $a.steps.Count -eq 4 -and $a.steps[0].task -eq '打开记事本' -and $a.steps[3].task -eq '关闭记事本窗口') ($a | ConvertTo-Json -Depth 4 -Compress)
+        $a = CU80-Split 'First open the browser and go to example.com, then search for cats, and then open the first image, finally save it to the desktop'
+        & $t 'split: English prose (then / and then / finally)' ($a -and $a.steps.Count -eq 4 -and $a.steps[0].task -match '^open the browser' -and $a.steps[3].task -match '^save it') ($a | ConvertTo-Json -Depth 4 -Compress)
+        $null1 = CU80-Split '打开计算器计算 1.5 乘以 8'
+        $null2 = CU80-Split "1. 只有一条编号的行,不拆分"
+        $null3 = CU80-Split '如果文件存在就打开它,然后读取里面的内容,接着复制到新文件,最后关闭这个窗口并回到桌面'
+        $null4 = CU80-Split "1. 打开记事本`n2. 输入你好`n3. 重复上述步骤 3 次"
+        $null5 = CU80-Split "1. open the app`n2. type hello`n3. go back to step 1 and repeat"
+        $null6 = CU80-Split '打开浏览器,然后搜索天气'
+        & $t 'split: short / one numbered line / condition / "repeat above" / "go back to step" / two short parts -> left alone' (-not $null1 -and -not $null2 -and -not $null3 -and -not $null4 -and -not $null5 -and -not $null6)
+        $a = CU80-Split '打开终端然后进入下载目录接着解压最后一个压缩包并把内容复制到桌面再关闭所有窗口'
+        & $t 'split: "最后一个" (the last one) is not a sequence word' ($a -and $a.steps.Count -eq 3) ($a | ConvertTo-Json -Depth 4 -Compress)
+
+        # ---- 2. what is never touched
+        $suffix = "`n`n[MISSION CONTRACT v37 risk=low targets=1]"
+        $listTask = "整理桌面:`n1. 新建文件夹 A`n2. 新建文件夹 B`n3. 把 a.txt 移到 A"
+        $p = CU80-Plan ($listTask + $suffix)
+        & $t 'plan: the mission contract is split off and kept, the request is the part before it' ($p -and $p.steps.Count -eq 3 -and $p.suffix -eq $suffix -and $p.raw -eq $listTask -and $p.start -eq 0)
+        & $t 'plan: a slash command is never split' (-not (CU80-Plan "/resume`n1. a`n2. b"))
+        & $t 'plan: a 嘉立创EDA job stays with the EDA hook' (-not (CU80-Plan "用嘉立创EDA画原理图:`n1. 新建工程`n2. 放置电阻`n3. 连线"))
+        & $t 'plan: a request that names 主机 / 从机 stays with the cluster planner' (-not (CU80-Plan "在主机上:`n1. 打开记事本`n2. 输入你好`n在从机上:`n3. 打开计算器"))
+        $env:CU80_CHAIN = 'off'; $off = CU80-Plan $listTask; $env:CU80_CHAIN = $null
+        & $t 'switch: CU80_CHAIN=off -> nothing is split' (-not $off)
+        & $reset
+        CU80-Run 'open notepad and type hello' $null
+        & $t 'pass-through: a plain request reaches the original runner once, byte for byte' ($script:C80T.Log.Count -eq 1 -and $script:C80T.Log[0] -ceq 'open notepad and type hello')
+        & $reset
+        CU80-Run ($listTask + $suffix) 'RESUME-OBJECT'
+        & $t 'pass-through: /resume (a resume object) is never split' ($script:C80T.Log.Count -eq 1 -and $script:C80T.Log[0] -ceq ($listTask + $suffix))
+
+        # ---- 3. a chain: one step at a time, private capture, one final DONE
+        & $reset
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run ($listTask + $suffix) $null
+        $script:C45.Cap = $keep.Cap
+        $log = @($script:C80T.Log)
+        & $t 'chain: 3 steps -> exactly 3 runs, in order' ($log.Count -eq 3 -and $log[0] -match 'THIS STEP: 新建文件夹 A' -and $log[1] -match 'THIS STEP: 新建文件夹 B' -and $log[2] -match 'THIS STEP: 把 a.txt 移到 A')
+        & $t 'chain: a step only sees its own work - later steps appear only as the NEXT line, finished steps as one short line' ($log[0] -notmatch 'THIS STEP: [^\n]*文件夹 B' -and $log[0] -match 'NEXT STEP[^\n]*新建文件夹 B' -and $log[0] -notmatch 'ALREADY DONE' -and $log[2] -match 'ALREADY DONE[^\n]*\n\s*1\) 新建文件夹 A -> did 新建文件夹 A' -and $log[2] -notmatch 'NEXT STEP')
+        & $t 'chain: the mission contract of the whole request is on every step; the goal is background only' (@($log | Where-Object { $_.EndsWith($suffix) }).Count -eq 3 -and $log[0] -match 'OVERALL REQUEST \(background only\): 整理桌面' -and $log[0] -match 'Do ONLY step 1')
+        & $t 'chain: the job capture sees ONE final DONE (all steps), not the DONE of step 1' ($outer.Done -match '3 步全部完成' -and $outer.Done -match '1\) 新建文件夹 A: did' -and -not $outer.Aborted) $outer.Done
+        & $t 'chain: a finished chain leaves no checkpoint behind' (-not (Test-Path -LiteralPath (CU80-File)))
+
+        # ---- 4. retry, failure, checkpoint, resume
+        & $reset; $script:C80T.Mode = @{ '文件夹 B' = 'failonce' }
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run $listTask $null
+        $script:C45.Cap = $keep.Cap; $log = @($script:C80T.Log)
+        & $t 'retry: a step that ends without DONE is retried once, with the reason, and the chain goes on' ($log.Count -eq 4 -and $log[2] -match 'PREVIOUS ATTEMPT AT THIS STEP DID NOT FINISH' -and $log[1] -notmatch 'PREVIOUS ATTEMPT' -and $outer.Done -match '3 步全部完成')
+        & $reset; $script:C80T.Mode = @{ '文件夹 B' = 'fail' }
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run $listTask $null
+        $script:C45.Cap = $keep.Cap; $log = @($script:C80T.Log); $st = CU80-Load
+        & $t 'failure: retried once, then the chain stops at that step - step 3 is never started, NO DONE line reaches the job' ($log.Count -eq 3 -and -not $outer.Done -and (@($outer.Lines | Where-Object { $_ -match 'NOT FINISHED' }).Count -eq 1))
+        & $t 'failure: the checkpoint holds step 1 done, step 2 failed, step 3 todo' ($st -and -not [bool]$st.finished -and @($st.steps).Count -eq 3 -and $st.steps[0].state -eq 'done' -and $st.steps[1].state -eq 'failed' -and $st.steps[2].state -eq 'todo')
+        $script:C80T.Log.Clear(); $script:C80T.Mode = @{}; $script:C80T.Seen = @{}
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run $listTask $null
+        $script:C45.Cap = $keep.Cap; $log = @($script:C80T.Log)
+        & $t 'resume: the same request again continues at the failed step (step 1 is not done twice) and finishes' ($log.Count -eq 2 -and $log[0] -match 'THIS STEP: 新建文件夹 B' -and $log[0] -match 'ALREADY DONE[^\n]*\n\s*1\) 新建文件夹 A' -and $log[1] -match 'THIS STEP: 把 a.txt' -and $outer.Done -match '3 步全部完成' -and -not (Test-Path -LiteralPath (CU80-File)))
+        & $reset; $script:C80T.Mode = @{ '文件夹 B' = 'fail' }; $env:CU80_RETRY = '0'
+        CU80-Run $listTask $null
+        $env:CU80_RETRY = $null
+        & $t 'switch: CU80_RETRY=0 -> one attempt per step' ($script:C80T.Log.Count -eq 2)
+        & $reset; $script:C80T.Mode = @{ '文件夹 B' = 'fail' }; CU80-Run $listTask $null
+        $script:C80T.Log.Clear(); $script:C80T.Mode = @{}; $script:C80T.Seen = @{}; $env:CU80_AUTORESUME = 'off'
+        CU80-Run $listTask $null
+        $env:CU80_AUTORESUME = $null
+        & $t 'switch: CU80_AUTORESUME=off -> the same request starts again from step 1' ($script:C80T.Log.Count -eq 3 -and $script:C80T.Log[0] -match 'THIS STEP: 新建文件夹 A')
+
+        # ---- 5. stop / failsafe
+        & $reset; $script:C80T.Mode = @{ '文件夹 B' = 'stop' }
+        $thrown = ''; try { CU80-Run $listTask $null } catch { $thrown = [string]$_.Exception.Message }
+        $st = CU80-Load
+        & $t 'stop: the failsafe in step 2 ends the chain at once (same exception as before), step 3 is not started, the checkpoint keeps step 1' ($thrown -eq 'FAILSAFE' -and $script:C80T.Log.Count -eq 2 -and $st -and $st.steps[0].state -eq 'done' -and $st.steps[1].state -eq 'todo' -and -not $z.Busy)
+        $r = CU80-Cmd '/chain resume'
+        & $t 'command: /chain resume hands the original request back to the normal loop' ($r -is [hashtable] -and $r.task -ceq $listTask -and $z.ForceResume)
+        $z.ForceResume = $false
+        [void](CU80-Cmd '/chain reset')
+        & $t 'command: /chain reset forgets the checkpoint; /chain resume with nothing saved returns nothing' (-not (Test-Path -LiteralPath (CU80-File)) -and -not (CU80-Cmd '/chain resume'))
+
+        # ---- 6. hooks
+        & $t 'hooks: the step runner is the chain hook and still carries the EDA-Intent text /test46 looks for' ($script:C45O['CU-Run'] -is [scriptblock] -and $script:C45O['CU-Run'].ToString() -match 'CU80-Run' -and $script:C45O['CU-Run'].ToString() -match 'EDA-Intent')
+        & $t 'hooks: /chain, /cu80 and /test80 are read by the input loop' ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'chain\|cu80\|test80')
+        & $t 'status: /chain prints without error' ($(try { CU80-Status; $true } catch { $false }))
+    } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false } finally {
+        $script:C80O['CU-Run'] = $keep.Run; $env:CU80_DIR = $keep.Dir; $script:C45.Cap = $keep.Cap; $env:CU80_RETRY = $keep.Retry; $env:CU80_AUTORESUME = $keep.Auto; $env:CU80_CHAIN = $keep.Chain; $env:CU80_GC = $keep.Gc
+        $script:C44.LastText = $keep.Text; $z.Paused = $keep.Paused; $z.Busy = $keep.Busy; $z.ForceResume = $keep.Force
+        $z.Chains = $keep.Counts[0]; $z.Steps = $keep.Counts[1]; $z.Retries = $keep.Counts[2]; $z.Failed = $keep.Counts[3]; $z.Stopped = $keep.Counts[4]; $z.Resumed = $keep.Counts[5]; $z.Last = $keep.Counts[6]
+        Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    return (& $fin)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+$script:C80O = @{ 'CU-Run' = $script:C45O['CU-Run']; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+$script:C45O['CU-Run'] = {
+    param([string]$task, $resume = $null)
+    # CU80-Run hands EDA-Intent jobs, /resume, slash commands and everything it does not clearly recognise to the previous runner unchanged
+    CU80-Run $task $resume
+}
+function CUV-ReadTask {
+    while ($true) {
+        $line = & $script:C80O['CUV-ReadTask']
+        if ($line -and $line -match '^/(chain|cu80|test80)(\s|$)') {
+            $res = $null
+            try { $res = CU80-Cmd $line } catch { CU-Say ('  chain: ' + $_.Exception.Message) 'Red' }
+            if ($res -is [hashtable] -and $res.task) { return [string]$res.task }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 80.0 one step at a time: on - a long task (a numbered list, or 2+ sequence words) runs step by step: its own run, checked, saved, retried once' + $(if ($env:CU80_CHAIN -eq 'off') { ' [CU80_CHAIN=off: never splits]' } else { '' }) + '  (/chain, /test80, CU80=off = 79.0)') -ForegroundColor Cyan
+'@
+if ($env:CU80 -ne 'off' -and $script:C45 -and $script:C45O -and $script:C45O['CU-Run']) {
+    try { . ([scriptblock]::Create($xyL80.Replace("`r`n", "`n"))) }
+    catch { if ($script:C80) { $script:C80.On = $false }; Write-Host ('  CU 80.0 层没有启用，已退回 79.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU80_TEST=1 → 只跑 CU 80.0 的自检（脚本化的步骤执行器，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU80_TEST -eq '1') {
+    if ($script:C80 -and $script:C80.On -and (Get-Command CU80-SelfTest -ErrorAction SilentlyContinue)) { $xyOk80 = @(CU80-SelfTest)[-1]; exit $(if ($xyOk80) { 0 } else { 1 }) }
+    Write-Host '  CU 80.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU78_TEST=1 → 只跑 CU 78.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU78_TEST -eq '1') {
