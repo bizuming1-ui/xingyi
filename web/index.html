@@ -1,11 +1,139 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+    <script>/* 星驿 CU 89.0 · 网页端运行日志（与真实运行同一格式）
+ * 不改网页 bundle：只包一层 EventSource，旁听页面本来就在读的 /cu/events；页面右下角出现“下载完整运行日志”按钮。
+ * 行格式、打码规则、性能摘要与 PowerShell 端（xingyi-cu89/src/cu89.cs）一致：
+ *   2026-07-01 12:34:56.789 +  123ms | 内容
+ */
+(function () {
+  var E = window.EventSource;
+  if (!E || E.__xy89) return;
+  var L = (window.__xy89 = { ev: [], ids: Object.create(null), btn: null });
+  var CAP = 60000;
+
+  function P(u, o) {
+    var es = new E(u, o);
+    try {
+      if (/\/cu\/events/.test(String(u))) {
+        es.addEventListener("message", function (m) {
+          try {
+            var ev = JSON.parse(m.data);
+            if (ev.k === "cluster" || ev.k === "state") return;
+            var key = ev.id + ":" + ev.k;
+            if (L.ids[key] || L.ev.length >= CAP) return;
+            L.ids[key] = 1;
+            L.ev.push(ev);
+          } catch (e) {}
+        });
+        show();
+      }
+    } catch (e) {}
+    return es;
+  }
+  P.prototype = E.prototype;
+  P.CONNECTING = E.CONNECTING; P.OPEN = E.OPEN; P.CLOSED = E.CLOSED;
+  P.__xy89 = 1;
+  window.EventSource = P;
+
+  var KEY = /sk-[A-Za-z0-9_-]{12,}/g, PAIR = /\b[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}\b/g;
+  var TOK = /tokens: in (\d+) \(cache hit (\d+)\) out (\d+)(?: \(thinking (\d+)\))? \| (\d+)ms/;
+  var EYES = /eyes: .*\| in (\d+) out (\d+) \| (\d+)ms/;
+  var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+  var p3 = function (n) { return (n < 10 ? "00" : n < 100 ? "0" : "") + n; };
+  function stamp(ts) {
+    var d = new Date(ts || Date.now());
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()) + "." + p3(d.getMilliseconds());
+  }
+  function pct(a, p) {
+    if (!a.length) return 0;
+    var s = a.slice().sort(function (x, y) { return x - y; });
+    return s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  }
+
+  function build() {
+    var evs = L.ev.slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0) || a.id - b.id; });
+    var lines = [], last = 0, lat = [], inT = 0, cache = 0, outT = 0, think = 0, eyes = 0, eyesMs = 0, fails = 0, noEff = 0, refused = 0, tasks = 0, steps = 0;
+    var lastTok = -1, ivs = [], modelOfIv = [], thought = "", slow = [];
+    evs.forEach(function (ev) {
+      if (ev.k === "state" || !ev.t) return;
+      String(ev.t).replace(/\r/g, "").split("\n").forEach(function (raw) {
+        var s = raw.replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "").replace(/\s+$/, "");
+        if (!s) return;
+        s = s.replace(KEY, "sk-***");
+        if (/pair|配对/i.test(s)) s = s.replace(PAIR, "****-****-****");
+        var ts = ev.ts || Date.now(), d = last ? Math.max(0, ts - last) : 0;
+        last = ts;
+        var tag = ev.k === "say" ? "" : "[" + ev.k + (ev.x ? ":" + ev.x : "") + "] ";
+        lines.push(stamp(ts) + " +" + String(d).padStart(5) + "ms | " + tag + s);
+        var m = TOK.exec(s);
+        if (m) {
+          var ms = +m[5]; lat.push(ms); inT += +m[1]; cache += +m[2]; outT += +m[3]; if (m[4]) think += +m[4];
+          if (lastTok >= 0 && ts - lastTok < 300000) { ivs.push(ts - lastTok); modelOfIv.push(Math.min(ms, ts - lastTok)); slow.push({ at: stamp(ts).slice(11, 19), iv: ts - lastTok, ms: ms, label: thought }); }
+          lastTok = ts; return;
+        }
+        m = EYES.exec(s); if (m) { eyes++; eyesMs += +m[3]; return; }
+        m = /^\[(\d+)\]\s*(.*)$/.exec(s); if (m) { steps++; thought = "[" + m[1] + "] " + m[2].slice(0, 70); return; }
+        if (s.indexOf("▶ ") === 0) { tasks++; lastTok = -1; return; }
+        if (/DONE:|ABORTED/.test(s)) lastTok = -1;
+        if (/FAIL:|FAIL /.test(s)) fails++;
+        if (s.indexOf("NO VISIBLE EFFECT") >= 0) noEff++;
+        if (s.indexOf("refused:") >= 0) refused++;
+      });
+    });
+    var sum = ivs.reduce(function (a, b) { return a + b; }, 0), sm = modelOfIv.reduce(function (a, b) { return a + b; }, 0);
+    var share = sum ? sm / sum : 0;
+    var o = [];
+    o.push("==== 星驿 CU 89.0 运行日志（网页端导出）====");
+    o.push("页面: " + location.origin + "  |  导出时间: " + stamp(Date.now()).slice(0, 19));
+    o.push("每行格式: 本机时间 +距上一行的毫秒 | 内容   （网页端只能看到桥接推送的控制台行；动作精确计时在 PowerShell 端日志里）");
+    o.push("");
+    o.push("---- 性能摘要（自动统计，用于下一轮优化）----");
+    o.push("任务数 " + tasks + "  |  模型步骤 " + steps + "  |  日志行 " + lines.length);
+    if (lat.length) {
+      var tot = lat.reduce(function (a, b) { return a + b; }, 0);
+      o.push("模型调用 " + lat.length + " 次 | 合计 " + (tot / 1000).toFixed(1) + " s | 平均 " + Math.round(tot / lat.length) + " ms | p50 " + pct(lat, 0.5) + " ms | p90 " + pct(lat, 0.9) + " ms | 最大 " + Math.max.apply(null, lat) + " ms");
+      o.push("token: 输入 " + inT + "（缓存命中 " + (inT ? Math.round((100 * cache) / inT) : 0) + "%）| 输出 " + outT + "（其中思考 " + think + "）");
+    } else o.push("模型调用 0 次（还没有收到 tokens: 行）");
+    if (eyes) o.push("视觉（eyes） " + eyes + " 次 | 合计 " + (eyesMs / 1000).toFixed(1) + " s | 平均 " + Math.round(eyesMs / eyes) + " ms");
+    if (ivs.length) o.push("步间隔 " + ivs.length + " 个 | 平均 " + Math.round(sum / ivs.length) + " ms | 其中等模型 " + Math.round(share * 100) + "%，动作+观察+其它 " + Math.round((1 - share) * 100) + "%");
+    slow.sort(function (a, b) { return b.iv - a.iv; }).slice(0, 8).forEach(function (x, i) {
+      if (!i) o.push("最慢的步骤（间隔 = 上一次模型回复到这一次回复）：");
+      o.push("  " + x.at + "  间隔 " + String(x.iv).padStart(6) + " ms（模型 " + x.ms + " ms）  " + x.label);
+    });
+    o.push("失败行 " + fails + " | 无可见效果 " + noEff + " | 被拒绝 " + refused);
+    o.push("");
+    o.push("==== 完整运行日志 ====");
+    return o.join("\r\n") + "\r\n" + lines.join("\r\n") + "\r\n";
+  }
+  L.build = build;
+
+  function download() {
+    var u = URL.createObjectURL(new Blob(["\ufeff" + build()], { type: "text/plain;charset=utf-8" }));
+    var d = new Date(), a = document.createElement("a");
+    a.href = u;
+    a.download = "xingyi-run-web-" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + ".log";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+  }
+  L.download = download;
+
+  function show() {
+    if (L.btn || !document.body) { if (!document.body) addEventListener("DOMContentLoaded", show, { once: true }); return; }
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "xy89-dl"; b.textContent = "⬇ 下载完整运行日志";
+    b.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483645;padding:9px 14px;border-radius:10px;border:1px solid #14b8a6;background:#0f766e;color:#fff;font:600 13px system-ui;cursor:pointer;box-shadow:0 4px 18px #0006";
+    b.onclick = download;
+    document.body.appendChild(b);
+    L.btn = b;
+  }
+})();
+</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#020617" />
     <meta name="xingyi-cu-bridge" content="44" />
-    <meta name="xingyi-build" content="88" />
+    <meta name="xingyi-build" content="89" />
     <meta name="xingyi-roles" content="1" />
     <meta name="description" content="Xingyi 星驿 — 浏览器内的屏幕共享与多人协作编程,发一个房间链接即可加入。Share your screen and code together in real time." />
     <link
