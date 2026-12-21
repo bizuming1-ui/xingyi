@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 87.0 | 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
-# 单文件覆盖 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 88.0 | 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 单文件覆盖 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -12,6 +12,7 @@
 # 09  指挥聊天防刷屏：从机一个字一个字说出来的碎片行（如 库 / 图页 / main / Board1 ...）在主机合并成几行显示，一个字不丢、顺序不变；错误 / 完成 / 句子 / [cluster] 行原样通过（CU85=off 关闭）
 # 10  逐条下发：83.0 整理出的编号任务，第 k 项同时依赖第 k-1 项——上一项做完并核对才发下一项，前面的结果带给下一项，某项失败后面的不再执行（CU86=off 关闭；CU86_SERIAL=off 回到并行）
 # 11  同一台电脑逐条做：86.0 逐条下发时调度器每项都另选一台空闲电脑（实测 4 项落在 主机/从机1/从机2/从机2），上一项在 A 机打开的浏览器、保存的文件，下一项却发到 B 机；87.0 把整条编号任务固定到同一台从机（空闲优先、再看速度），上一项的桌面状态原地接着做；同时启动器可直接使用旁边的 web\index.html（build 87，模拟器与真实集群的编号逐条规则一致）（CU87=off 关闭；CU87_STICKY=off 回到任意空闲电脑）
+# 12  画面更流畅：只改默认值——原生屏幕墙主机请求帧率 24→30（CU75_FPS）、从机上限 30→60（CU75_FPS_LIVE），两者都由 75.0 原有的自适应阶梯（按往返时延、抓屏耗时、发送窗口自动降档，预览最多占 2/3 CPU）兜底；网页 build 88（web\index.html）：共享屏幕默认 60 帧 / 最高 8 Mbit/s、拥塞时用“balanced”（原来 maintain-resolution 一拥塞就只剩几帧）；浏览器里保存过的旧设置只在仍是出厂值（30 帧 + 自动码率）时升级一次，改过的不动（CU88=off 或 CU88_FPS=off 关闭；CU75_FPS / CU75_FPS_LIVE 自己设置的值优先）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -69,6 +70,14 @@ if ($env:CU87 -ne 'off' -and $env:CU87_PAGE -ne 'off') {
             if ($xyM87.Success -and [int]$xyM87.Groups[1].Value -ge 87 -and $xyHd87 -match 'name="xingyi-cu-bridge"' -and $xyHd87 -match 'name="xingyi-roles"') { $env:CU44_WEB_FILE = $xyPg87; $env:XY87_PAGE = $xyPg87 }
         }
     } catch { }
+}
+# 88.0：画面更流畅——只补“没人设置过”的默认值（CU75_FPS / CU75_FPS_LIVE 由 75.0 在加载时读取；用户自己设置的值优先；CU88=off 或 CU88_FPS=off 不启用）
+$xyPg88 = 0
+try { if ($xyM87 -and $xyM87.Success) { $xyPg88 = [int]$xyM87.Groups[1].Value } } catch { }
+if ($env:CU88 -ne 'off' -and $env:CU88_FPS -ne 'off') {
+    if (-not $env:CU75_FPS) { $env:CU75_FPS = '30' }
+    if (-not $env:CU75_FPS_LIVE) { $env:CU75_FPS_LIVE = '60' }
+    Write-Host ('  CU 88.0 smooth screen: wall asks ' + $env:CU75_FPS + ' fps (slave cap ' + $env:CU75_FPS_LIVE + ', adaptive ladder lowers it by itself)' + $(if ($xyPg88 -ge 88 -and $env:XY87_PAGE) { '; page build 88: 60 fps + 8 Mbit/s screen share' } elseif ($env:XY87_PAGE) { '; page build ' + $xyPg88 + ' (copy web\index.html build 88 for 60 fps share)' } else { '' }) + ' (CU88=off = exactly 87.0)') -ForegroundColor Cyan
 }
 . $xyEngine
 Remove-Item Env:CU_NOMAIN -ErrorAction SilentlyContinue
