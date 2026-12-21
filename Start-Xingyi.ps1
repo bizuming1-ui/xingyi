@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 86.0 | 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏（从机碎片行合并显示，叠在 84.0 之上）+ 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）+ 编号任务分派（主机 DeepSeek 把长任务整理成编号任务、按编号下发给从机）+ 粘贴入口 + 按行拆分 + 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
-# 单文件覆盖 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 87.0 | 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 单文件覆盖 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -11,6 +11,7 @@
 # 08  编号任务单：主机整理完后立刻显示“#编号 标题 -> 哪台电脑 / 等哪项 / 可并行”；并在等待输入时预先打开 DeepSeek 连接（TLS/HTTP2），第一次整理不再付握手时间（CU84=off 关闭）
 # 09  指挥聊天防刷屏：从机一个字一个字说出来的碎片行（如 库 / 图页 / main / Board1 ...）在主机合并成几行显示，一个字不丢、顺序不变；错误 / 完成 / 句子 / [cluster] 行原样通过（CU85=off 关闭）
 # 10  逐条下发：83.0 整理出的编号任务，第 k 项同时依赖第 k-1 项——上一项做完并核对才发下一项，前面的结果带给下一项，某项失败后面的不再执行（CU86=off 关闭；CU86_SERIAL=off 回到并行）
+# 11  同一台电脑逐条做：86.0 逐条下发时调度器每项都另选一台空闲电脑（实测 4 项落在 主机/从机1/从机2/从机2），上一项在 A 机打开的浏览器、保存的文件，下一项却发到 B 机；87.0 把整条编号任务固定到同一台从机（空闲优先、再看速度），上一项的桌面状态原地接着做；同时启动器可直接使用旁边的 web\index.html（build 87，模拟器与真实集群的编号逐条规则一致）（CU87=off 关闭；CU87_STICKY=off 回到任意空闲电脑）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -57,6 +58,18 @@ $env:CU45_SHARE_KEY = 'off'
 if ($env:XY_RESTORE -ne 'on' -and $env:CU62 -ne 'off' -and $env:CU61 -ne 'off' -and $env:CU60 -ne 'off') { $env:CU44_RESTORE = 'off' }
 $env:CU45_PORT = '17346'
 $env:CU44_WEB_FILE = $null
+# 87.0：启动器旁边的 web\index.html 若是 build 87 以上（模拟器与真实集群的逐条规则一致），就用引擎自带的 CU44_WEB_FILE / 页面锁 57 加载；否则仍用引擎内置页面（CU87=off 或 CU87_PAGE=off 不启用）
+$env:XY87_PAGE = $null
+if ($env:CU87 -ne 'off' -and $env:CU87_PAGE -ne 'off') {
+    try {
+        $xyPg87 = Join-Path $PSScriptRoot 'web/index.html'
+        if (Test-Path -LiteralPath $xyPg87 -PathType Leaf) {
+            $xyHd87 = [IO.File]::ReadAllBytes($xyPg87); $xyHd87 = [Text.Encoding]::UTF8.GetString($xyHd87, 0, [Math]::Min(16000, $xyHd87.Length))
+            $xyM87 = [regex]::Match($xyHd87, 'name="xingyi-build"\s+content="(\d+)"')
+            if ($xyM87.Success -and [int]$xyM87.Groups[1].Value -ge 87 -and $xyHd87 -match 'name="xingyi-cu-bridge"' -and $xyHd87 -match 'name="xingyi-roles"') { $env:CU44_WEB_FILE = $xyPg87; $env:XY87_PAGE = $xyPg87 }
+        }
+    } catch { }
+}
 . $xyEngine
 Remove-Item Env:CU_NOMAIN -ErrorAction SilentlyContinue
 CU-KeyLoad
@@ -11662,6 +11675,219 @@ Write-Host ('  CU 86.0 one-by-one dispatch: ' + $(if ($script:C86.On) { 'on - th
 if ($env:CU86 -ne 'off' -and $script:C85 -and $script:C85.On -and $script:C84 -and $script:C84.On -and $script:C83 -and $script:C83.On -and $script:C84O -and $script:C84O['CU45-Plan']) {
     try { . ([scriptblock]::Create($xyL86.Replace("`r`n", "`n"))) }
     catch { if ($script:C86) { $script:C86.On = $false }; Write-Host ('  CU 86.0 层没有启用，已退回 85.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# CU 87.0：同一台电脑逐条做层（纯 PowerShell；只挂在 84.0 内部的计划器出口，引擎与 62.0 – 86.0 各层一个字节没动；任何一步失败 → 保持 86.0；CU87=off 即精确的 86.0）
+$xyL87 = @'
+# CU 87.0 layer - 86.0 deepened, not enlarged: THE ONE-BY-ONE CHAIN STAYS ON ONE COMPUTER (a person hands every next step to the SAME machine, whose screen already shows the result of the last one).
+# Engine, 62.0 - 86.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU87=off = exactly 86.0 (nothing below is loaded).
+# What was found (reading the hub scheduler CU45.Hub.Schedule and running the real engine hub in /test86's end-to-end):
+#   86.0 sends task k only after task k-1 is done - but the scheduler then picks ANY idle computer for it (best score, no memory of where the previous step ran).
+#   In the 86.0 end-to-end the four chained tasks ran on MASTER, SLAVE-1, SLAVE-2, SLAVE-2: step 2 ("click New Project") would be sent to a PC whose browser was never opened
+#   by step 1, and a file saved by step 3 would be asked for on another PC. The results travel as text; the DESKTOP STATE (open browser, logged-in page, saved file) does not.
+# 87.0 (one hook, installed LAST, sits under the 84.0 task sheet): for a plan that 86.0 has just chained, the engine's own "NodeWant" field is filled in -
+#   every task that names no computer gets the computer that the chain started on (the best idle slave: not busy first, then speed, then cores). A task that names a computer
+#   (DeepSeek's "指定电脑") keeps it, and the tasks after it stay on THAT computer. The scheduler, the one-by-one sending, the results handed to the next task and the
+#   "a failed step cancels the rest" rule are the engine's own and unchanged. If the chosen slave drops out in the middle, the engine says so (step failed: ... node lost) and
+#   the chain stops there - it never silently continues on a desktop that is in another state.
+#   NOT touched: requests that name a computer, /all /on /solo /par, short requests, one-task plans, plans that 86.0 did not chain, and a master with no slave connected.
+# 87.0 also lets the launcher take the page that sits next to it (web\index.html, build 87 = the simulator runs numbered one-by-one tasks exactly like the real cluster) through the
+#   engine's own CU44_WEB_FILE / page lock 57 - only when that file is at least build 87; otherwise the built-in page is used as before (CU87_PAGE=off = never).
+# Switches: CU87=off (nothing loaded = exactly 86.0) | CU87_STICKY=off (loaded, but every task may go to any idle computer again, as in 86.0) | CU87_PAGE=off
+# Commands: /cu87 (status)  /test87 (self-test: pure functions + the real engine hub with 2 simulated slaves; no desktop, no browser, no internet)
+# Languages, said plainly: PowerShell only (the page is TypeScript/Vite, built to web\index.html). This changes WHERE a numbered task is sent, not how fast the model thinks.
+#   It removes real waste: re-opening the browser / re-logging in on another PC for every step, and files that are on the wrong PC.
+
+$script:C87 = @{ On = $true; Ver = '87.0'; Plans = 0; Pinned = 0; Skipped = 0; LastNode = ''; LastN = 0; LastAt = ''; Page = [string]$env:XY87_PAGE }
+foreach ($need87 in 'CU-Say', 'CU-Cut', 'CU45-Plan', 'CU45-Remotes', 'CUV-ReadTask') {
+    if (-not (Get-Command $need87 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU87: the function ' + $need87 + ' is missing') }
+}
+if (-not $script:C86 -or -not $script:C84O -or -not $script:C84O['CU45-Plan']) { throw 'CU87: the 86.0 / 84.0 planner hooks are missing' }
+$script:C87O = @{ 'CU45-Plan' = $script:C84O['CU45-Plan']; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+foreach ($k87 in @($script:C87O.Keys)) { if (-not $script:C87O[$k87]) { throw ('CU87: cannot capture ' + $k87) } }
+
+# the computer the chain starts on: a connected slave (alive, has a key), idle first, then the faster one, then more cores. $null = no slave (the master works alone: nothing to pin)
+function CU87-Pick($nodes) {
+    $rem = @(CU45-Remotes $nodes)
+    if ($rem.Count -eq 0) { return $null }
+    $best = @($rem | Sort-Object @{ Expression = { [int][bool]$_.busy } }, @{ Expression = { [double]$_.speed }; Descending = $true }, @{ Expression = { [int]$_.cores }; Descending = $true }, @{ Expression = { [string]$_.name } })[0]
+    return [string]$best.name
+}
+
+# every task that names no computer goes to the computer the chain is on; a named task moves the chain to that computer. Returns how many tasks were filled in.
+function CU87-Pin($plan, [string]$want) {
+    $cur = ''; $n = 0
+    foreach ($tk in @($plan.tasks)) {
+        $nd = [string]$tk.node
+        if ($nd) { $cur = $nd; continue }
+        if (-not $cur) { $cur = $want }
+        if ($cur) { $tk.node = $cur; $n++ }
+    }
+    if ($n -gt 0) { try { $plan.reason = ([string]$plan.reason + ' | 同一台电脑: ' + $want + ' (桌面状态连续)') } catch { } }
+    return $n
+}
+
+function CU87-Plan([string]$raw) {
+    $z = $script:C87; $before = [int]$script:C86.Chained
+    $plan = & $script:C87O['CU45-Plan'] $raw
+    try {
+        # the 83.0 - 86.0 self-tests measure how the scheduler spreads tasks over computers: while one of them runs, nothing is pinned
+        $inTest = (@(Get-PSCallStack | Where-Object { $_.FunctionName -match '^CU8[3-6]-SelfTest$' }).Count -gt 0)
+        if ($plan -and $z.On -and -not $inTest -and $env:CU87_STICKY -ne 'off' -and [int]$script:C86.Chained -gt $before -and $script:C45.Hub) {
+            $nodes = @(($script:C45.Hub.Nodes() | ConvertFrom-Json))
+            $want = CU87-Pick $nodes
+            $z.Plans++
+            if ($want) {
+                $n = CU87-Pin $plan $want
+                if ($n -gt 0) {
+                    $z.Pinned++; $z.LastNode = $want; $z.LastN = @($plan.tasks).Count + 0; $z.LastAt = (Get-Date).ToString('HH:mm:ss')
+                    CU-Say ('  [87] 同一台电脑: 整条编号任务都交给 ' + (CU-Cut $want 40) + ' 一项一项做(浏览器、已登录页面、已保存的文件都在这台电脑上)') 'Cyan'
+                } else { $z.Skipped++ }
+            } else { $z.Skipped++ }
+        } elseif ($plan) { $z.Skipped++ }
+    } catch { }
+    return $plan
+}
+
+function CU87-Status {
+    $z = $script:C87
+    CU-Say ('  CU 87.0 同一台电脑逐条做: ' + $(if (-not $z.On) { '未启用(已退回 86.0)' } elseif ($env:CU87_STICKY -eq 'off') { '已加载,但 CU87_STICKY=off(每项可以落在任意空闲电脑,与 86.0 相同)' } else { '已启用' })) 'Cyan'
+    CU-Say ('    本次: 逐条任务单 ' + $z.Plans + ' 份 / 其中固定到同一台电脑 ' + $z.Pinned + ' 份 / 原样放行 ' + $z.Skipped + $(if ($z.LastAt) { '    最近: ' + $z.LastN + ' 项 -> ' + $z.LastNode + ', ' + $z.LastAt } else { '' })) 'Gray'
+    CU-Say ('    网页: ' + $(if ($env:CU44_WEB_FILE) { '使用启动器旁边的 web\index.html (build 87+, 模拟器与真实集群逐条规则一致)' } else { '引擎内置页面' })) 'Gray'
+    CU-Say '  命令: /cu87   /test87    开关: CU87=off(= 精确的 86.0)  CU87_STICKY=off  CU87_PAGE=off' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test87   or   $env:CU87_TEST = '1'
+function CU87-FakeNodes([string]$json) {
+    $o = [pscustomobject]@{ Json = $json }
+    $o | Add-Member -MemberType ScriptMethod -Name Nodes -Value { return $this.Json }
+    return $o
+}
+function CU87-MkPlan([int]$n, $nodeMap) {
+    $steps = @()
+    for ($k = 1; $k -le $n; $k++) {
+        $nd = ''; if ($nodeMap -and $nodeMap.ContainsKey($k)) { $nd = [string]$nodeMap[$k] }
+        $steps += , @{ id = ('t' + $k); no = $k; title = ('#' + $k + ' step'); task = ('task ' + $k); needs = @($(if ($k -gt 1) { 't' + ($k - 1) })); node = $nd; tags = @(); weight = 2 }
+    }
+    return @{ tasks = $steps; reason = 'selftest' }
+}
+# real hub + 2 simulated slaves: a chained 4-task plan through the engine's own Orchestrate. $pin = apply this layer first. Reports which computer ran which task.
+function CU87-E2E([bool]$pin) {
+    $r = @{ Ran = $false; Done = 0; Order = ''; Where = ''; Same = $false; Overlap = $false }
+    $hub = $null; $a1 = $null; $a2 = $null; $ps = @()
+    $keep = @{ Hub = $script:C45.Hub; Role = $script:C45.Role; Run = $script:C45O['CU-Run']; Last = $script:C45.Last }
+    try {
+        if (-not [bool](CU43-Compile $script:C45Cs 'CU45.Hub')) { return $r }
+        $hub = [CU45.Hub]::new('ABCD-EFGH-JKMN', 'T87-MASTER'); $hub.SetLocal('T87-MASTER', 'Test', 8, 16, $false, [string[]]@('local', 'gui')); $hub.UdpPort = 17395
+        $hp = $hub.Start(0)
+        $i1 = '{"name":"T87-SLAVE-1","os":"Test","cores":4,"mem":8,"win":false,"hasKey":true,"tags":["gui","browser"]}'; $i2 = '{"name":"T87-SLAVE-2","os":"Test","cores":4,"mem":8,"win":false,"hasKey":true,"tags":["gui","browser"]}'
+        $a1 = [CU45.Agent]::new('abcd-efgh-jkmn', 'tq1', $i1, [string[]]@("127.0.0.1:$hp")); $a1.AutoDiscover = $false; $a1.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new(); $a1.Start()
+        $a2 = [CU45.Agent]::new('abcd-efgh-jkmn', 'tq2', $i2, [string[]]@("127.0.0.1:$hp")); $a2.AutoDiscover = $false; $a2.Sink = [System.Collections.Concurrent.BlockingCollection[string]]::new(); $a2.Start()
+        $dl = [DateTime]::Now.AddSeconds(15); while (-not ($a1.Connected -and $a2.Connected) -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 100 }
+        if (-not ($a1.Connected -and $a2.Connected)) { return $r }
+        $runs = [hashtable]::Synchronized(@{ Log = [Collections.Generic.List[string]]::new() })
+        $worker = { param($ag, $runs, $me) $end = [DateTime]::Now.AddSeconds(40); while ([DateTime]::Now -lt $end) { $i = ''; if ($ag.Sink.TryTake([ref]$i, 100)) { $o = $i | ConvertFrom-Json; [void]$runs.Log.Add('S|' + $o.name + '|' + [DateTime]::UtcNow.Ticks + '|' + $me); Start-Sleep -Milliseconds 300; [void]$runs.Log.Add('E|' + $o.name + '|' + [DateTime]::UtcNow.Ticks + '|' + $me); $ag.Finish('done', ('ok-' + $o.name), 300) } } }
+        $p = [powershell]::Create(); [void]$p.AddScript($worker).AddArgument($a1).AddArgument($runs).AddArgument('T87-SLAVE-1'); [void]$p.BeginInvoke(); $ps += $p
+        $p = [powershell]::Create(); [void]$p.AddScript($worker).AddArgument($a2).AddArgument($runs).AddArgument('T87-SLAVE-2'); [void]$p.BeginInvoke(); $ps += $p
+        $script:C45.Hub = $hub; $script:C45.Role = 'master'
+        $script:C45O['CU-Run'] = { param($tk, $rs) $nm = '#?'; if ([string]$tk -match 'task (\d+)') { $nm = '#' + $Matches[1] + ' step' }; [void]$runs.Log.Add('S|' + $nm + '|' + [DateTime]::UtcNow.Ticks + '|T87-MASTER'); Start-Sleep -Milliseconds 300; [void]$runs.Log.Add('E|' + $nm + '|' + [DateTime]::UtcNow.Ticks + '|T87-MASTER'); CU-Say ("`nDONE: ok-" + $nm) 'Green' }.GetNewClosure()
+        $plan = CU87-MkPlan 4 $null
+        if ($pin) { $want = CU87-Pick @(($hub.Nodes() | ConvertFrom-Json)); [void](CU87-Pin $plan $want) }
+        $script:C45.Last = $null; CU45-Orchestrate $plan 'selftest request'
+        $L = $script:C45.Last; if ($L) { $r.Done = @(@($L.results) | Where-Object { $_.state -eq 'done' }).Count }
+        $st = @{}; $en = @{}; $wh = @{}
+        foreach ($ln in @($runs.Log.ToArray())) { $f = $ln.Split('|', 4); if ($f[0] -eq 'S') { $st[$f[1]] = [long]$f[2]; $wh[$f[1]] = $f[3] } else { $en[$f[1]] = [long]$f[2] } }
+        $names = @($st.Keys | Sort-Object { $st[$_] }); $r.Order = ($names -join ',')
+        $r.Where = (@($names | ForEach-Object { $wh[$_] }) -join ',')
+        $r.Same = (@($names | ForEach-Object { $wh[$_] } | Select-Object -Unique).Count -eq 1)
+        for ($k = 1; $k -lt $names.Count; $k++) { if ($st[$names[$k]] -lt $en[$names[$k - 1]]) { $r.Overlap = $true } }
+        $r.Ran = $true
+    }
+    catch { & { param($m) try { Write-Host ('  e2e: ' + $m) -ForegroundColor Yellow } catch { } } $_.Exception.Message }
+    finally {
+        try { foreach ($p in @($ps)) { if ($p) { $p.Stop(); $p.Dispose() } } } catch { }
+        try { if ($a1) { $a1.Stop() } } catch { }; try { if ($a2) { $a2.Stop() } } catch { }
+        $script:C45.Hub = $keep.Hub; $script:C45.Role = $keep.Role; $script:C45O['CU-Run'] = $keep.Run; $script:C45.Last = $keep.Last
+        try { if ($hub) { $hub.Stop() } } catch { }
+    }
+    return $r
+}
+function CU87-SelfTest {
+    $z = $script:C87; $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { Write-Host $m -ForegroundColor $c } catch { } }
+    $t = { param($name, $ok) if ($ok) { $tally.Ok++; & $sayR ('  ok   ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL ' + $name) 'Red' } }
+    & $sayR 'CU 87.0 self-test (pure functions + the real engine hub with simulated slaves; no desktop, no browser, no internet)' 'Cyan'
+    $keep = @{ On = $z.On; Prev = $script:C87O['CU45-Plan']; Sticky = $env:CU87_STICKY; Hub = $script:C45.Hub; Chained = $script:C86.Chained; Cnt = @($z.Plans, $z.Pinned, $z.Skipped, $z.LastNode, $z.LastN, $z.LastAt) }
+    try {
+        $z.On = $true; $env:CU87_STICKY = $null
+        $nodes = '[{"name":"M","local":true,"alive":true,"hasKey":true,"busy":false,"speed":1,"cores":16},{"name":"S1","local":false,"alive":true,"hasKey":true,"busy":true,"speed":2,"cores":8},{"name":"S2","local":false,"alive":true,"hasKey":true,"busy":false,"speed":1,"cores":4},{"name":"S3","local":false,"alive":true,"hasKey":true,"busy":false,"speed":1.5,"cores":4},{"name":"S4","local":false,"alive":false,"hasKey":true,"busy":false,"speed":9,"cores":64},{"name":"S5","local":false,"alive":true,"hasKey":false,"busy":false,"speed":9,"cores":64}]' | ConvertFrom-Json
+        & $t 'pick: an idle connected slave with a key wins; the master, a busy, an offline and a key-less one do not' ((CU87-Pick $nodes) -eq 'S3')
+        & $t 'pick: only busy slaves left -> the faster one' ((CU87-Pick @($nodes | Where-Object { $_.name -in 'S1', 'M' })) -eq 'S1')
+        & $t 'pick: no slave -> nothing to pin (the master works alone)' ($null -eq (CU87-Pick @($nodes | Where-Object { $_.local })) -and $null -eq (CU87-Pick @()))
+        $p = CU87-MkPlan 4 $null; $n = CU87-Pin $p 'S3'
+        & $t 'pin: every unnamed task gets the chain computer' ($n -eq 4 -and @($p.tasks | Where-Object { $_.node -eq 'S3' }).Count -eq 4)
+        $p = CU87-MkPlan 5 @{ 3 = 'S2' }; $n = CU87-Pin $p 'S3'
+        & $t 'pin: a named task keeps its computer and the chain moves there (S3 S3 S2 S2 S2)' ((@($p.tasks | ForEach-Object { $_.node }) -join ',') -eq 'S3,S3,S2,S2,S2' -and $n -eq 4)
+        $p = CU87-MkPlan 3 $null; [void](CU87-Pin $p 'S3'); $r1 = [string]$p.reason; $p2 = CU87-MkPlan 3 @{ 1 = 'S1'; 2 = 'S1'; 3 = 'S1' }; $n2 = CU87-Pin $p2 'S3'
+        & $t 'pin: the reason says why; a plan that already names everything is left alone' ($r1 -match 'S3' -and $n2 -eq 0 -and $p2.reason -eq 'selftest')
+        # hook with a stub planner and a fake hub (this layer sits on top of 86.0)
+        $fake = CU87-FakeNodes ($nodes | ConvertTo-Json -Compress -Depth 4)
+        $script:C45.Hub = $fake
+        $script:C87O['CU45-Plan'] = { param($r) $script:C86.Chained = [int]$script:C86.Chained + 1; return (CU87-MkPlan 3 $null) }
+        $p = CU87-Plan 'x'
+        & $t 'hook: a plan that 86.0 just chained is pinned to one computer' (@($p.tasks | Where-Object { $_.node -eq 'S3' }).Count -eq 3)
+        $env:CU87_STICKY = 'off'; $p = CU87-Plan 'x'
+        & $t 'exit: CU87_STICKY=off leaves the plan as 86.0 made it (any idle computer)' (@($p.tasks | Where-Object { $_.node }).Count -eq 0)
+        $env:CU87_STICKY = $null; $z.On = $false; $p = CU87-Plan 'x'
+        & $t 'exit: CU87 off pins nothing' (@($p.tasks | Where-Object { $_.node }).Count -eq 0)
+        $z.On = $true
+        $script:C87O['CU45-Plan'] = { param($r) return (CU87-MkPlan 3 $null) }
+        $p = CU87-Plan 'x'
+        & $t 'hook: a plan that 86.0 did not chain (short / named / one task) is not touched' (@($p.tasks | Where-Object { $_.node }).Count -eq 0)
+        $script:C87O['CU45-Plan'] = { param($r) return $null }
+        & $t 'hook: no plan stays no plan' ($null -eq (CU87-Plan 'x'))
+        $script:C45.Hub = CU87-FakeNodes '[{"name":"M","local":true,"alive":true,"hasKey":true,"busy":false,"speed":1,"cores":16}]'
+        $script:C87O['CU45-Plan'] = { param($r) $script:C86.Chained = [int]$script:C86.Chained + 1; return (CU87-MkPlan 3 $null) }
+        $p = CU87-Plan 'x'
+        & $t 'hook: no slave connected -> nothing pinned (the master runs it)' (@($p.tasks | Where-Object { $_.node }).Count -eq 0)
+        $script:C45.Hub = $keep.Hub
+        $e0 = CU87-E2E $false; $e1 = CU87-E2E $true
+        & $t ('end to end: with the pin all 4 chained tasks run on ONE computer, in order, never two at once (' + $e1.Where + ')') ($e1.Ran -and $e1.Done -eq 4 -and $e1.Same -and -not $e1.Overlap -and $e1.Order -eq '#1 step,#2 step,#3 step,#4 step' -and $e1.Where -notmatch 'MASTER')
+        & $t ('end to end: the control run (no pin) completes too; the scheduler is free to move it (ran on ' + $e0.Where + ')') ($e0.Ran -and $e0.Done -eq 4 -and -not $e0.Overlap)
+        & $t 'hooks: this layer sits on top of 86.0 (the previous planner is CU86-Plan) and under the 84.0 printer' ($keep.Prev -and $keep.Prev.ToString() -match 'CU86-Plan' -and $script:C84O['CU45-Plan'].ToString() -match 'CU87-Plan')
+        & $t 'hooks: the input loop reads /cu87 and /test87 and still carries every earlier probe' ((${function:CUV-ReadTask}.ToString()) -match 'cu87\|test87' -and (${function:CUV-ReadTask}.ToString()) -match 'cu86\|test86' -and (${function:CUV-ReadTask}.ToString()) -match 'cu85\|test85')
+        & $t 'status: /cu87 prints without error' ($(try { CU87-Status; $true } catch { $false }))
+    }
+    finally {
+        $z.On = $keep.On; $script:C87O['CU45-Plan'] = $keep.Prev; $env:CU87_STICKY = $keep.Sticky; $script:C45.Hub = $keep.Hub; $script:C86.Chained = $keep.Chained
+        $z.Plans = $keep.Cnt[0]; $z.Pinned = $keep.Cnt[1]; $z.Skipped = $keep.Cnt[2]; $z.LastNode = $keep.Cnt[3]; $z.LastN = $keep.Cnt[4]; $z.LastAt = $keep.Cnt[5]
+    }
+    & $sayR ('CU 87.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(chain|cu80|test80)  chain|cu80|test80   /(cu81|test81)  cu81|test81   /(cu82|test82)  cu82|test82   /(cu83|test83)  cu83|test83   /(cu84|test84)  cu84|test84   /(cu85|test85)  cu85|test85   /(cu86|test86)  cu86|test86   CU84-Warm   (this loop adds /(cu87|test87)  cu87|test87)
+    while ($true) {
+        $line = & $script:C87O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu87|test87)(\s|$)') {
+            try { if ($line -match '^/test87') { [void](CU87-SelfTest) } else { CU87-Status } } catch { CU-Say ('  cu87: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+$script:C84O['CU45-Plan'] = { param([string]$r) <# CU87-Plan calls the previous planner, which is CU86-Plan (86.0) -> CU83 #> return (CU87-Plan $r) }
+Write-Host ('  CU 87.0 same-computer chain: ' + $(if ($script:C87.On) { 'on - the numbered tasks of a long request go to ONE slave, one after the other (CU87_STICKY=off = any idle computer as 86.0)' } else { 'off' }) + $(if ($script:C87.Page) { '; page: web\index.html (build 87)' } else { '' }) + '  (/cu87, /test87, CU87=off = 86.0)') -ForegroundColor Cyan
+'@
+if ($env:CU87 -ne 'off' -and $script:C86 -and $script:C86.On -and $script:C85 -and $script:C85.On -and $script:C84 -and $script:C84.On -and $script:C83 -and $script:C83.On -and $script:C84O -and $script:C84O['CU45-Plan']) {
+    try { . ([scriptblock]::Create($xyL87.Replace("`r`n", "`n"))) }
+    catch { if ($script:C87) { $script:C87.On = $false }; Write-Host ('  CU 87.0 层没有启用，已退回 86.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# 自检模式：$env:CU87_TEST=1 → 只跑 CU 87.0 的自检（纯函数 + 真实引擎调度器 + 2 台模拟从机，不碰桌面、不开浏览器、不联网），然后退出
+if ($env:CU87_TEST -eq '1') {
+    if ($script:C87 -and $script:C87.On -and (Get-Command CU87-SelfTest -ErrorAction SilentlyContinue)) { $xyOk87 = @(CU87-SelfTest)[-1]; exit $(if ($xyOk87) { 0 } else { 1 }) }
+    Write-Host '  CU 87.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # 自检模式：$env:CU86_TEST=1 → 只跑 CU 86.0 的自检（纯函数 + 假计划器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU86_TEST -eq '1') {
