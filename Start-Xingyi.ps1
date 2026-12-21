@@ -1,10 +1,11 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 80.0 | 长任务逐步执行 + 嘉立创 EDA 专业版
-# 单文件覆盖 · 基线 d84b122 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 81.0 | 长任务逐步执行（含嘉立创 EDA 步骤）+ 嘉立创 EDA 专业版
+# 单文件覆盖 · 基线 0b7fc6c(CU 80.0) · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
 # 04  长任务一步一步做：每步独立运行并核对、进度逐步保存、失败重试一次、同一任务再发从断点继续（CU80=off 关闭）
+# 05  含嘉立创EDA的超长任务也逐步做：EDA 部分原文不动、单独走 EDA 专用流程（与单个任务完全一样），其余步骤逐步做；前一步的结果完整带给后一步（CU81=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -9680,6 +9681,20 @@ $xyL80 = @'
 # Switches: CU80=off (nothing loaded = exactly 79.0) | CU80_CHAIN=off (loaded, never splits) | CU80_RETRY=0..3 (default 1) | CU80_AUTORESUME=off | CU80_GC=off
 # Commands: /chain (status)  /chain resume  /chain reset  /chain off|on (this session)  /test80 (self-test)
 # Languages, said plainly: PowerShell only. The work is text splitting and bookkeeping; a compiler or another runtime on every PC would add failure points and no speed.
+# 81.0 = 80.0 deepened, not enlarged (everything below is switched off by CU81=off = exactly 80.0). Read from the engine + reproduced with the REAL engine:
+#   (1) 80.0 never split a request that names 嘉立创EDA: the user's mega task (EDA job + notepad + Baidu/Deepseek + Douyin + PPT + CNKI + Word + mail + slideshow)
+#       ran as ONE giant generic run. The engine's own EDA-Intent says False for the whole text (words such as 介绍 / 搜索 / 下载 mean "not a drawing job"), so the
+#       EDA part never reached the 46-79 EDA flow (API editor, freeze first layout, no track through a body ...) that a single EDA task gets.
+#   (2) The step text of a chain step carried a header + background + done-list: for an EDA step that makes EDA-Intent False too.
+#   (3) A finished step's result reached the next step cut to 140 characters: "make a PPT from the AI answer and the video summary" lost the answer and the summary.
+#   (4) "再进入知网 ... 把这两个文件发送给 ..." has no sequence word: PPT + CNKI + Word + mail stayed glued in ONE step.
+# 81.0: A. CU81-SplitEda: the EDA job (with the preceding "open browser / go to Baidu", and the export / send-by-mail clauses that follow it) stays ONE step whose text is
+#          the original text byte for byte = exactly what the single task sends. The other parts become ordinary steps. Only requests with >= 2 steps AND an EDA-Intent step are split.
+#       B. an EDA step is sent to the original runner as that text + the mission contract, nothing else (no chain header), and is NOT re-run automatically
+#          (a re-run would create a second project; /chain resume does it on purpose). Later steps see the product name neutralised, so they can never be taken for an EDA job.
+#       C. the engine's EDA-Intent says False for a request that the chain will split (EDA + something else); the pieces keep their own routing. CU81-Mixed is the only judge.
+#       D. two more step boundaries: "，再进入/再打开/再去/再到/再新建/再搜索..." and "，把这两个文件...发送/邮箱...". Result carry-over: the last 3 finished steps give 700
+#          characters (older ones 140), and the step prompt says: 这个/这两个/上述 = output of the finished steps, never ask; put file names + the real substance into DONE.
 # (EDA-Intent: the 46.0 hook text is kept visible in the hook below on purpose - the engine self-test /test46 looks for it.)
 
 $script:C80 = @{ On = $true; Ver = '80.0'; Paused = $false; Busy = $false; ForceResume = $false; Chains = 0; Steps = 0; Retries = 0; Failed = 0; Stopped = 0; Resumed = 0; Last = '' }
@@ -9694,6 +9709,102 @@ $script:C80CondRe = '如果|假如|若是|除非|直到|重复|循环|每隔|(?<
 $script:C80EdaRe = '嘉立创|立创\s*EDA|EasyEDA|LCEDA|JLC\s*EDA'
 $script:C80SeqRe = '(?:然后再|然后|接着再|接着|随后|再然后|最终|最后(?![一二两三个的那])|(?<=(?:^|[，,。；;、！!？?])\s*)之后再?|(?<![A-Za-z])(?:and then|after that|afterwards|finally|then)(?![A-Za-z]))'
 $script:C80Trim = " `t`r`n,，;；。.:：、"
+
+# ---------------------------------------------------------------- 81.0: a long request that CONTAINS a 嘉立创EDA job
+$script:C81 = @{ On = ($env:CU81 -ne 'off'); Mixed = 0; EdaSteps = 0; Last = '' }
+$script:C81IntentO = ${function:EDA-Intent}
+$script:C81ProdRe = '(?i)嘉立创\s*EDA(?:\s*专业版)?|立创\s*EDA|\bEasyEDA\b|\bJLC\s*EDA\b|\bLCEDA\b|\bEDA\b\s*(?:专业版|Pro\b)|嘉立创'
+$script:C81EdaKw = '(?i)原理图|PCB|布线|板框|封装|元器件|器件|走线|丝印|铺铜|DRC|焊盘|过孔|电路|导出|gerber|嘉立创|立创|EasyEDA|\bEDA\b|schematic'
+$script:C81SendRe = '(?i)发送|发给|邮箱|邮件|e-?mail|\bmail\b|\bsend\b|导出|export'
+$script:C81OtherRe = '(?i)记事本|notepad|ppt|powerpoint|幻灯|word|docx|excel|抖音|知网|cnki|deepseek|微信|计算器|视频'
+$script:C81PreRe = '(?i)^(?:先|请)?\s*(?:打开|启动|进入|访问|open|go to|launch)'
+$script:C81ExtraRe = '(?<=[，,。；;、]\s*)再(?=进入|打开|去|到|新建|搜索|登录|访问)|(?<=[，,。；;、]\s*)(?=把(?:这|那|上述|以上|刚才|刚刚)?(?:两|2|二|几|所有|全部)?个?(?:文件|文档)[^。；;]{0,24}(?:发送|发给|邮件|邮箱))'
+
+function CU81-Neutral([string]$s) {
+    if (-not $script:C81.On -or -not $s) { return $s }
+    return [regex]::Replace($s, $script:C81ProdRe, '电路设计软件')
+}
+
+# boundary spans of a flat text: 80.0's sequence words + (81.0) "，再进入…" and "，把这两个文件…发送…"; each span = @{ s; e; text }
+function CU81-Spans([string]$flat) {
+    $cuts = [Collections.Generic.List[object]]::new()
+    foreach ($m in [regex]::Matches($flat, $script:C80SeqRe, 'IgnoreCase')) { $cuts.Add([pscustomobject]@{ I = $m.Index; L = $m.Length }) }
+    if ($script:C81.On) { foreach ($m in [regex]::Matches($flat, $script:C81ExtraRe)) { $cuts.Add([pscustomobject]@{ I = $m.Index; L = $m.Length }) } }
+    $sorted = @($cuts | Sort-Object -Property @{ Expression = { $_.I }; Ascending = $true }, @{ Expression = { $_.L }; Descending = $true })
+    $out = [Collections.Generic.List[object]]::new(); $pos = 0; $edges = [Collections.Generic.List[object]]::new()
+    foreach ($c in $sorted) { if ($c.I -lt $pos) { continue }; $edges.Add(@{ s = $pos; e = $c.I }); $pos = $c.I + $c.L }
+    $edges.Add(@{ s = $pos; e = $flat.Length })
+    foreach ($g in $edges) {
+        $txt = $flat.Substring($g.s, $g.e - $g.s).Trim($script:C80Trim)
+        if ($txt) { $out.Add(@{ s = $g.s; e = $g.e; text = $txt }) }
+    }
+    return $out.ToArray()
+}
+
+# the request -> steps when it names 嘉立创EDA (or $null = leave the request alone). The EDA job stays ONE step, byte for byte the text of the single task.
+function CU81-SplitEda([string]$t) {
+    if (-not $t) { return $null }
+    $t = $t.Trim()
+    if ($t -match $script:C80GuardRe -or $t -match '(?i)^\s*/?eda\s*[:：]') { return $null }
+    $io = $script:C81IntentO
+    $lines = @($t -split "\r?\n"); $goal = [Collections.Generic.List[string]]::new(); $items = [Collections.Generic.List[string]]::new()
+    foreach ($ln in $lines) {
+        if ($ln -match $script:C80ItemRe) { $items.Add(($ln -replace $script:C80ItemRe, '').Trim()); continue }
+        $x = $ln.Trim(); if (-not $x) { continue }
+        if ($items.Count -gt 0) { $items[$items.Count - 1] = ($items[$items.Count - 1] + ' ' + $x).Trim() } else { $goal.Add($x) }
+    }
+    $flat = ($t -replace '\s*\r?\n\s*', ' ').Trim()
+    $parts = [Collections.Generic.List[object]]::new(); $list = ($items.Count -ge 2)
+    if ($list) {
+        if (($goal -join ' ') -match $script:C81ProdRe) { return $null }   # "用嘉立创EDA画…:" + a list = the sub-steps of ONE EDA job
+        if ($items.Count -gt 40) { return $null }
+        foreach ($it in $items) { if ($it.Length -lt 2) { return $null }; $parts.Add(@{ s = -1; e = -1; text = $it }) }
+    } else {
+        if ($items.Count -eq 1 -or $flat.Length -lt 20) { return $null }
+        $sp = @(CU81-Spans $flat); if ($sp.Count -lt 2 -or $sp.Count -gt 40) { return $null }
+        foreach ($x in $sp) { $parts.Add($x) }
+    }
+    $n = $parts.Count; $mark = [bool[]]::new($n)
+    for ($i = 0; $i -lt $n; $i++) { $mark[$i] = ($parts[$i].text -match $script:C81ProdRe) }
+    # the export / mail clauses that directly follow an EDA part belong to it (a part about notepad / PPT / Douyin never does)
+    for ($i = 1; $i -lt $n; $i++) { if (-not $mark[$i] -and $mark[$i - 1] -and ($parts[$i].text -match $script:C81EdaKw -or $parts[$i].text -match $script:C81SendRe) -and $parts[$i].text -notmatch $script:C81OtherRe) { $mark[$i] = $true } }
+    # "open the browser" / "go to Baidu" said as separate short parts right before the EDA part belong to it
+    for ($i = 0; $i -lt $n; $i++) {
+        if ($mark[$i] -and ($i -eq 0 -or -not $mark[$i - 1])) {
+            $j = $i - 1
+            while ($j -ge 0 -and -not $mark[$j] -and $parts[$j].text.Length -le 30 -and $parts[$j].text -match $script:C81PreRe -and $parts[$j].text -notmatch $script:C81OtherRe) { $mark[$j] = $true; $j-- }
+        }
+    }
+    $steps = @(); $anyEda = $false; $i = 0
+    while ($i -lt $n) {
+        $j = $i; if ($mark[$i]) { while ($j + 1 -lt $n -and $mark[$j + 1]) { $j++ } }
+        if ($mark[$i] -and -not $list) { $task = $flat.Substring($parts[$i].s, $parts[$j].e - $parts[$i].s).Trim($script:C80Trim) }
+        else { $task = ((@($parts[$i..$j] | ForEach-Object { $_.text })) -join $(if ($list) { '; ' } else { ' ' })).Trim($script:C80Trim) }
+        if (-not $mark[$i] -and $i -eq 0 -and -not $list) { $task = ($task -replace '^(?:请\s*)?(?:首先|先|第一步?|first(?:ly)?)[\s,，:：]*', '').Trim($script:C80Trim) }
+        $eda = $false; if ($mark[$i]) { $eda = [bool](& $io $task) }
+        if (-not $eda) {
+            if ($task -match $script:C80CondRe) { return $null }
+            if ($task.Length -lt 2 -or $task.Length -gt 600) { return $null }
+        } elseif ($task.Length -gt 3000) { return $null }
+        if ($eda) { $anyEda = $true }
+        $steps += , @{ title = (CU-Cut $task 40); task = $task; state = 'todo'; result = ''; ms = 0; eda = $eda }
+        $i = $j + 1
+    }
+    if (-not $anyEda -or $steps.Count -lt 2 -or $steps.Count -gt 40) { return $null }
+    return @{ mode = 'mixed'; goal = ''; steps = $steps }
+}
+
+# is this request one that the chain will split into an EDA step + other steps? (the engine's EDA-Intent must then say False for the whole text)
+function CU81-Mixed([string]$task) {
+    try {
+        $z = $script:C80
+        if (-not $script:C81.On -or -not $z.On -or $z.Paused -or $z.Busy -or $env:CU80_CHAIN -eq 'off') { return $false }
+        $t = (EDA-Raw $task).Trim()
+        if ($t.Length -lt 24 -or $t.StartsWith('/')) { return $false }
+        try { if (CU45-RoleStrong $t) { return $false } } catch { }
+        return [bool](CU81-SplitEda $t)
+    } catch { return $false }
+}
 
 # ---------------------------------------------------------------- pure: text -> steps (or $null = leave the request alone)
 function CU80-Split([string]$t) {
@@ -9716,7 +9827,8 @@ function CU80-Split([string]$t) {
     if ($items.Count -eq 1) { return $null }
     $flat = ($t -replace '\s*\r?\n\s*', ' ').Trim()
     if ($flat.Length -lt 20 -or $flat -match $script:C80CondRe) { return $null }
-    $parts = @([regex]::Split($flat, $script:C80SeqRe, 'IgnoreCase') | ForEach-Object { ([string]$_).Trim($script:C80Trim) } | Where-Object { $_ })
+    if ($script:C81.On) { $parts = @(CU81-Spans $flat | ForEach-Object { [string]$_.text }) }
+    else { $parts = @([regex]::Split($flat, $script:C80SeqRe, 'IgnoreCase') | ForEach-Object { ([string]$_).Trim($script:C80Trim) } | Where-Object { $_ }) }
     if ($parts.Count -lt 2) { return $null }
     $parts[0] = ($parts[0] -replace '^(?:请\s*)?(?:首先|先|第一步?|first(?:ly)?)[\s,，:：]*', '').Trim($script:C80Trim)
     $parts = @($parts | Where-Object { $_ })
@@ -9759,12 +9871,14 @@ function CU80-Plan([string]$task) {
     if ($i -gt 0) { $raw = $task.Substring(0, $i); $suffix = $task.Substring($i) }
     $t = $raw.Trim()
     if ($t.Length -lt 24 -or $t.StartsWith('/')) { return $null }
-    if ($t -match $script:C80EdaRe) { return $null }
-    if (EDA-Intent $task) { return $null }
+    $edaTask = (($t -match $script:C80EdaRe) -or ($t -match $script:C81ProdRe))
+    if ($edaTask) { if (-not $script:C81.On) { return $null } }   # 80.0: a request that names 嘉立创EDA was never split
+    elseif (EDA-Intent $task) { return $null }
     try { if (CU45-RoleStrong $t) { return $null } } catch { }
-    $sp = CU80-Split $t
+    $sp = $(if ($edaTask) { CU81-SplitEda $t } else { CU80-Split $t })
     if (-not $sp) { return $null }
-    foreach ($s in @($sp.steps)) { if (EDA-Intent $s.task) { return $null } }
+    if ($edaTask) { $script:C81.Mixed++; $script:C81.EdaSteps += @($sp.steps | Where-Object { $_.eda }).Count }
+    else { foreach ($s in @($sp.steps)) { if (EDA-Intent $s.task) { return $null } } }
     $p = @{ raw = $t; suffix = $suffix; goal = [string]$sp.goal; mode = [string]$sp.mode; steps = @($sp.steps); fp = (CU80-Fp $t); start = 0; finished = $false; resumed = $false }
     $st = CU80-Load
     if ($st -and [string]$st.fp -eq $p.fp -and -not [bool]$st.finished -and @($st.steps).Count -eq $p.steps.Count -and (($env:CU80_AUTORESUME -ne 'off') -or $z.ForceResume)) {
@@ -9786,14 +9900,20 @@ function CU80-Plan([string]$task) {
 
 # ---------------------------------------------------------------- the prompt of ONE step
 function CU80-StepText($p, [int]$i, [int]$try, [string]$why) {
-    $n = @($p.steps).Count; $s = $p.steps[$i]; $sb = [Text.StringBuilder]::new()
-    [void]$sb.Append('[CHAIN STEP ' + ($i + 1) + ' OF ' + $n + '] A long job is run one step at a time. Do ONLY step ' + ($i + 1) + ' below. Look at the real screen first (an earlier step may already have changed it). When this step is really finished and you have checked it, end with DONE: <what you saw>. Do NOT start any later step - each one runs on its own.' + "`n")
-    $ctx = $(if ($p.goal) { $p.goal } elseif ($p.mode -eq 'seq') { $p.raw } else { '' })
-    if ($ctx) { [void]$sb.Append('OVERALL REQUEST (background only): ' + (CU-Cut ($ctx -replace '\s+', ' ') 500) + "`n") }
-    $done = @(); for ($k = 0; $k -lt $i; $k++) { if ($p.steps[$k].state -eq 'done') { $done += ('  ' + ($k + 1) + ') ' + $p.steps[$k].title + ' -> ' + (CU-Cut (([string]$p.steps[$k].result) -replace '\s+', ' ') 140)) } }
-    if ($done.Count) { [void]$sb.Append('ALREADY DONE (do not redo; just build on it):' + "`n" + (@($done | Select-Object -Last 6) -join "`n") + "`n") }
+    $n = @($p.steps).Count; $s = $p.steps[$i]; $sb = [Text.StringBuilder]::new(); $rich = $script:C81.On
+    # 81.0: a 嘉立创EDA step is sent EXACTLY like the single task: its own text + the mission contract. Any header / background would change how the engine routes it.
+    if ($rich -and [bool]$s.eda) { return ([string]$s.task + [string]$p.suffix) }
+    [void]$sb.Append('[CHAIN STEP ' + ($i + 1) + ' OF ' + $n + '] A long job is run one step at a time. Do ONLY step ' + ($i + 1) + ' below. Look at the real screen first (an earlier step may already have changed it). When this step is really finished and you have checked it, end with DONE: <what you saw>. Do NOT start any later step - each one runs on its own.' + $(if ($rich) { ' References such as 这个 / 这两个 / 上述 / 刚才的 / it mean the output of the earlier finished steps listed below: resolve them from there and never ask the user. In your DONE line write what later steps need - exact file names and paths, and for a summary / research step the real substance (up to about 600 characters).' } else { '' }) + "`n")
+    $ctx = $(if ($p.goal) { $p.goal } elseif ($p.mode -eq 'seq' -or $p.mode -eq 'mixed') { $p.raw } else { '' })
+    if ($ctx) { [void]$sb.Append('OVERALL REQUEST (background only): ' + (CU81-Neutral (CU-Cut ($ctx -replace '\s+', ' ') 500)) + "`n") }
+    $di = @(); for ($k = 0; $k -lt $i; $k++) { if ($p.steps[$k].state -eq 'done') { $di += $k } }
+    $done = @(); for ($q = 0; $q -lt $di.Count; $q++) {
+        $k = $di[$q]; $lim = 140; if ($rich -and $q -ge $di.Count - 3) { $lim = 700 }
+        $done += ('  ' + ($k + 1) + ') ' + (CU81-Neutral ([string]$p.steps[$k].title)) + ' -> ' + (CU-Cut ((CU81-Neutral ([string]$p.steps[$k].result)) -replace '\s+', ' ') $lim))
+    }
+    if ($done.Count) { $blk = (@($done | Select-Object -Last $(if ($rich) { 8 } else { 6 })) -join "`n"); if ($rich) { $blk = CU-Cut $blk 4200 }; [void]$sb.Append('ALREADY DONE (do not redo; just build on it):' + "`n" + $blk + "`n") }
     [void]$sb.Append('THIS STEP: ' + $s.task + "`n")
-    if ($i + 1 -lt $n) { [void]$sb.Append('NEXT STEP (only for orientation, do NOT do it now): ' + (CU-Cut $p.steps[$i + 1].task 120) + "`n") }
+    if ($i + 1 -lt $n) { [void]$sb.Append('NEXT STEP (only for orientation, do NOT do it now): ' + (CU-Cut (CU81-Neutral ([string]$p.steps[$i + 1].task)) 120) + "`n") }
     if ($try -gt 1) { [void]$sb.Append('PREVIOUS ATTEMPT AT THIS STEP DID NOT FINISH: ' + (CU-Cut (([string]$why) -replace '\s+', ' ') 300) + ' Check the real screen first, then do only what is still missing.' + "`n") }
     return ($sb.ToString().TrimEnd("`n") + [string]$p.suffix)
 }
@@ -9811,7 +9931,7 @@ function CU80-Execute($p) {
     if ($p.resumed) { $z.Resumed++ }
     try {
         CU-Say ('  [chain] 长任务拆成 ' + $n + ' 个步骤,做完一步、核对一步,再做下一步' + $(if ($p.resumed) { '(接着上次:前 ' + $p.start + ' 步已完成,从第 ' + ($p.start + 1) + ' 步继续)' } else { '' }) + '  (/chain 查看,CU80=off 关闭)') 'Cyan'
-        for ($k = 0; $k -lt $n; $k++) { CU-Say ('    ' + ($k + 1) + '. ' + $p.steps[$k].title + $(if ($p.steps[$k].state -eq 'done') { '   [已完成]' } else { '' })) 'DarkGray' }
+        for ($k = 0; $k -lt $n; $k++) { CU-Say ('    ' + ($k + 1) + '. ' + $p.steps[$k].title + $(if ($p.steps[$k].state -eq 'done') { '   [已完成]' } else { '' }) + $(if ([bool]$p.steps[$k].eda) { '   [EDA 专用流程]' } else { '' })) 'DarkGray' }
         CU80-Save $p
         for ($i = $p.start; $i -lt $n; $i++) {
             $s = $p.steps[$i]; if ($s.state -eq 'done') { continue }
@@ -9832,7 +9952,8 @@ function CU80-Execute($p) {
                 if ($r.state -eq 'done') { $s.state = 'done'; $s.result = [string]$r.result; $s.ms = $sw1.ElapsedMilliseconds; $z.Steps++; CU80-Save $p; CU-Say ('  [chain] 第 ' + ($i + 1) + '/' + $n + ' 步完成 (' + [Math]::Round($sw1.Elapsed.TotalSeconds, 1) + ' s)') 'Green'; break }
                 if ($r.state -eq 'stopped') { $state = 'stopped'; $badAt = $i; $badWhy = 'stopped'; break }
                 $why = [string]$r.result
-                if ($try -le $retry) { $z.Retries++; CU-Say ('  [chain] 第 ' + ($i + 1) + ' 步没有给出完成结果,再来一次(带上原因): ' + (CU-Cut $why 160)) 'Yellow'; continue }
+                $rt = $retry; if ($script:C81.On -and [bool]$s.eda) { $rt = 0 }   # an EDA step is never re-run by itself: a second run would create a second project (/chain resume does it on purpose)
+                if ($try -le $rt) { $z.Retries++; CU-Say ('  [chain] 第 ' + ($i + 1) + ' 步没有给出完成结果,再来一次(带上原因): ' + (CU-Cut $why 160)) 'Yellow'; continue }
                 $s.state = 'failed'; $s.result = $why; $state = 'error'; $badAt = $i; $badWhy = $why; $z.Failed++; CU80-Save $p; break
             }
             if ($state -ne 'done') { break }
@@ -9850,7 +9971,7 @@ function CU80-Execute($p) {
         CU-Say ("`n  [chain] 已停止在第 " + ($badAt + 1) + '/' + $n + ' 步,进度已保存(同一个任务再发一次,或 /chain resume)。') 'Yellow'
     } else {
         $z.Last = ('step ' + ($badAt + 1) + '/' + $n + ' failed')
-        CU-Say ("`nNOT FINISHED: 第 " + ($badAt + 1) + '/' + $n + ' 步没有完成 [' + $p.steps[$badAt].title + '] - ' + (CU-Cut $badWhy 400) + '  前面 ' + $badAt + ' 步已完成并保存;同一个任务再发一次(或 /chain resume)从这一步继续。') 'Yellow'
+        CU-Say ("`nNOT FINISHED: 第 " + ($badAt + 1) + '/' + $n + ' 步没有完成 [' + $p.steps[$badAt].title + '] - ' + (CU-Cut $badWhy 400) + '  前面 ' + $badAt + ' 步已完成并保存;同一个任务再发一次(或 /chain resume)从这一步继续。' + $(if ($script:C81.On -and [bool]$p.steps[$badAt].eda) { '(EDA 步骤不会自动重跑,以免重复建工程;再发一次才会重新开始这一步)' } else { '' })) 'Yellow'
     }
 }
 
@@ -9864,7 +9985,8 @@ function CU80-Run([string]$task, $resume) {
 # ---------------------------------------------------------------- status + commands
 function CU80-Status {
     $z = $script:C80
-    CU-Say ('  CU 80.0 长任务逐步执行: ' + $(if ($env:CU80_CHAIN -eq 'off') { '已加载,但 CU80_CHAIN=off(不拆分)' } elseif ($z.Paused) { '本次会话已暂停(/chain on 恢复)' } else { '已启用' })) 'Cyan'
+    CU-Say ('  CU 81.0 长任务逐步执行' + $(if ($script:C81.On) { '(含嘉立创EDA步骤)' } else { '(CU81=off: 即 80.0)' }) + ': ' + $(if ($env:CU80_CHAIN -eq 'off') { '已加载,但 CU80_CHAIN=off(不拆分)' } elseif ($z.Paused) { '本次会话已暂停(/chain on 恢复)' } else { '已启用' })) 'Cyan'
+    if ($script:C81.On) { CU-Say ('    含EDA的长任务: 拆分 ' + $script:C81.Mixed + ' 次 / EDA 步骤 ' + $script:C81.EdaSteps + ' 个(原文一字不改,走 EDA 专用流程)') 'Gray' }
     CU-Say ('    本次: 拆分 ' + $z.Chains + ' 次 / 完成 ' + $z.Steps + ' 步 / 重试 ' + $z.Retries + ' / 失败 ' + $z.Failed + ' / 停止 ' + $z.Stopped + ' / 续做 ' + $z.Resumed + '    最近: ' + $(if ($z.Last) { $z.Last } else { '-' })) 'Gray'
     $st = CU80-Load
     if ($st -and -not [bool]$st.finished) {
@@ -9872,12 +9994,12 @@ function CU80-Status {
         $nx = @($rows | Where-Object { [string]$_.state -ne 'done' } | Select-Object -First 1)
         CU-Say ('    未完成的任务: ' + $dn + '/' + $rows.Count + ' 步已完成' + $(if ($nx.Count) { ',下一步: ' + [string]$nx[0].title } else { '' }) + '   (/chain resume 继续,/chain reset 放弃)') 'Yellow'
     } else { CU-Say '    没有未完成的任务。' 'DarkGray' }
-    CU-Say '  命令: /chain   /chain resume   /chain reset   /chain on|off   /test80    开关: CU80=off(= 精确的 79.0)  CU80_CHAIN=off  CU80_RETRY=0..3  CU80_AUTORESUME=off  CU80_GC=off' 'DarkGray'
+    CU-Say '  命令: /chain   /chain resume   /chain reset   /chain on|off   /test80 (= /test81)    开关: CU81=off(= 精确的 80.0)  CU80=off(= 精确的 79.0)  CU80_CHAIN=off  CU80_RETRY=0..3  CU80_AUTORESUME=off  CU80_GC=off' 'DarkGray'
 }
 function CU80-Cmd([string]$line) {
-    $m = [regex]::Match($line.Trim(), '^/(chain|cu80|test80)\s*(\S*)')
+    $m = [regex]::Match($line.Trim(), '^/(chain|cu80|cu81|test80|test81)\s*(\S*)')
     $verb = $m.Groups[2].Value.ToLowerInvariant()
-    if ($m.Groups[1].Value -eq 'test80') { [void](CU80-SelfTest); return $null }
+    if ($m.Groups[1].Value -in 'test80', 'test81') { [void](CU80-SelfTest); return $null }
     switch ($verb) {
         'reset' { CU80-Forget; CU-Say '  [chain] 未完成的任务已清除。' 'Yellow' }
         'off' { $script:C80.Paused = $true; CU-Say '  [chain] 本次会话不再拆分长任务(/chain on 恢复)。' 'Yellow' }
@@ -9899,7 +10021,7 @@ function CU80-Cmd([string]$line) {
 function CU80-SelfTest {
     $z = $script:C80; $tally = @{ Ok = 0; Bad = 0 }; $sayR = ${function:CU-Say}
     $t = { param([string]$n, [bool]$v, [string]$d = '') if ($v) { $tally.Ok++; & $sayR ('  PASS  ' + $n) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $n + $(if ($d) { '   [' + $d + ']' } else { '' })) 'Red' } }
-    $fin = { & $sayR ('CU 80.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
+    $fin = { & $sayR ('CU 81.0 self-test (80.0 + 81.0): ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' }); return ($tally.Bad -eq 0) }
     & $sayR 'CU 80.0 self-test (a long task runs one step at a time: splitting rules, per-step prompts, retry, stop, checkpoint, resume; a scripted runner stands in for the engine)' 'Cyan'
     $keep = @{ Run = $script:C80O['CU-Run']; Dir = $env:CU80_DIR; Cap = $script:C45.Cap; Retry = $env:CU80_RETRY; Auto = $env:CU80_AUTORESUME; Chain = $env:CU80_CHAIN; Gc = $env:CU80_GC; Text = $script:C44.LastText
         Paused = $z.Paused; Busy = $z.Busy; Force = $z.ForceResume; Counts = @($z.Chains, $z.Steps, $z.Retries, $z.Failed, $z.Stopped, $z.Resumed, $z.Last) }
@@ -9911,10 +10033,12 @@ function CU80-SelfTest {
             param([string]$task, $resume = $null)
             $T = $script:C80T; [void]$T.Log.Add($task)
             $key = [regex]::Match($task, 'THIS STEP: ([^\n]*)').Groups[1].Value
+            if (-not $key) { $key = 'RAW ' + $task.Substring(0, [Math]::Min(14, $task.Length)) }
             $mode = ''; foreach ($k in @($T.Mode.Keys)) { if ($key.Contains($k)) { $mode = [string]$T.Mode[$k]; break } }
             $T.Seen[$key] = 1 + [int]$T.Seen[$key]
             if ($mode -eq 'stop') { throw 'FAILSAFE' }
             if ($mode -eq 'fail' -or ($mode -eq 'failonce' -and $T.Seen[$key] -lt 2)) { CU-Say '  nothing visible happened' 'DarkGray'; return }
+            if ($mode -eq 'long') { CU-Say ("`nDONE: " + ('江门简介:五邑侨乡。' * 80)) 'Green'; return }
             CU-Say ("`nDONE: did " + $key) 'Green'
         }
         $reset = { $script:C80T.Log.Clear(); $script:C80T.Mode = @{}; $script:C80T.Seen = @{}; CU80-Forget }
@@ -10011,6 +10135,47 @@ function CU80-SelfTest {
         & $t 'hooks: the step runner is the chain hook and still carries the EDA-Intent text /test46 looks for' ($script:C45O['CU-Run'] -is [scriptblock] -and $script:C45O['CU-Run'].ToString() -match 'CU80-Run' -and $script:C45O['CU-Run'].ToString() -match 'EDA-Intent')
         & $t 'hooks: /chain, /cu80 and /test80 are read by the input loop' ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'chain\|cu80\|test80')
         & $t 'status: /chain prints without error' ($(try { CU80-Status; $true } catch { $false }))
+
+        # ---- 7. 81.0: a long request that CONTAINS a 嘉立创EDA job (the real mega task)
+        $edaPart = '先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路原理图和PCB，PCB布线的时候用到顶层和底层布线，电路原理图严格按照规范，PCB绘制的时候板框可以更大，元器件之间的布局不要太紧密，走线不要碰到任何元器件，走线只能在元器件外部，不能从元器件内部经过，原理图和PCB都做好后，导出保存到桌面，通过浏览器QQ邮箱发送给bizuming@outlook.com'
+        $restPart = '新建一个记事本，输入2026/12/07，命名为bzm，保存在桌面' + "`n" + '然后，打开浏览器，进入百度，搜索Deepseek，让ai介绍一下江门；然后再进入抖音，搜索江门，我需要视频时长小于30秒的，点开第10个视频，总结这个视频的内容，然后你根据ai的回复和视频总结帮我制作一个ppt，要求图文并茂，做好ppt后命名为P20240304001bzm，再进入知网，搜索ai，点开第100个内容，总结知网的内容，制作一个work文档，命名为P20240304001BZM，把这两个文件，通过QQ邮箱发送给bizuming@outlook.com，并提醒他记得今晚8点要开会，最后打开桌面上的P20240304001+毕祖铭+基于Kaggle部署的语音克隆+自动化操作系统文件，总结这个文件的所有内容，帮我做一个十分精美内容详细的ppt，要求图文并茂，图片可以在浏览器上找，ppt命名为2026，然后打开这个ppt，全屏展示，从第一页到最后一页，每一页间隔2秒展示这个ppt'
+        $big = $edaPart + '，然后' + $restPart
+        $e1 = CU81-SplitEda $big
+        & $t 'mixed: the real long request -> 9 steps (EDA job + 8 others)' ($e1 -and $e1.mode -eq 'mixed' -and $e1.steps.Count -eq 9) $(if ($e1) { ($e1.steps | ForEach-Object { $_.title }) -join ' | ' } else { 'null' })
+        & $t 'mixed: step 1 is the EDA job and is byte for byte the text of the single task (the leading 先 is kept)' ($e1 -and $e1.steps[0].eda -and $e1.steps[0].task -ceq $edaPart)
+        & $t 'mixed: the other 8 steps are ordinary steps, in order: notepad / Deepseek / Douyin / PPT / CNKI+Word / mail / PPT 2026 / slideshow' ($e1 -and @($e1.steps | Where-Object { $_.eda }).Count -eq 1 -and $e1.steps[1].task -match '^新建一个记事本' -and $e1.steps[2].task -match 'Deepseek' -and $e1.steps[3].task -match '^进入抖音' -and $e1.steps[4].task -match '制作一个ppt' -and $e1.steps[5].task -match '^进入知网' -and $e1.steps[6].task -match '^把这两个文件' -and $e1.steps[6].task -match '8点要开会' -and $e1.steps[7].task -match '^打开桌面上的' -and $e1.steps[8].task -match '^打开这个ppt')
+        & $t 'mixed: the PPT step no longer carries CNKI / Word / the mail (no sequence word there: 81.0 cuts at 再进入 and at 把这两个文件…发送)' ($e1 -and $e1.steps[4].task -notmatch '知网|work文档|发送' -and $e1.steps[5].task -match 'work文档' -and $e1.steps[5].task -notmatch '发送')
+        & $t 'mixed: a pure 嘉立创EDA request (export + mail said as further clauses) is ONE step -> left alone' (-not (CU81-SplitEda '先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路原理图，然后画PCB并布线，然后导出到桌面，然后通过QQ邮箱发送给a@b.com'))
+        & $t 'mixed: "用嘉立创EDA画…:" + a numbered list stays ONE EDA job; an eda: prefix and 重复上述 are never split' (-not (CU81-SplitEda "用嘉立创EDA画原理图:`n1. 新建工程`n2. 放置电阻`n3. 连线") -and -not (CU81-SplitEda 'eda: 画一个LED电路，然后新建一个记事本，然后保存') -and -not (CU81-SplitEda ($big + '，重复上述步骤 3 次')))
+        $mix2 = '用嘉立创EDA新建工程并画一个LED原理图，然后新建一个记事本，输入你好，然后保存到桌面'
+        & $t 'router: engine EDA-Intent = True for EDA + notepad, 81.0 says False (the chain splits it); the EDA part alone and the single task stay True; the real mega task stays False' ((& $script:C81IntentO $mix2) -eq $true -and (EDA-Intent $mix2) -eq $false -and (EDA-Intent $edaPart) -eq $true -and (EDA-Intent '用嘉立创EDA新建工程并画一个LED原理图') -eq $true -and (EDA-Intent $big) -eq $false)
+        $suffix81 = "`n`n[MISSION CONTRACT v37 risk=high targets=2]"
+        $p = CU80-Plan ($big + $suffix81)
+        & $t 'plan: a request that names 嘉立创EDA is now planned (80.0 handed it over whole); the contract is split off and kept' ($p -and $p.steps.Count -eq 9 -and $p.steps[0].eda -and $p.suffix -eq $suffix81 -and $p.start -eq 0)
+        & $reset; $script:C80T.Mode = @{ 'Deepseek' = 'long' }
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run ($big + $suffix81) $null
+        $script:C45.Cap = $keep.Cap; $log = @($script:C80T.Log)
+        & $t 'chain: 9 runs in order; the EDA step receives exactly its own text + the contract (no chain header, nothing else)' ($log.Count -eq 9 -and $log[0] -ceq ($edaPart + $suffix81) -and $log[1] -match 'THIS STEP: 新建一个记事本' -and $log[8] -match 'THIS STEP: 打开这个ppt') ([string]$log.Count)
+        & $t 'chain: no later step can be taken for an EDA job - the product name is neutralised and the engine EDA-Intent is False for each of them' (@($log[1..8] | Where-Object { (& $script:C81IntentO $_) -or $_ -match '嘉立创|EasyEDA' }).Count -eq 0)
+        & $t 'chain: the PPT step gets the real AI answer (700 characters), not the 140-character stub; every plain step says never to ask about 这个 / 这两个' (([regex]::Match($log[4], '江门简介[^\n]*').Value.Length -gt 400) -and @($log[1..8] | Where-Object { $_ -match 'never ask the user' }).Count -eq 8)
+        & $t 'chain: one final DONE for all 9 steps, no checkpoint left behind' ($outer.Done -match '9 步全部完成' -and -not (Test-Path -LiteralPath (CU80-File)))
+        & $reset; $script:C80T.Mode = @{ '先打开浏览器' = 'fail' }
+        $script:C45.Cap = CU45-NewCap; $outer = $script:C45.Cap
+        CU80-Run ($big + $suffix81) $null
+        $script:C45.Cap = $keep.Cap; $log = @($script:C80T.Log); $st = CU80-Load
+        & $t 'EDA step failure: NOT re-run automatically (one run only), the chain stops, no DONE line reaches the job, the checkpoint says step 1 failed' ($log.Count -eq 1 -and -not $outer.Done -and (@($outer.Lines | Where-Object { $_ -match 'NOT FINISHED' -and $_ -match 'EDA 步骤不会自动重跑' }).Count -eq 1) -and $st -and $st.steps[0].state -eq 'failed' -and $st.steps[1].state -eq 'todo')
+        CU80-Forget
+        $e2 = CU80-Split $restPart
+        $script:C81.On = $false
+        try {
+            $off1 = CU80-Plan ($big + $suffix81); $e3 = CU80-Split $restPart
+            & $reset; $script:C80T.Mode = @{ }; $script:C45.Cap = CU45-NewCap; CU80-Run ($big + $suffix81) $null; $script:C45.Cap = $keep.Cap
+            $offLog = @($script:C80T.Log)
+        } finally { $script:C81.On = $true }
+        & $t 'switch: CU81=off -> exactly 80.0 (the EDA request goes whole to the original runner; the plain request keeps its 6 old steps; 81.0 cuts the same text into 8)' (-not $off1 -and $e3.steps.Count -eq 6 -and $e2.steps.Count -eq 8 -and $offLog.Count -eq 1 -and $offLog[0] -ceq ($big + $suffix81))
+        & $t 'hooks: /cu81 and /test81 are read by the input loop; EDA-Intent carries the 81.0 judge' ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'cu81\|test81' -and (Get-Command CU80-Cmd).ScriptBlock.ToString() -match 'cu81\|test80\|test81' -and (Get-Command EDA-Intent).ScriptBlock.ToString() -match 'CU81-Mixed')
+        & $reset
     } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false } finally {
         $script:C80O['CU-Run'] = $keep.Run; $env:CU80_DIR = $keep.Dir; $script:C45.Cap = $keep.Cap; $env:CU80_RETRY = $keep.Retry; $env:CU80_AUTORESUME = $keep.Auto; $env:CU80_CHAIN = $keep.Chain; $env:CU80_GC = $keep.Gc
         $script:C44.LastText = $keep.Text; $z.Paused = $keep.Paused; $z.Busy = $keep.Busy; $z.ForceResume = $keep.Force
@@ -10030,7 +10195,7 @@ $script:C45O['CU-Run'] = {
 function CUV-ReadTask {
     while ($true) {
         $line = & $script:C80O['CUV-ReadTask']
-        if ($line -and $line -match '^/(chain|cu80|test80)(\s|$)') {
+        if ($line -and ($line -match '^/(chain|cu80|test80)(\s|$)' -or $line -match '^/(cu81|test81)(\s|$)')) {
             $res = $null
             try { $res = CU80-Cmd $line } catch { CU-Say ('  chain: ' + $_.Exception.Message) 'Red' }
             if ($res -is [hashtable] -and $res.task) { return [string]$res.task }
@@ -10039,7 +10204,14 @@ function CUV-ReadTask {
         return $line
     }
 }
-Write-Host ('  CU 80.0 one step at a time: on - a long task (a numbered list, or 2+ sequence words) runs step by step: its own run, checked, saved, retried once' + $(if ($env:CU80_CHAIN -eq 'off') { ' [CU80_CHAIN=off: never splits]' } else { '' }) + '  (/chain, /test80, CU80=off = 79.0)') -ForegroundColor Cyan
+function EDA-Intent([string]$t) {
+    # 81.0: a request that the chain will split into a 嘉立创EDA step + other steps is not "one EDA job": the chain sends the EDA part to the EDA flow by itself (CU81=off = the engine's answer)
+    $r = & $script:C81IntentO $t
+    if ($r -and (CU81-Mixed $t)) { return $false }
+    return $r
+}
+Write-Host ('  CU 81.0 EDA inside a long task: ' + $(if ($script:C81.On) { 'on - the 嘉立创EDA part runs as its own step exactly like the single task, the rest step by step, results carried over' } else { 'off (CU81=off = 80.0)' })) -ForegroundColor Cyan
+Write-Host ('  CU 80.0 one step at a time: on - a long task (a numbered list, or 2+ sequence words) runs step by step: its own run, checked, saved, retried once' + $(if ($env:CU80_CHAIN -eq 'off') { ' [CU80_CHAIN=off: never splits]' } else { '' }) + '  (/chain, /test80 = /test81, CU81=off = 80.0, CU80=off = 79.0)') -ForegroundColor Cyan
 '@
 if ($env:CU80 -ne 'off' -and $script:C45 -and $script:C45O -and $script:C45O['CU-Run']) {
     try { . ([scriptblock]::Create($xyL80.Replace("`r`n", "`n"))) }
