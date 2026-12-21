@@ -1,6 +1,6 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 79.0 | 嘉立创 EDA 专业版
-# 单文件覆盖 · 基线 d84b122 · CU79=off 恢复 CU 78.0 rev2
+# 星驿 Xingyi · CU 79.1 | 嘉立创 EDA 专业版
+# 单文件覆盖 · 基线 e791ff2 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
 # 03  原理图与 PCB 的 EDA-Run 循环无步数上限
@@ -8837,23 +8837,74 @@ R.vias=M.vias.map(function(v){return {net:v.net,x:v.x,y:v.y,d:v.d,h:v.h};});
 R.ok=R.failed.length===0;
 return R;}catch(e){R.error=em(e);return R;}};
 
+const exits79=(p,r,d)=>{
+ const {x,y,w,h}=p;
+ const edges=[[r.x0-d,y,x-w/2-r.x0],[r.x1+d,y,r.x1-x-w/2],[x,r.y0-d,y-h/2-r.y0],[x,r.y1+d,r.y1-y-h/2]];
+ const min=Math.min(...edges.map(e=>e[2]));
+ if(min>2||min< -0.001)return [];
+ return edges.filter(e=>e[2]<=min+0.001).map(e=>e.slice(0,2));
+};
+const verify79=(pads,walls,segs,vias)=>{
+ const seen=new Set();
+ for(const s of segs){
+ if(s.arc||!s.net||!(s.w>0)||![s.w,...s.a,...s.b].every(Number.isFinite))throw Error('unsupported trace');
+ for(const wall of walls){
+ if(dSR(s.a,s.b,wall.r)>=s.w/2+1)continue;
+ const p=pads.find(p=>{
+ if(p.ref!==wall.ref||p.net!==s.net||!padLayers(p).includes(s.L))return false;
+ const a=[p.x,p.y],b=dPS(p.x,p.y,s.a,s.a)<0.001?s.b:dPS(p.x,p.y,s.b,s.b)<0.001?s.a:null;
+ if(!b||dPR(...b,wall.r)<s.w/2+1||Math.min(p.w,p.h)<s.w)return false;
+ return exits79(p,wall.r,10).some(t=>Math.abs(ccw(a,t,b))<0.001&&(t[0]-p.x)*(b[0]-p.x)+(t[1]-p.y)*(b[1]-p.y)>0);
+ });
+ if(!p||seen.has(p)||pads.some(q=>q!==p&&dSR(s.a,s.b,rectOf(q))<s.w/2+7))throw Error('invalid exit '+wall.ref+' '+s.net);
+ seen.add(p);
+ }
+ }
+ for(const v of vias)if(![v.x,v.y,v.d].every(Number.isFinite)||v.d<=0||walls.some(q=>dPR(v.x,v.y,q.r)<v.d/2+1))throw Error('unsafe via '+v.net);
+ for(const p of pads)if(p.net&&!seen.has(p))throw Error('missing exit '+p.ref+'.'+p.n);
+ return seen.size;
+};
+const bounds79=async cs=>{
+ const api=eda.pcb_PrimitiveComponent;
+ if(!cs.length||cs.length!==(await api.getAll()).length||new Set(cs.map(c=>c.ref)).size!==cs.length)throw Error('incomplete or duplicate components');
+ const walls=buildBodies(cs,{sides:'both'});
+ for(const [i,c] of cs.entries()){
+ const b=c.body;
+ if(!b||![b.x0,b.y0,b.x1,b.y1].every(Number.isFinite)||b.x0>=b.x1||b.y0>=b.y1||c.rot%90)throw Error('unsupported bounds or rotation '+c.ref);
+ const rawPins=await api.getAllPinsByPrimitiveId(c.id);
+ if(!c.pads.length||c.pads.length!==rawPins.length||rawPins.some(p=>Number(g1(p,'Rotation')||0)%90!==0))throw Error('invalid pins or rotation '+c.ref);
+ for(const p of c.pads)if(![p.x,p.y,p.w,p.h].every(Number.isFinite)||p.w<=0||p.h<=0)throw Error('invalid pad '+c.ref);
+ const r=walls[i].r;
+ for(const k of ['x0','x1','y0','y1'])r[k]=(k[1]==='0'?Math.min:Math.max)(r[k],b[k]);
+ }
+ return walls;
+};
+const copper79=async()=>{
+ const cu={segs:[],vias:[]};
+ for(const L of [1,2]){
+ const arcs=await eda.pcb_PrimitiveArc.getAll('',L);
+ if(!Array.isArray(arcs)||arcs.length)throw Error('unknown or curved copper');
+ for(const s of await eda.pcb_PrimitiveLine.getAll('',L))cu.segs.push({net:g1(s,'Net'),L:L-1,w:g1(s,'LineWidth'),a:[g1(s,'StartX'),g1(s,'StartY')],b:[g1(s,'EndX'),g1(s,'EndY')]});
+ }
+ for(const v of await eda.pcb_PrimitiveVia.getAll(''))cu.vias.push({x:g1(v,'X'),y:g1(v,'Y'),d:g1(v,'Diameter'),net:g1(v,'Net')});
+ return cu;
+};
+H.p78Audit=async()=>{try{
+ const cs=await H.pcbPads(),walls=await bounds79(cs),cu=await copper79();
+ const pins=verify79(flatPads(cs),walls,cu.segs,cu.vias);
+ return {ok:pins>0,count:0,arcs:0,tracks:cu.segs.length,pins};
+}catch(e){return {ok:false,count:1,error:em(e)};}};
 H.p78First=async function(o){
 const fail=error=>({ok:false,error:String(error)});
 if(globalThis.__cu76f===1)return fail('frozen');
 const fresh=async()=>{
- for(const L of [1,2])for(const api of [eda.pcb_PrimitiveLine,eda.pcb_PrimitiveArc]){
- const a=await api.getAll('',L,false);if(!Array.isArray(a)||a.length)throw Error('existing or unknown tracks');}
- const v=await eda.pcb_PrimitiveVia.getAll('',false);if(!Array.isArray(v)||v.length)throw Error('existing or unknown vias');
+ const cu=await copper79();if(cu.segs.length||cu.vias.length)throw Error('existing copper');
 };
 try{
 await fresh();
 const cs=await H.pcbPads(), B=await outline();
-if(!B||!cs.length||cs.length!==(await eda.pcb_PrimitiveComponent.getAll()).length)return fail('incomplete pads or outline');
-const walls=buildBodies(cs,{sides:'both'}), M={pads:flatPads(cs),segs:[],vias:[]},nets=new Map();
-for(const [i,c] of cs.entries()){
- if(!c.pads.length||c.pads.length!==(await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.id)).length)return fail('missing pins '+c.ref);
- if(c.body){const r=walls[i].r;for(const k of ['x0','x1','y0','y1']){if(!Number.isFinite(c.body[k]))return fail('bad bounds '+c.ref);r[k]=(k[1]==='0'?Math.min:Math.max)(r[k],c.body[k]);}}
-}
+if(!B)return fail('missing outline');
+const walls=await bounds79(cs),M={pads:flatPads(cs),segs:[],vias:[]},nets=new Map();
 const cfg=mkCfg({grid:6,maxExp:500000,clearance:7,clrMin:7},M);cfg.wall=true;cfg.deadline=Date.now()+120000;
 const inside=([x,y],r)=>x>=B.x0+r&&y>=B.y0+r&&x<=B.x1-r&&y<=B.y1-r;
 for(const p of M.pads){
@@ -8862,7 +8913,7 @@ for(const p of M.pads){
  if(!net)continue;
  const bd=walls.find(b=>b.ref===ref),r=bd.r,w=/^(GND|VCC|VDD|3V3|5V|VBUS|VIN)/i.test(net)?12:10;
  const a=[x,y],d=w/2+35,L=padLayers(p)[0];
- const choices=[[r.x0-d,y],[r.x1+d,y],[x,r.y0-d],[x,r.y1+d]].sort((u,v)=>Math.hypot(u[0]-x,u[1]-y)-Math.hypot(v[0]-x,v[1]-y));
+ const choices=exits79(p,r,d);
  const b=choices.find(t=>inside(t,w/2+5)&&inside(a,w/2+5)&&
  !walls.some(q=>q!==bd&&dSR(a,t,q.r)<w/2+2)&&
  !M.pads.some(q=>q!==p&&dSR(a,t,rectOf(q))<w/2+7)&&
@@ -8894,13 +8945,16 @@ for(const entry of order){
 }
 if(blocked){order.splice(order.indexOf(blocked),1);order.unshift(blocked);}
 }while(blocked);
-M.vias.splice(0,pins);const report={ok:true,pins,tracks:M.segs.length,vias:M.vias.length};
+M.vias.splice(0,pins);verify79(M.pads,walls,M.segs,M.vias);const report={ok:true,pins,tracks:M.segs.length,vias:M.vias.length};
 if(o&&o.dry)return report;
 await fresh();if(JSON.stringify(cs)!==JSON.stringify(await H.pcbPads())||JSON.stringify(B)!==JSON.stringify(await outline()))return fail('board changed');
 const lines=[],holes=[];
 try{
 for(const s of M.segs){const id=g1(await eda.pcb_PrimitiveLine.create(s.net,s.L+1,...s.a,...s.b,s.w,false),'PrimitiveId');if(!id)throw Error('missing line id');lines.push(id);}
 for(const v of M.vias){const id=g1(await eda.pcb_PrimitiveVia.create(v.net,v.x,v.y,v.h,v.d),'PrimitiveId');if(!id)throw Error('missing via id');holes.push(id);}
+const actual=await copper79();
+if(actual.segs.length!==lines.length||actual.vias.length!==holes.length||JSON.stringify(cs)!==JSON.stringify(await H.pcbPads()))throw Error('board changed during write');
+verify79(M.pads,walls,actual.segs,actual.vias);
 return report;
 }catch(e){const rollback=[];for(const [api,ids] of [[eda.pcb_PrimitiveVia,holes],[eda.pcb_PrimitiveLine,lines]])if(ids.length)try{await api.delete(ids);}catch(err){rollback.push(em(err));}return fail(em(e)+'; verify rollback: '+rollback.join(','));}
 }catch(e){return fail(em(e));}};
@@ -9625,7 +9679,7 @@ if ($script:Strict79) {
         try {
             $pu = [string]$script:C46.ProjUuid
             if (!(EDA-Settle 'CU79 preflight' 90 $pu 2)) {return (& $fail 'Editor not ready')}
-            $probe79 = "try{await eda.sch_Document.save()}catch(e){}const docs79=await eda.dmt_Pcb.getAllPcbsInfo();if(!docs79||!docs79[0])throw Error('no PCB');const tab79=await eda.dmt_EditorControl.openDocument(docs79[0].uuid);await eda.dmt_EditorControl.activateDocument(tab79);if(eda.dmt_EditorControl.waitForDocumentReady)await eda.dmt_EditorControl.waitForDocumentReady(tab79);await new Promise(r=>setTimeout(r,1200));const check79=async(v)=>{const a=await v;if(!Array.isArray(a))throw Error('unknown copper');return a.length};let n79=0;for(const L of [1,2])for(const api of [eda.pcb_PrimitiveLine,eda.pcb_PrimitiveArc])n79+=await check79(api.getAll('',L,false));return {tracks:n79,vias:await check79(eda.pcb_PrimitiveVia.getAll('',false)),parts:await check79(eda.pcb_PrimitiveComponent.getAll())};"
+            $probe79 = "try{await eda.sch_Document.save()}catch(e){}const docs79=await eda.dmt_Pcb.getAllPcbsInfo();if(!docs79||!docs79[0])throw Error('no PCB');const tab79=await eda.dmt_EditorControl.openDocument(docs79[0].uuid);await eda.dmt_EditorControl.activateDocument(tab79);if(eda.dmt_EditorControl.waitForDocumentReady)await eda.dmt_EditorControl.waitForDocumentReady(tab79);await new Promise(r=>setTimeout(r,1200));const check79=async(v)=>{const a=await v;if(!Array.isArray(a))throw Error('unknown copper');return a.length};let n79=0;for(const L of [1,2])for(const api of [eda.pcb_PrimitiveLine,eda.pcb_PrimitiveArc])n79+=await check79(api.getAll('',L));return {tracks:n79,vias:await check79(eda.pcb_PrimitiveVia.getAll('')),parts:await check79(eda.pcb_PrimitiveComponent.getAll())};"
             $p = CU76-J (CU74-Exec $probe79 120 25)
             if (!$p -or $p.error -or $null -eq $p.tracks -or $null -eq $p.vias) {return (& $fail 'Cannot read PCB')}
             if ($pu) { $script:C76.LastProj = $pu }
@@ -9648,13 +9702,13 @@ if ($script:Strict79) {
                 $via = 'CU79 external fan-out: '+$result.pins+' pins'
             }
             $ck = CU76-J (CU74-Exec 'return await H.p52Check({});' 170 25)
-            $body = CU76-J (CU74-Exec "return await H.p78Check({use:[H.pcbPads],sides:'both',minRun:0.01,tol:0});" 170 25)
+            $body = CU76-J (CU74-Exec "return await H.p78Audit({use:[H.pcbPads]});" 170 25)
             $d = CU74-Exec 'return await H.pcbDrc();' 120 25
             $ok = $ck -and $ck.ok -and $ck.drcPass -eq $true -and $body -and !$body.error -and $body.count -eq 0 -and $body.arcs -eq 0 -and $body.tracks -gt 0 -and $d.ok
-            return @{ok=$ok;router=$via;routed=[int]$ck.tracks;unrouted=@($ck.openNets).Count;drc=$ok;note=($via+'; frozen; open: '+(@($ck.openNets) -join ',')+'; body flags: '+$body.count+'; DRC: '+(CU-Cut ([string]$d.result) 300))}
+            return @{ok=$ok;router=$via;routed=[int]$ck.tracks;unrouted=@($ck.openNets).Count;drc=$ok;note=($via+'; frozen; open: '+(@($ck.openNets) -join ',')+'; body flags: '+$body.count+' '+$body.error+'; DRC: '+(CU-Cut ([string]$d.result) 300))}
         } catch {return (& $fail $_.Exception.Message)} finally {$script:Writing79=$false}
     }
-    Write-Host '  CU 79.0 | external fan-out | freeze first | unlimited EDA turns' -ForegroundColor Cyan
+    Write-Host '  CU 79.1 | external fan-out | freeze first | unlimited EDA turns' -ForegroundColor Cyan
 }
 # 自检模式：$env:CU78_TEST=1 → 只跑 CU 78.0 的自检（脚本化的编辑器应答 + Node 里的假编辑器，不碰桌面、不开浏览器、不联网），然后退出
 if ($env:CU78_TEST -eq '1') {
