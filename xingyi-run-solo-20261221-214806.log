@@ -1,0 +1,99 @@
+﻿==== 星驿 CU 89.0 运行日志 ====
+机器: MS-VWUAPGISZFRU  |  角色: solo
+会话开始: 2026-12-21 21:48:06  |  导出时间: 2026-12-21 21:55:55
+每行格式: 本机时间 +距上一行的毫秒 | 内容    （[perf] 行 = 精确计时，不显示在控制台）
+系统: Microsoft Windows 10.0.19041 | PowerShell 7.6.11 | CPU 核数 4
+开关: CU44=on CU44_OPEN=on CU44_RESTORE=off CU44_WEB_FILE=C:\Users\Administrator\AppData\Local\Xingyi\repo\web\index.html CU45=on CU45_PORT=17346 CU45_SLAVE_DECK=on CU55=on CU57=on CU57_ONLINE=off CU58=on CU73_FALLBACK=off CU75_FPS=30 CU75_FPS_LIVE=60 XY87_PAGE=C:\Users\Administrator\AppData\Local\Xingyi\repo\web\index.html
+调优: 1ms 计时器、GC 低延迟、线程池 32、优先级 高于正常
+
+---- 性能摘要（自动统计，用于下一轮优化）----
+任务数 0  |  模型步骤 0  |  日志行 85
+模型调用 0 次（日志里还没有 tokens: 行）
+失败行 0 | 无可见效果 0 | 被拒绝 0
+
+==== 完整运行日志 ====
+2026-12-21 21:48:06.931 +   94ms | [cu89] log started: C:\Users\Administrator\AppData\Local\cu44\logs\run-20261221-214806.log  (download server on port 38979)
+2026-12-21 21:48:06.938 +    6ms | [cu89] tuning: 1ms 计时器、GC 低延迟、线程池 32、优先级 高于正常
+2026-12-21 21:49:11.420 +64483ms | [cu89] role=solo
+2026-12-21 21:49:11.422 +    1ms |   [eda] bridge ready on 127.0.0.1:49620  -  open 嘉立创EDA 专业版: its extension "Run API Gateway" connects by itself.   /eda status | /eda doctor
+2026-12-21 21:49:12.865 + 1444ms |   Slave screen wall: http://127.0.0.1:17348/wall   (also laid over the share-screen area of the web deck;  /wall open  /wall status)
+2026-12-21 21:49:12.870 +    5ms |   Master mode: this PC only DISPATCHES while a slave is connected (CU50_MASTER_WORKS=on lets it work too;  /solo <task> runs one task here).
+2026-12-21 21:49:12.878 +    7ms |   CU 58.0 master: DISPATCH ONLY - this PC assigns tasks to the slaves and watches them; it never executes a task itself (/board, /solo <task>, CU58_MASTER_WORKS=on).
+2026-12-21 21:49:12.890 +   12ms |   CU 64.0 master: every slave must start within 10 s of a command  (planner deadline 4 s, lost-slave check 15 s, no-start check 10 s, fan-out auto)   /cu64
+2026-12-21 21:49:12.925 +   35ms |   CU 65.0 master: 文件接力已就绪 - 从机做完的文件先交到主机(TCP 17349,加密),下一台从机开工前自动取到本机。目录 C:\Users\Administrator\AppData\Local\cu44\xingyi-depot
+2026-12-21 21:49:14.625 + 1700ms |   [65] 防火墙规则里还没有文件通道端口 17349:在本机输入 /cluster fix 一次(会连 17349 一起放行),否则从机传不了文件。
+2026-12-21 21:49:14.631 +    6ms |   CU 69.0 master: a slave that is running a step and drops out keeps that step for 45 s after the 15 s lost-slave check (it can come back and finish)
+2026-12-21 21:49:14.655 +   24ms |   CU 70.0 master: encrypted relay ON - a slave on ANY network only needs the pair code (no public IP, no port forwarding, no VPN). Direct paths still win when they work.
+2026-12-21 21:49:14.665 +   11ms |   CU 75.0 fast wall: a slave you are looking at sends up to 30 fps, from any network (direct, or through the encrypted relay); nobody looking = the calm preview.   (/cu75, /test75, CU75=off)
+2026-12-21 21:49:15.223 +  557ms |   Web deck: http://127.0.0.1:17341/   page: local file | 1.43 MB | sha f34bb701 | build 89   (/deck = status, /deck open = open again)
+2026-12-21 21:49:15.226 +    4ms |   Link (kept secret, valid until this window closes): http://127.0.0.1:17341/#cu=17341.6d0796856cf5beb8b0b762840288b7eb7f1cb0d3af9c2fbc&pub=https%3A%2F%2Fbizuming1-ui.github.io%2Fxingyi%2F
+2026-12-21 21:49:15.228 +    2ms |   While a task runs, the share-screen browser window is minimised and restored afterwards (CU44_MINIMIZE=off / CU44_RESTORE=off change that).
+2026-12-21 21:49:15.595 +  366ms |   [net] 主机监听 TCP 17346。从机可填：172.20.10.2(lan)
+2026-12-21 21:49:15.605 +   10ms |   [net] 目前只有局域网地址。从机在别的网络时：两台都装 Tailscale / ZeroTier，或在路由器转发 TCP 17346。
+2026-12-21 21:49:15.621 +   16ms |   [net] 跨网络加密中继已开启：从机即使和主机不在同一个网络、没有公网 IP，只填配对码也能连上（直连可用时自动走直连）。
+2026-12-21 21:49:15.688 +   68ms |   CU 43.0 - DeepSeek V4.1 Computer Use + Real-App Reach + Zero Footprint + Unified Perception + Closed Loop + Kaggle Clone Voice (AUTOPAIR, gapless) + Space-Toggle Voice + Fast + Turbo + Precision + 中文语音播报 (ready in 71836 ms; native: cached assembly (29 ms); accel: managed C#; speed: x0.6)
+2026-12-21 21:49:15.715 +   26ms |   Mode: GUARD (deletes outside the work area ask, system + credential locations are refused). Failsafe: move mouse to the top-left corner. Ctrl+C stops.
+2026-12-21 21:49:15.721 +    7ms |   Autopilot: ON - no y/N prompts; a risky verb is allowed only when the task asks for it (CU_AUTO=0 = ask like before)
+2026-12-21 21:49:15.724 +    2ms |   Eyes: no key yet (asked at the first task, or set CU_VLM_KEY)
+2026-12-21 21:49:15.875 +  151ms |   Voice: press SPACE at the prompt and speak. Language: auto. Confirm before running: no.
+2026-12-21 21:49:15.880 +    5ms |   Speech engines (tried in this order): local whisper [python found] > cloud [deepseek key present] > Windows dictation [available]
+2026-12-21 21:49:15.887 +    7ms |   Understanding: pinyin/metaphone lexicon repair + learned corrections + AI repair (deepseek-flash). DSP: managed C# (loads on first use)
+2026-12-21 21:49:15.911 +   24ms |   Speaking: normal | engine: none found (text only): /say setup | rate 1, volume 90 | progress remarks at most 4 per 10 min, 45 s apart
+2026-12-21 21:49:15.926 +   15ms |   /say on|off|quiet|normal|chatty | test | voice [name] | rate -10..10 | volume 0..100 | engine auto|sapi|edge | setup | log
+2026-12-21 21:49:16.061 +  136ms |   Brain: deepseek-flash (DeepSeek V4.1-Flash, 1M context, thinking only when stuck) | Media: no ffmpeg (video / audio need it: winget install -e --id Gyan.FFmpeg)
+2026-12-21 21:49:16.245 +  183ms |   [relay] relay broker connected: test.mosquitto.org:1883
+2026-12-21 21:49:16.249 +    5ms |   [relay] relay broker connected: broker.emqx.io:8883 tls
+2026-12-21 21:51:23.754 +127505ms |   [relay] relay line opened: 347c9a15/f36f50311b74 via test.mosquitto.org:1883
+2026-12-21 21:51:28.992 + 5237ms |   [relay] relay line opened: 347c9a15/cefa133cbf72 via test.mosquitto.org:1883
+2026-12-21 21:51:28.998 +    6ms |   [relay] relay line opened: 347c9a15/66b06dcb94a4 via broker.emqx.io:8883 tls
+2026-12-21 21:51:49.533 +20536ms |   [relay] relay line opened: 347c9a15/350e6892bbf1 via broker.emqx.io:8883 tls
+2026-12-21 21:52:20.205 +30672ms |   [relay] relay line opened: 347c9a15/bf083d16b031 via broker.emqx.io:8883 tls
+2026-12-21 21:52:27.768 + 7563ms |   Mission contract: risk HIGH | send+save+type+open+search | targets 0 | counts 12 | constraints 4  (/mission shows it, CU37=off disables)
+2026-12-21 21:52:27.779 +   11ms |   ! ambiguity: vague reference without an exact target - the agent will ask instead of guessing
+2026-12-21 21:52:27.909 +  129ms | TASK: 先打开浏览器，进入百度，进入嘉立创EDA专业版，新建一个工程，绘制一个简单的电路原理图和PCB，PCB布线的时候用到顶层和底层布线，电路原理图严格按照规范，PCB绘制的时候板框可以更大，元器件之间的布局不要太紧密，走线不要碰到任何元器件，走线只能在元器件外部，不能从元器件内部经过，原理图和PCB都做好后，导出保存到桌面，通过浏览器QQ邮箱发送给bizuming@outlook.com，然后新建一个记事本，输入2026/12/07，命名为bzm，保存在桌面<br/>然后，打开浏览器，进入百度，搜索Deepseek，让ai介绍一下江门；然后再进入抖音，搜索江门，我需要视频时长小于30秒的，点开第10个视频，总结这个视频的内容，然后你根据ai的回复和视频总结帮我制作一个ppt，要求图文并茂，做好ppt后命名为P20240304001bzm，再进入知网，搜索ai，点开第100个内容，总结知网的内容，制作一个work文档，命名为P20240304001BZM，把这两个文件，通过QQ邮箱发送给bizuming@outlook.com，并提醒他记得今晚8点要开会，最后打开桌面上的P20240304001+毕祖铭+基于Kaggle部署的语音克隆+自动化操作系统文件，总结这个文件的所有内容，帮我做一个十分精美内容详细的ppt，要求图文并茂，图片可以在浏览器上找，ppt命名为2026，然后打开这个ppt，全屏展示，从第一页到最后一页，每一页间隔2秒展示这个ppt
+2026-12-21 21:52:27.909 +    1ms | [MISSION CONTRACT v37 - binding; the TASK above stays the source of truth]
+2026-12-21 21:52:27.909 +    0ms | SCOPE: do exactly what the TASK says. No extra side effects: no extra files, messages, settings or windows left changed.
+2026-12-21 21:52:27.909 +    0ms | COUNTS: 一 个工程 | 一 个简单的电 | 一 个记事本 | 10 个视频 | 一 个 | 100 个内容 | 一 个 | 两 个文件 | 一 个十分精美 | 一 页到最后一 | 一 页间隔 | 最后一 (resolve to exact identities in the memo once, then act on those only)
+2026-12-21 21:52:27.910 +    0ms | HARD CONSTRAINTS: 元器件之间的布局不要太紧密 ;; 走线不要碰到任何元器件 ;; 走线只能在元器件外部 ;; 不能从元器件内部经过
+2026-12-21 21:52:27.910 +    0ms | RISK: HIGH - declare budget before the first commit; one commit per verified identity
+2026-12-21 21:52:27.910 +    0ms | DONE ONLY WHEN: 1) the sent item is visible in the sent / chat view with the exact recipient and the exact text  2) Test-Path on the exact path is true and the size is greater than 0 (or the download list shows the file)  3) read the field back (focus: value= or b_read): it equals the requested text BEFORE pressing enter  4) the target window or page is in the foreground and its title / url matches the target  5) the result page / text for the exact query is on screen; quote it in evidence  (verify each against the CURRENT observation; evidence = what you saw)
+2026-12-21 21:52:27.910 +    0ms | IF BLOCKED OR AMBIGUOUS: use ask; never guess a target. KNOWN AMBIGUITY: vague reference without an exact target.
+2026-12-21 21:52:27.994 +   85ms |   [cluster] checking whether this request is worth splitting across the computers ...
+2026-12-21 21:52:28.128 +  133ms |   [83] DeepSeek 正在把长任务整理成编号任务 (7 个片段, 最长等 40 s) ...
+2026-12-21 21:52:29.524 + 1396ms |   [83] DeepSeek 整理: 7 项编号任务,用时 1434 ms - 按编号分派给从机
+2026-12-21 21:52:29.551 +   27ms |   [86] 逐条下发: #1 -> #2 -> #3 -> #4 -> #5 -> #6 -> #7  (每项做完并核对后才发下一项)
+2026-12-21 21:52:29.581 +   30ms |   [87] 同一台电脑: 整条编号任务都交给 SUPER 一项一项做(浏览器、已登录页面、已保存的文件都在这台电脑上)
+2026-12-21 21:52:29.601 +   20ms |   [84] 编号任务单 (7 项):
+2026-12-21 21:52:29.605 +    5ms |     #1 嘉立创EDA工程  ->  SUPER  (可并行)
+2026-12-21 21:52:29.610 +    5ms |     #2 记事本与搜索江门  ->  SUPER  (等 #1 完成)
+2026-12-21 21:52:29.634 +   24ms |     #3 抖音视频总结  ->  SUPER  (等 #2 完成)
+2026-12-21 21:52:29.638 +    4ms |     #4 制作江门PPT  ->  SUPER  (等 #2 #3 完成)
+2026-12-21 21:52:29.643 +    4ms |     #5 知网文档与邮件  ->  SUPER  (等 #4 完成)
+2026-12-21 21:52:29.664 +   22ms |     #6 桌面文件PPT  ->  SUPER  (等 #5 完成)
+2026-12-21 21:52:29.667 +    3ms |     #7 全屏展示PPT  ->  SUPER  (等 #6 完成)
+2026-12-21 21:52:29.749 +   82ms |   [65] 文件接力: 7 个步骤参与,前一步做好的文件会先交到主机,再由下一步所在的从机取走
+2026-12-21 21:52:29.802 +   53ms |   [cluster] plan: 7 steps - 按用户顺序拆成EDA工程、记事本与搜索、抖音视频、PPT制作、知网文档与邮件、桌面文件PPT、全屏展示七个独立任务，后两项依赖前序结果。 | 逐条下发: 上一项做完才发下一项,前面的结果带给下一项 | 同一台电脑: SUPER (桌面状态连续)   [主机只调度,不执行]
+2026-12-21 21:52:29.806 +    4ms |     t1  #1 嘉立创EDA工程   @SUPER
+2026-12-21 21:52:29.810 +    3ms |     t2  #2 记事本与搜索江门   (after t1)   @SUPER
+2026-12-21 21:52:29.812 +    2ms |     t3  #3 抖音视频总结   (after t2)   @SUPER
+2026-12-21 21:52:29.814 +    2ms |     t4  #4 制作江门PPT   (after t2,t3)   @SUPER
+2026-12-21 21:52:29.816 +    2ms |     t5  #5 知网文档与邮件   (after t4)   @SUPER
+2026-12-21 21:52:29.846 +   31ms |     t6  #6 桌面文件PPT   (after t5)   @SUPER
+2026-12-21 21:52:29.849 +    2ms |     t7  #7 全屏展示PPT   (after t6)   @SUPER
+2026-12-21 21:52:31.315 + 1466ms |   [64] 从机 SUPER 开工  +3.5 s
+2026-12-21 21:52:31.341 +   26ms |   [64] [OK] 全部 1 台从机已开工,最慢 +3.5 s (目标 10 s)
+2026-12-21 21:55:51.037 +199696ms |   [cluster] Stop - cancelling the steps on every computer.
+2026-12-21 21:55:51.188 +  151ms |   ===== cluster result: 0/7 steps done in 201.4 s =====
+2026-12-21 21:55:51.199 +   12ms |   [--] #1 嘉立创EDA工程  @SUPER  201.2s  stopped
+2026-12-21 21:55:51.215 +   15ms |   [--] #2 记事本与搜索江门  @  0s  stopped
+2026-12-21 21:55:51.258 +   43ms |   [--] #3 抖音视频总结  @  0s  stopped
+2026-12-21 21:55:51.374 +  117ms |   [--] #4 制作江门PPT  @  0s  stopped
+2026-12-21 21:55:51.380 +    5ms |   [--] #5 知网文档与邮件  @  0s  stopped
+2026-12-21 21:55:51.398 +   19ms |   [--] #6 桌面文件PPT  @  0s  stopped
+2026-12-21 21:55:51.413 +   14ms |   [--] #7 全屏展示PPT  @  0s  stopped
+2026-12-21 21:55:51.417 +    4ms | NOT FINISHED: #1 嘉立创EDA工程: stopped ; #2 记事本与搜索江门: stopped ; #3 抖音视频总结: stopped ; #4 制作江门PPT: stopped ; #5 知网文档与邮件: stopped ; #6 桌面文件PPT: stopped ; #7 全屏展示PPT: stopped
+2026-12-21 21:55:51.635 +  219ms |   [relay] relay line opened: 347c9a15/505ead34cfe6 via test.mosquitto.org:1883
+2026-12-21 21:55:51.646 +   10ms |   [relay] relay line opened: 347c9a15/012e3d167e11 via test.mosquitto.org:1883
+2026-12-21 21:55:51.649 +    4ms |   [relay] relay line opened: 347c9a15/70f25f0d1653 via broker.emqx.io:8883 tls
+2026-12-21 21:55:51.656 +    6ms |   [relay] relay line opened: 347c9a15/9927739911b9 via broker.emqx.io:8883 tls
+2026-12-21 21:55:51.672 +   16ms |   [relay] relay line opened: 347c9a15/1366f3ff868d via broker.emqx.io:8883 tls
