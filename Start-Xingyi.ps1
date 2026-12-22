@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 星驿 Xingyi · CU 95.0 (PCB 板框读回竞态修复：编辑器写入后约 1 秒才刷新图元列表，旧版同一毫秒读回 → 误判板框失败 → 重复画板框 → 首次布线 0 条铜 → 模型兜底 32 步；新版用 create 返回对象 + 轮询确认 + 按 id 删除 + 去重，另补 API 别名与提示词规则；CU95=off 即 CU 94.0) · 上一版 CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
 # 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
@@ -15,6 +15,7 @@
 # 12  画面更流畅：只改默认值——原生屏幕墙主机请求帧率 24→30（CU75_FPS）、从机上限 30→60（CU75_FPS_LIVE），两者都由 75.0 原有的自适应阶梯（按往返时延、抓屏耗时、发送窗口自动降档，预览最多占 2/3 CPU）兜底；网页 build 88（web\index.html）：共享屏幕默认 60 帧 / 最高 8 Mbit/s、拥塞时用“balanced”（原来 maintain-resolution 一拥塞就只剩几帧）；浏览器里保存过的旧设置只在仍是出厂值（30 帧 + 自动码率）时升级一次，改过的不动（CU88=off 或 CU88_FPS=off 关闭；CU75_FPS / CU75_FPS_LIVE 自己设置的值优先）
 # 13  运行日志与流畅调优：控制台每一行（含主机收到的从机进度）写入 %LOCALAPPDATA%\cu44\logs\run-时间.log，带毫秒时间戳；每个动作（CU-DoW）和每次观察（CU-Observe）精确计时；导出文件顶部自动给出性能摘要（模型 p50/p90、缓存命中、动作耗时排行、最慢步骤、失败数、自动建议）；网页面板里的“下载完整运行日志”按钮指向只监听 127.0.0.1 的小服务（随机端口 + 48 位令牌，只读）；/log89 把同一份文件存到桌面。调优：1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台“快速编辑”（在黑窗口点一下鼠标会让所有输出暂停）；API 密钥与配对码在日志里自动打码（CU89=off 关闭；CU89_LOG / CU89_PERF / CU89_TUNE / CU89_PRIO=off 分项关闭；CU89_QUICKEDIT=on 保留鼠标选择）
 # 14  自适应主机（CU 91.0）：没有从机 → 主机自己工作，一个任务做完再做下一个（长任务逐步做，规则不变）；一台以上可用从机 → 主机只分配任务和监控；每个任务开始时决定一次并锁定到结束，从机刚掉线先等 CU91_GRACE 秒；网页面板在没有从机时也能提交任务（CU91=off 关闭）
+# 15  PCB 板框修复（CU 95.0）：板框写入后不再在同一毫秒读回（编辑器约 1 秒后才刷新列表），重复板框自动清理，首次布线直接出铜；EDA 循环里的不存在 API 自动别名、重复导出/验证被提示词规则禁止（CU95=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -14156,6 +14157,250 @@ if ($env:CU94_TEST -eq '1') {
     Write-Host '  CU 94.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # ==== CU 94.0 END ====
+
+# ==== CU 95.0 BEGIN (board outline read-back race fixed) ====
+# CU 95.0：板框读回竞态修复（编辑器写入后约 1 秒才刷新图元列表，CU 92.0 在同一毫秒读回 → 误判“板框失败”→ 重复画 7 个板框 → 首次布线 0 条铜；本层改为用 create 返回对象 + 轮询确认 + 按 id 删除 + 去重，并补 3 个 API 别名与 4 条提示词规则；只追加，引擎与 62.0 – 94.0 各层、集群协议、所有界面文字与命令一个字节没动；任何一步失败 → 保持 94.0；CU95=off 即精确的 94.0）
+$xyL95 = @'
+# CU 95.0 layer - 94.0 deepened, not enlarged: THE BOARD OUTLINE READ-BACK RACE IS GONE, so the PCB gets its copper in the first stage.
+# Engine, 62.0 - 94.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU95=off = exactly 94.0 (nothing below is loaded).
+# What was measured (real run log xingyi-run-solo-20261222-004817.log, task = NE555 LED blinker, 2-layer PCB):
+#   00:50:00  CU79 stage:  H.pcbLayout -> "Layout failed"  -> first router left the board without copper (routed 0, 99 connections open)
+#   00:50:00  CU90 router: "no board outline on layer 11"   (the outline WAS on the board)
+#   00:50:00  CU92 rescue: "polyline/w10: drawn, but the read-back box is empty" x6 attempts, then "lines: Cannot read properties of undefined (reading primitiveId)"
+#   00:50:07  the model's own read: outlineCount = 7  (six duplicate outlines left on layer 11; the model deleted them by hand at 00:50:22)
+#   00:50:01 - 00:51:20  32 model steps instead of ~3: 12 steps on APIs that do not exist, three more exports (10 s each) although the engine exports after DONE.
+# Root cause (reading the CU92 page code and the engine): the editor refreshes its primitive list about 1 s AFTER a write. CU92 created the outline and read it back
+#   in the same millisecond -> empty list -> "failed" -> wipe() used the same stale list, so it deleted nothing -> the next attempt drew another outline ... 7 outlines,
+#   an error from H.pcbLayout, "Layout failed" in the 79.0 stage, and a router that "sees no outline". The outline itself was fine every time.
+# 95.0:
+#   A. H.cu92Outline is replaced (page code appended to the CU92 code): the box is taken from the object that create() returns (no wait), then confirmed by polling the
+#      list for up to 2.5 s; every primitive it creates is remembered by id and deleted by id (never relies on the stale list); duplicates on layer 11 are removed; a
+#      create() that throws or returns nothing but whose outline appears in the list is accepted; a getAll on layer 11 right after a layout / outline write waits (max 3.5 s)
+#      instead of answering "empty" - so the CU79 stage, the CU90 / CU93 routers and the model all see the outline at once.
+#   B. Small aliases inside the editor page for calls the model keeps guessing (they cost 12 steps in the log): eda.pcb_Document.getCurrentPcbInfo / getAllPcbsInfo ->
+#      eda.dmt_Pcb.* (the real home of these methods), eda.sys_FileSystem.openUrl -> eda.sys_Window.open. Only added when the real method exists and the guessed one does not.
+#   C. One rule block in the model prompt: no non-existent APIs, no export / mail inside the EDA loop (the engine exports after DONE), verify once then DONE.
+# Switches: CU95=off (= exactly 94.0) | CU95_OUTLINE=off (old outline code) | CU95_SHIM=off (no aliases) | CU95_RULES=off (no prompt rules).   Commands: /cu95 (status)  /test95 (self-test)
+# Languages, said plainly: PowerShell (wiring) + JavaScript (runs INSIDE the editor page; tested in Node against a fake editor whose list refreshes 1 s after every write).
+
+$script:C95 = @{ On = $true; Ver = '95.0'; Outline = ($env:CU95_OUTLINE -ne 'off'); Shim = ($env:CU95_SHIM -ne 'off'); Rules = ($env:CU95_RULES -ne 'off')
+    Js = ''; ShimJs = ''; Why = ''; Appended = $false; Injected = 0; RulesAdded = $false }
+foreach ($need95 in 'CU-Say', 'CU-Cut', 'EDA-Helpers', 'CUV-ReadTask', 'CU92-InTest') {
+    if (-not (Get-Command $need95 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU95: the function ' + $need95 + ' is missing') }
+}
+if (-not $script:C92 -or -not $script:C92.Js) { throw 'CU95: the CU 92.0 page code is not loaded' }
+$script:C95O = @{ 'EDA-Helpers' = ${function:EDA-Helpers}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+$script:C95B64 = 'KGZ1bmN0aW9uKCl7CmlmKEguX19jdTk1KXtyZXR1cm47fQpILl9fY3U5NT0xOwp2YXIgTU09MzkuMzcwMTsKdmFyIGVtPWZ1bmN0aW9uKGUpe3JldHVybiBT
+dHJpbmcoZSYmZS5tZXNzYWdlfHxlKS5zbGljZSgwLDE0MCk7fTsKdmFyIHJhdz1mdW5jdGlvbihmKXtyZXR1cm4gKGYmJmYuX19vNzYpP2YuX19vNzY6Zjt9
+Owp2YXIgZzE9ZnVuY3Rpb24obyxtKXt0cnl7dmFyIGY9b1snZ2V0U3RhdGVfJyttXTtpZih0eXBlb2YgZj09PSdmdW5jdGlvbicpe3JldHVybiBmLmNhbGwo
+byk7fX1jYXRjaChlKXt9cmV0dXJuIHVuZGVmaW5lZDt9Owp2YXIgTEFZRVI9KHR5cGVvZiBFUENCX0xheWVySWQhPT0ndW5kZWZpbmVkJyYmRVBDQl9MYXll
+cklkJiZFUENCX0xheWVySWQuQk9BUkRfT1VUTElORSk/RVBDQl9MYXllcklkLkJPQVJEX09VVExJTkU6MTE7CnZhciBzbGVlcD1mdW5jdGlvbihtcyl7cmV0
+dXJuIG5ldyBQcm9taXNlKGZ1bmN0aW9uKHIpe3NldFRpbWVvdXQocixtcyk7fSk7fTsKdmFyIFM9Z2xvYmFsVGhpcy5fX2N1OTVTPWdsb2JhbFRoaXMuX19j
+dTk1U3x8e2xhc3Q6MCxtYWRlOltdLGdvbmU6e319Owp2YXIgQVBJUz1bJ3BjYl9QcmltaXRpdmVQb2x5bGluZScsJ3BjYl9QcmltaXRpdmVMaW5lJ107CnZh
+ciBnZXRSYXc9YXN5bmMgZnVuY3Rpb24obmFtZSxsYXllcil7CnZhciBhcGk9ZWRhW25hbWVdO3ZhciBmPWFwaS5nZXRBbGw7CmlmKGYmJmYuX19vcmlnOTUp
+e2Y9Zi5fX29yaWc5NTt9CnJldHVybiAoYXdhaXQgZi5jYWxsKGFwaSwnJyxsYXllcikpfHxbXTt9Owp2YXIgd3JhcEdldD1mdW5jdGlvbihuYW1lKXsKdHJ5
+ewp2YXIgYXBpPWVkYVtuYW1lXTt2YXIgb2c9YXBpJiZhcGkuZ2V0QWxsOwppZih0eXBlb2Ygb2chPT0nZnVuY3Rpb24nfHxvZy5fX285NSl7cmV0dXJuO30K
+dmFyIG5nPWFzeW5jIGZ1bmN0aW9uKCl7CnZhciBhPWFyZ3VtZW50czsKdmFyIHI9YXdhaXQgb2cuYXBwbHkoYXBpLGEpOwp0cnl7CmlmKGFbMV09PT1MQVlF
+UiYmKCFyfHwhci5sZW5ndGgpKXsKdmFyIGxpdmU9Uy5tYWRlLmZpbHRlcihmdW5jdGlvbihtKXtyZXR1cm4gbS5hcGk9PT1uYW1lJiYhUy5nb25lW20uaWRd
+O30pOwppZihEYXRlLm5vdygpLVMubGFzdDwxMjAwMCl7CnZhciBlbmQ9RGF0ZS5ub3coKSszNTAwOwp3aGlsZShEYXRlLm5vdygpPGVuZCl7YXdhaXQgc2xl
+ZXAoMTUwKTtyPWF3YWl0IG9nLmFwcGx5KGFwaSxhKTtpZihyJiZyLmxlbmd0aCl7YnJlYWs7fX0KfQppZigoIXJ8fCFyLmxlbmd0aCkmJmxpdmUubGVuZ3Ro
+KXtyPWxpdmUubWFwKGZ1bmN0aW9uKG0pe3JldHVybiBtLnA7fSk7fQp9Cn1jYXRjaChlKXt9CnJldHVybiByO307Cm5nLl9fbzk1PTE7bmcuX19vcmlnOTU9
+b2c7CmFwaS5nZXRBbGw9bmc7Cn1jYXRjaChlKXt9fTsKd3JhcEdldCgncGNiX1ByaW1pdGl2ZVBvbHlsaW5lJyk7CndyYXBHZXQoJ3BjYl9QcmltaXRpdmVM
+aW5lJyk7CnZhciBudW1zT2Y9ZnVuY3Rpb24ocCl7CnZhciBwZz1nMShwLCdQb2x5Z29uJyk7CnZhciBzcmM9bnVsbDsKaWYocGcmJnR5cGVvZiBwZy5nZXRT
+b3VyY2U9PT0nZnVuY3Rpb24nKXtzcmM9cGcuZ2V0U291cmNlKCk7fWVsc2UgaWYoQXJyYXkuaXNBcnJheShwZykpe3NyYz1wZzt9CnJldHVybiBzcmM/c3Jj
+LmZpbHRlcihmdW5jdGlvbih2KXtyZXR1cm4gdHlwZW9mIHY9PT0nbnVtYmVyJzt9KTpudWxsO307CnZhciBib3hPZj1mdW5jdGlvbihwKXsKdmFyIHgwPTFl
+OSx5MD0xZTkseDE9LTFlOSx5MT0tMWU5LGk7CnRyeXsKdmFyIG51bXM9bnVtc09mKHApOwppZihudW1zKXtmb3IoaT0wO2krMTxudW1zLmxlbmd0aDtpKz0y
+KXt4MD1NYXRoLm1pbih4MCxudW1zW2ldKTt4MT1NYXRoLm1heCh4MSxudW1zW2ldKTt5MD1NYXRoLm1pbih5MCxudW1zW2krMV0pO3kxPU1hdGgubWF4KHkx
+LG51bXNbaSsxXSk7fX0KZWxzZXsKdmFyIHE9W1tnMShwLCdTdGFydFgnKSxnMShwLCdTdGFydFknKV0sW2cxKHAsJ0VuZFgnKSxnMShwLCdFbmRZJyldXTsK
+Zm9yKGk9MDtpPDI7aSsrKXtpZih0eXBlb2YgcVtpXVswXT09PSdudW1iZXInJiZ0eXBlb2YgcVtpXVsxXT09PSdudW1iZXInKXt4MD1NYXRoLm1pbih4MCxx
+W2ldWzBdKTt4MT1NYXRoLm1heCh4MSxxW2ldWzBdKTt5MD1NYXRoLm1pbih5MCxxW2ldWzFdKTt5MT1NYXRoLm1heCh5MSxxW2ldWzFdKTt9fQp9Cn1jYXRj
+aChlKXt9CnJldHVybiAoeDE+eDAmJnkxPnkwKT97eDA6eDAseTA6eTAseDE6eDEseTE6eTF9Om51bGw7fTsKdmFyIHVuaW9uPWZ1bmN0aW9uKGJzKXsKdmFy
+IHgwPTFlOSx5MD0xZTkseDE9LTFlOSx5MT0tMWU5LG49MDsKYnMuZm9yRWFjaChmdW5jdGlvbihiKXtpZihiKXt4MD1NYXRoLm1pbih4MCxiLngwKTt5MD1N
+YXRoLm1pbih5MCxiLnkwKTt4MT1NYXRoLm1heCh4MSxiLngxKTt5MT1NYXRoLm1heCh5MSxiLnkxKTtuKys7fX0pOwpyZXR1cm4gKG4mJngxPngwJiZ5MT55
+MCk/e3gwOngwLHkwOnkwLHgxOngxLHkxOnkxfTpudWxsO307CnZhciByZWFkT3V0bGluZT1hc3luYyBmdW5jdGlvbigpewp2YXIgYixib3hlczsKdHJ5ewp2
+YXIgcGxzPShhd2FpdCBnZXRSYXcoJ3BjYl9QcmltaXRpdmVQb2x5bGluZScsTEFZRVIpKS5maWx0ZXIoZnVuY3Rpb24ocCl7cmV0dXJuICFTLmdvbmVbZzEo
+cCwnUHJpbWl0aXZlSWQnKV07fSk7CmJveGVzPXBscy5tYXAoYm94T2YpO2I9dW5pb24oYm94ZXMpOwppZihiKXtyZXR1cm4ge3gwOmIueDAseTA6Yi55MCx4
+MTpiLngxLHkxOmIueTEsa2luZDoncG9seWxpbmUnLG46cGxzLmxlbmd0aCxpZHM6cGxzLm1hcChmdW5jdGlvbihwKXtyZXR1cm4gZzEocCwnUHJpbWl0aXZl
+SWQnKTt9KX07fQp9Y2F0Y2goZSl7fQp0cnl7CnZhciBscz0oYXdhaXQgZ2V0UmF3KCdwY2JfUHJpbWl0aXZlTGluZScsTEFZRVIpKS5maWx0ZXIoZnVuY3Rp
+b24ocCl7cmV0dXJuICFTLmdvbmVbZzEocCwnUHJpbWl0aXZlSWQnKV07fSk7CmJveGVzPWxzLm1hcChib3hPZik7Yj11bmlvbihib3hlcyk7CmlmKGIpe3Jl
+dHVybiB7eDA6Yi54MCx5MDpiLnkwLHgxOmIueDEseTE6Yi55MSxraW5kOidsaW5lcycsbjpscy5sZW5ndGgsaWRzOmxzLm1hcChmdW5jdGlvbihwKXtyZXR1
+cm4gZzEocCwnUHJpbWl0aXZlSWQnKTt9KX07fQp9Y2F0Y2goZSl7fQpyZXR1cm4gbnVsbDt9Owp2YXIgcmVhZFdhaXQ9YXN5bmMgZnVuY3Rpb24obXMpewp2
+YXIgZW5kPURhdGUubm93KCkrbXM7CmZvcig7Oyl7CnZhciByPWF3YWl0IHJlYWRPdXRsaW5lKCk7CmlmKHIpe3JldHVybiByO30KaWYoRGF0ZS5ub3coKT49
+ZW5kKXtyZXR1cm4gbnVsbDt9CmF3YWl0IHNsZWVwKDE1MCk7fX07CnZhciBwYXJ0c0JveD1hc3luYyBmdW5jdGlvbigpewp2YXIgY3M9YXdhaXQgSC5wY2JQ
+YWRzKCk7CnZhciB4MD0xZTkseTA9MWU5LHgxPS0xZTkseTE9LTFlOSxucD0wLGksazsKZm9yKGk9MDtpPGNzLmxlbmd0aDtpKyspe3ZhciBjPWNzW2ldO3Zh
+ciBweDA9MWU5LHB5MD0xZTkscHgxPS0xZTkscHkxPS0xZTk7CmZvcihrPTA7azxjLnBhZHMubGVuZ3RoO2srKyl7dmFyIHA9Yy5wYWRzW2tdO3B4MD1NYXRo
+Lm1pbihweDAscC54LXAudy8yKTtweTA9TWF0aC5taW4ocHkwLHAueS1wLmgvMik7cHgxPU1hdGgubWF4KHB4MSxwLngrcC53LzIpO3B5MT1NYXRoLm1heChw
+eTEscC55K3AuaC8yKTtucCsrO30KaWYoIShweDE+cHgwKSl7Y29udGludWU7fQp2YXIgYj1jLmJvZHk7CmlmKGImJmlzRmluaXRlKGIueDApJiZiLngxPmIu
+eDAmJmIueTE+Yi55MCYmKGIueDEtYi54MCk8PShweDEtcHgwKSs3MDAmJihiLnkxLWIueTApPD0ocHkxLXB5MCkrNzAwKXtweDA9TWF0aC5taW4ocHgwLGIu
+eDApO3B5MD1NYXRoLm1pbihweTAsYi55MCk7cHgxPU1hdGgubWF4KHB4MSxiLngxKTtweTE9TWF0aC5tYXgocHkxLGIueTEpO30KeDA9TWF0aC5taW4oeDAs
+cHgwKTt5MD1NYXRoLm1pbih5MCxweTApO3gxPU1hdGgubWF4KHgxLHB4MSk7eTE9TWF0aC5tYXgoeTEscHkxKTt9CnJldHVybiB7eDA6eDAseTA6eTAseDE6
+eDEseTE6eTEsbjpjcy5sZW5ndGgscGFkczpucH07fTsKdmFyIGNvdmVycz1mdW5jdGlvbihvbCxwYil7cmV0dXJuICEhb2wmJnBiLngwPj1vbC54MC0xJiZw
+Yi55MD49b2wueTAtMSYmcGIueDE8PW9sLngxKzEmJnBiLnkxPD1vbC55MSsxO307CnZhciBkZWxJZHM9YXN5bmMgZnVuY3Rpb24obmFtZSxpZHMpewppZHM9
+aWRzLmZpbHRlcihmdW5jdGlvbih2LGksYSl7cmV0dXJuICEhdiYmYS5pbmRleE9mKHYpPT09aSYmIVMuZ29uZVt2XTt9KTsKaWYoIWlkcy5sZW5ndGgpe3Jl
+dHVybiAwO30KdmFyIGFwaT1lZGFbbmFtZV07CmF3YWl0IChyYXcoYXBpLmRlbGV0ZSl8fGFwaS5kZWxldGUpLmNhbGwoYXBpLGlkcyk7Cmlkcy5mb3JFYWNo
+KGZ1bmN0aW9uKHYpe1MuZ29uZVt2XT0xO30pOwpTLm1hZGU9Uy5tYWRlLmZpbHRlcihmdW5jdGlvbihtKXtyZXR1cm4gIVMuZ29uZVttLmlkXTt9KTsKcmV0
+dXJuIGlkcy5sZW5ndGg7fTsKdmFyIHdpcGU9YXN5bmMgZnVuY3Rpb24oKXsKdmFyIGdvbmU9MDsKZm9yKHZhciBhPTA7YTxBUElTLmxlbmd0aDthKyspewp0
+cnl7CnZhciBvbGQ9YXdhaXQgZ2V0UmF3KEFQSVNbYV0sTEFZRVIpOwp2YXIgaWRzPW9sZC5tYXAoZnVuY3Rpb24obCl7cmV0dXJuIGcxKGwsJ1ByaW1pdGl2
+ZUlkJyk7fSk7ClMubWFkZS5mb3JFYWNoKGZ1bmN0aW9uKG0pe2lmKG0uYXBpPT09QVBJU1thXSl7aWRzLnB1c2gobS5pZCk7fX0pOwpnb25lKz1hd2FpdCBk
+ZWxJZHMoQVBJU1thXSxpZHMpOwp9Y2F0Y2goZSl7fX0KcmV0dXJuIGdvbmU7fTsKdmFyIGRlZHVwZT1hc3luYyBmdW5jdGlvbihrZWVwSWRzKXsKdmFyIGdv
+bmU9MDsKdHJ5ewp2YXIgcGxzPShhd2FpdCBnZXRSYXcoJ3BjYl9QcmltaXRpdmVQb2x5bGluZScsTEFZRVIpKS5maWx0ZXIoZnVuY3Rpb24ocCl7cmV0dXJu
+ICFTLmdvbmVbZzEocCwnUHJpbWl0aXZlSWQnKV07fSk7CmlmKHBscy5sZW5ndGg+MSl7CnZhciBrZWVwPWtlZXBJZHMuZmlsdGVyKGZ1bmN0aW9uKGspe3Jl
+dHVybiBwbHMuc29tZShmdW5jdGlvbihwKXtyZXR1cm4gZzEocCwnUHJpbWl0aXZlSWQnKT09PWs7fSk7fSlbMF07CmlmKCFrZWVwKXtrZWVwPWcxKHBsc1sw
+XSwnUHJpbWl0aXZlSWQnKTt9CnZhciBleHRyYT1wbHMubWFwKGZ1bmN0aW9uKHApe3JldHVybiBnMShwLCdQcmltaXRpdmVJZCcpO30pLmZpbHRlcihmdW5j
+dGlvbih2KXtyZXR1cm4gdiYmdiE9PWtlZXA7fSk7CmdvbmUrPWF3YWl0IGRlbElkcygncGNiX1ByaW1pdGl2ZVBvbHlsaW5lJyxleHRyYSk7Cn0KfWNhdGNo
+KGUpe30KcmV0dXJuIGdvbmU7fTsKdmFyIHNoYXBlPWZ1bmN0aW9uKGIsZmxpcCl7CnZhciBzPWZsaXA/LTE6MTsKdmFyIHlhPXMqYi55MCx5Yj1zKmIueTE7
+CnJldHVybiBbYi54MCx5YSwnTCcsYi54MSx5YSxiLngxLHliLGIueDAseWIsYi54MCx5YV07fTsKdmFyIG5vdGU9ZnVuY3Rpb24obmFtZSxwKXt2YXIgaWQ9
+ZzEocCwnUHJpbWl0aXZlSWQnKTtpZihpZCl7Uy5tYWRlLnB1c2goe2FwaTpuYW1lLGlkOmlkLHA6cH0pO31yZXR1cm4gaWQ7fTsKSC5jdTkyT3V0bGluZT1h
+c3luYyBmdW5jdGlvbihvKXsKbz1vfHx7fTsKdmFyIFI9e29rOmZhbHNlLGhvdzonJyx0cmllczpbXSxib3g6bnVsbH07CnRyeXsKdmFyIHBiPWF3YWl0IHBh
+cnRzQm94KCk7CmlmKCFwYnx8IXBiLm58fCEocGIueDE+cGIueDApKXtSLmVycm9yPSdubyBjb21wb25lbnRzIG9uIHRoZSBQQ0IgKGltcG9ydCB0aGUgc2No
+ZW1hdGljIGZpcnN0KSc7cmV0dXJuIFI7fQp2YXIgbT1NYXRoLm1heChvLm1hcmdpbnx8MCwyMDApOwp2YXIgYm94PXt4MDpwYi54MC1tLHkwOnBiLnkwLW0s
+eDE6cGIueDErbSx5MTpwYi55MSttfTsKdmFyIFc9KG8ud3x8MCkqTU0sSGg9KG8uaHx8MCkqTU07CmlmKGJveC54MS1ib3gueDA8Vyl7dmFyIGN4PShib3gu
+eDArYm94LngxKS8yO2JveC54MD1jeC1XLzI7Ym94LngxPWN4K1cvMjt9CmlmKGJveC55MS1ib3gueTA8SGgpe3ZhciBjeT0oYm94LnkwK2JveC55MSkvMjti
+b3gueTA9Y3ktSGgvMjtib3gueTE9Y3krSGgvMjt9CnZhciByZWNlbnQ9KERhdGUubm93KCktUy5sYXN0KTwxNTAwMDsKdmFyIGV4PWF3YWl0IHJlYWRXYWl0
+KHJlY2VudD8yNTAwOjE4MDApOwppZihleCYmY292ZXJzKGV4LHBiKSYmIW8uZm9yY2UmJmV4LmtpbmQ9PT0ncG9seWxpbmUnKXsKUi5kZWR1cD1hd2FpdCBk
+ZWR1cGUoZXguaWRzfHxbXSk7ClIub2s9dHJ1ZTtSLmhvdz0na2VwdCc7Ui5ib3g9ZXg7Ui5wYXJ0cz1wYi5uO1MubGFzdD1EYXRlLm5vdygpO3JldHVybiBS
+O30KaWYoZXgpe1IucmVwbGFjZWQ9YXdhaXQgd2lwZSgpO30KYm94LngwPU1hdGgucm91bmQoYm94LngwKjEwKS8xMDtib3gueTA9TWF0aC5yb3VuZChib3gu
+eTAqMTApLzEwO2JveC54MT1NYXRoLnJvdW5kKGJveC54MSoxMCkvMTA7Ym94LnkxPU1hdGgucm91bmQoYm94LnkxKjEwKS8xMDsKdmFyIGNQPXJhdyhlZGEu
+cGNiX1ByaW1pdGl2ZVBvbHlsaW5lLmNyZWF0ZSksY0w9cmF3KGVkYS5wY2JfUHJpbWl0aXZlTGluZS5jcmVhdGUpOwp2YXIgYXR0ZW1wdHM9W1sncG9seWxp
+bmUnLGZhbHNlLDEwXSxbJ3BvbHlsaW5lJyxmYWxzZSw2XSxbJ3BvbHlsaW5lLWFycmF5JyxmYWxzZSwxMF0sWydwb2x5bGluZScsdHJ1ZSwxMF0sWydsaW5l
+cycsZmFsc2UsMTBdLFsnbGluZXMnLHRydWUsMTBdXTsKdmFyIGZpbmlzaD1hc3luYyBmdW5jdGlvbihiYWNrLGhvdyx2aWFDcmVhdGUsbWluZSx0YWcsa2lu
+ZCl7CnZhciBzZWVuPW51bGw7CmlmKHZpYUNyZWF0ZSl7c2Vlbj1hd2FpdCByZWFkV2FpdCgyNTAwKTt9ClIub2s9dHJ1ZTtSLmhvdz1ob3c7Ui5ib3g9YmFj
+aztSLnBhcnRzPXBiLm47ClIuY29uZmlybWVkPXZpYUNyZWF0ZT8oc2VlbiYmY292ZXJzKHNlZW4scGIpPydjcmVhdGUrbGlzdCc6J2NyZWF0ZScpOidsaXN0
+JzsKUi5kZWR1cD1hd2FpdCBkZWR1cGUobWluZS5tYXAoZnVuY3Rpb24oeCl7cmV0dXJuIHguaWQ7fSkpOwppZihraW5kPT09J2xpbmVzJyl7Ui5ub3RlPSdk
+cmF3biBhcyA0IGxpbmVzICh0aGUgNzkuMCBmaXJzdCByb3V0ZXIgcmVhZHMgcG9seWxpbmVzIG9ubHk7IHRoZSB0d28tbGF5ZXIgcm91dGVyIHJlYWRzIGJv
+dGgpJzt9CnRyeXthd2FpdCBlZGEucGNiX0RvY3VtZW50Lnpvb21Ub0JvYXJkT3V0bGluZSgpO31jYXRjaChlMil7fQpTLmxhc3Q9RGF0ZS5ub3coKTsKcmV0
+dXJuIFI7fTsKZm9yKHZhciB0PTA7dDxhdHRlbXB0cy5sZW5ndGg7dCsrKXsKdmFyIGF0PWF0dGVtcHRzW3RdLGZsaXA9YXRbMV0sdGFnPWF0WzBdKyhmbGlw
+PycveS1mbGlwcGVkJzonJykrJy93JythdFsyXTsKdmFyIG1pbmU9W107CnRyeXsKUy5sYXN0PURhdGUubm93KCk7CmlmKGF0WzBdPT09J3BvbHlsaW5lJyl7
+CnZhciBwb2x5PWVkYS5wY2JfTWF0aFBvbHlnb24uY3JlYXRlUG9seWdvbihzaGFwZShib3gsZmxpcCkpOwppZighcG9seSl7dGhyb3cgbmV3IEVycm9yKCdj
+cmVhdGVQb2x5Z29uIHJldHVybmVkIG5vdGhpbmcnKTt9CnZhciBwbD1hd2FpdCBjUC5jYWxsKGVkYS5wY2JfUHJpbWl0aXZlUG9seWxpbmUsJycsTEFZRVIs
+cG9seSxhdFsyXSxmYWxzZSk7CmlmKHBsKXttaW5lLnB1c2goe2FwaToncGNiX1ByaW1pdGl2ZVBvbHlsaW5lJyxwOnBsLGlkOm5vdGUoJ3BjYl9QcmltaXRp
+dmVQb2x5bGluZScscGwpfSk7fX0KZWxzZSBpZihhdFswXT09PSdwb2x5bGluZS1hcnJheScpewp2YXIgcGwyPWF3YWl0IGNQLmNhbGwoZWRhLnBjYl9Qcmlt
+aXRpdmVQb2x5bGluZSwnJyxMQVlFUixzaGFwZShib3gsZmxpcCksYXRbMl0sZmFsc2UpOwppZihwbDIpe21pbmUucHVzaCh7YXBpOidwY2JfUHJpbWl0aXZl
+UG9seWxpbmUnLHA6cGwyLGlkOm5vdGUoJ3BjYl9QcmltaXRpdmVQb2x5bGluZScscGwyKX0pO319CmVsc2V7CnZhciBzPWZsaXA/LTE6MSxwdHM9W1tib3gu
+eDAscypib3gueTBdLFtib3gueDEscypib3gueTBdLFtib3gueDEscypib3gueTFdLFtib3gueDAscypib3gueTFdLFtib3gueDAscypib3gueTBdXSxtYWRl
+PTA7CmZvcih2YXIgaT0wO2k8NDtpKyspewp2YXIgbG49YXdhaXQgY0wuY2FsbChlZGEucGNiX1ByaW1pdGl2ZUxpbmUsJycsTEFZRVIscHRzW2ldWzBdLHB0
+c1tpXVsxXSxwdHNbaSsxXVswXSxwdHNbaSsxXVsxXSxhdFsyXSxmYWxzZSk7CmlmKGxuKXttYWRlKys7bWluZS5wdXNoKHthcGk6J3BjYl9QcmltaXRpdmVM
+aW5lJyxwOmxuLGlkOm5vdGUoJ3BjYl9QcmltaXRpdmVMaW5lJyxsbil9KTt9fQppZihtYWRlIT09NCl7dGhyb3cgbmV3IEVycm9yKCdvbmx5ICcrbWFkZSsn
+IG9mIDQgbGluZXMgd2VyZSBtYWRlJyk7fX0KUy5sYXN0PURhdGUubm93KCk7CnZhciBkaXJlY3Q9dW5pb24obWluZS5tYXAoZnVuY3Rpb24oeCl7cmV0dXJu
+IGJveE9mKHgucCk7fSkpOwp2YXIgdmlhQ3JlYXRlPSEhKGRpcmVjdCYmY292ZXJzKGRpcmVjdCxwYikpOwp2YXIgYmFjaz12aWFDcmVhdGU/ZGlyZWN0OmF3
+YWl0IHJlYWRXYWl0KDI1MDApOwppZihiYWNrJiZjb3ZlcnMoYmFjayxwYikpe3JldHVybiBhd2FpdCBmaW5pc2goYmFjayx0YWcsdmlhQ3JlYXRlLG1pbmUs
+dGFnLGF0WzBdKTt9ClIudHJpZXMucHVzaCh0YWcrJzogZHJhd24sIGJ1dCB0aGUgYm94ICcrKGJhY2s/W2JhY2sueDAsYmFjay55MCxiYWNrLngxLGJhY2su
+eTFdLm1hcChNYXRoLnJvdW5kKS5qb2luKCcsJyk6J2lzIGVtcHR5JykrJyBkb2VzIG5vdCBob2xkIHRoZSBwYXJ0cycpOwphd2FpdCBkZWxJZHMoJ3BjYl9Q
+cmltaXRpdmVQb2x5bGluZScsbWluZS5maWx0ZXIoZnVuY3Rpb24oeCl7cmV0dXJuIHguYXBpPT09J3BjYl9QcmltaXRpdmVQb2x5bGluZSc7fSkubWFwKGZ1
+bmN0aW9uKHgpe3JldHVybiB4LmlkO30pKTsKYXdhaXQgZGVsSWRzKCdwY2JfUHJpbWl0aXZlTGluZScsbWluZS5maWx0ZXIoZnVuY3Rpb24oeCl7cmV0dXJu
+IHguYXBpPT09J3BjYl9QcmltaXRpdmVMaW5lJzt9KS5tYXAoZnVuY3Rpb24oeCl7cmV0dXJuIHguaWQ7fSkpOwphd2FpdCB3aXBlKCk7Cn1jYXRjaChlKXsK
+Ui50cmllcy5wdXNoKHRhZysnOiAnK2VtKGUpKTsKdmFyIGxhdGU9bnVsbDsKdHJ5e2lmKGF0WzBdIT09J2xpbmVzJyl7bGF0ZT1hd2FpdCByZWFkV2FpdCgy
+NTAwKTt9fWNhdGNoKGU0KXt9CmlmKGxhdGUmJmxhdGUua2luZD09PSdwb2x5bGluZScmJmNvdmVycyhsYXRlLHBiKSl7Ui50cmllcy5wdXNoKHRhZysnOiB0
+aGUgZWRpdG9yIHRocmV3IGJ1dCB0aGUgb3V0bGluZSBpcyBvbiB0aGUgYm9hcmQgLSBhY2NlcHRlZCcpO3JldHVybiBhd2FpdCBmaW5pc2gobGF0ZSx0YWcr
+Jy9sYXRlJyxmYWxzZSxtaW5lLHRhZyxhdFswXSk7fQp0cnl7YXdhaXQgZGVsSWRzKCdwY2JfUHJpbWl0aXZlUG9seWxpbmUnLG1pbmUuZmlsdGVyKGZ1bmN0
+aW9uKHgpe3JldHVybiB4LmFwaT09PSdwY2JfUHJpbWl0aXZlUG9seWxpbmUnO30pLm1hcChmdW5jdGlvbih4KXtyZXR1cm4geC5pZDt9KSk7YXdhaXQgZGVs
+SWRzKCdwY2JfUHJpbWl0aXZlTGluZScsbWluZS5maWx0ZXIoZnVuY3Rpb24oeCl7cmV0dXJuIHguYXBpPT09J3BjYl9QcmltaXRpdmVMaW5lJzt9KS5tYXAo
+ZnVuY3Rpb24oeCl7cmV0dXJuIHguaWQ7fSkpO31jYXRjaChlMyl7fQphd2FpdCB3aXBlKCk7fQp9ClIuZXJyb3I9J3RoZSBlZGl0b3IgcmVmdXNlZCBldmVy
+eSB3YXkgb2YgZHJhd2luZyB0aGUgb3V0bGluZTogJytSLnRyaWVzLnNsaWNlKC0zKS5qb2luKCcgfCAnKTsKcmV0dXJuIFI7Cn1jYXRjaChlKXtSLmVycm9y
+PWVtKGUpO3JldHVybiBSO319Owp2YXIgb0w9SC5wY2JMYXlvdXQ7CmlmKHR5cGVvZiBvTD09PSdmdW5jdGlvbicmJiFvTC5fX285NSl7CnZhciBuTD1hc3lu
+YyBmdW5jdGlvbigpewp2YXIgcj1hd2FpdCBvTC5hcHBseSh0aGlzLGFyZ3VtZW50cyk7ClMubGFzdD1EYXRlLm5vdygpOwpyZXR1cm4gcjt9OwpuTC5fX285
+NT0xOwpILnBjYkxheW91dD1uTDt9Cn0pKCk7Cg=='
+$script:C95SB64 = 'OyhmdW5jdGlvbigpe3RyeXsKdmFyIGFsPWZ1bmN0aW9uKHQsbixzLG0pe2lmKHQmJnMmJnR5cGVvZiBzW21dPT09J2Z1bmN0aW9uJyYmdHlwZW9mIHRbbl0h
+PT0nZnVuY3Rpb24nKXt0W25dPWZ1bmN0aW9uKCl7cmV0dXJuIHNbbV0uYXBwbHkocyxhcmd1bWVudHMpO307fX07CmFsKGVkYS5wY2JfRG9jdW1lbnQsJ2dl
+dEN1cnJlbnRQY2JJbmZvJyxlZGEuZG10X1BjYiwnZ2V0Q3VycmVudFBjYkluZm8nKTsKYWwoZWRhLnBjYl9Eb2N1bWVudCwnZ2V0QWxsUGNic0luZm8nLGVk
+YS5kbXRfUGNiLCdnZXRBbGxQY2JzSW5mbycpOwphbChlZGEuc3lzX0ZpbGVTeXN0ZW0sJ29wZW5VcmwnLGVkYS5zeXNfV2luZG93LCdvcGVuJyk7Cn1jYXRj
+aChlKXt9fSkoKTsK'
+try {
+    $script:C95.Js = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($script:C95B64 -replace '\s', '')))
+    $script:C95.ShimJs = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($script:C95SB64 -replace '\s', '')))
+    if ($script:C95.Js -notmatch 'H\.cu92Outline=async' -or $script:C95.Js -notmatch 'H\.__cu95' -or $script:C95.Js -match '[$`]') { $script:C95.Js = ''; $script:C95.Why = 'page code damaged' }
+    if ($script:C95.ShimJs -notmatch 'getCurrentPcbInfo' -or $script:C95.ShimJs -match '[$`]') { $script:C95.ShimJs = '' }
+} catch { $script:C95.Js = ''; $script:C95.ShimJs = ''; $script:C95.Why = $_.Exception.Message }
+# A: the outline code goes behind the CU92 page code (the CU92 wrapper injects it in front of every layout / rescue call; H.cu92Outline is looked up by name at call time)
+if ($script:C95.Outline -and $script:C95.Js -and -not $script:C92.Js.Contains('H.__cu95')) {
+    $script:C92.Js = $script:C92.Js + "`n" + $script:C95.Js
+    $script:C95.Appended = $true
+}
+# C: prompt rules
+$rule95 = "`n`nCU 95.0 RULES: (1) These calls do NOT exist, never write them: eda.pcb_Document.getCurrentPcbInfo, eda.pcb_Document.getAllPcbsInfo (use eda.dmt_Pcb.getCurrentPcbInfo() / eda.dmt_Pcb.getAllPcbsInfo()), eda.sys_FileSystem.openUrl and every other desktop-only sys_FileSystem call (the web editor answers: not a client environment). (2) Never export files, never open a mail page and never send mail inside the EDA loop: when you answer DONE the engine itself exports the project file, schematic PDF, Gerber, PCB PDF and BOM to the Desktop (when the request says export / save to Desktop) and hands the mail part to the main engine. (3) Check the board ONCE with H.p52Check; when it returns tracks > 0, no open nets and drcPass true, answer DONE at once - do not read the project info again and again. (4) The editor needs about 1 s to refresh its primitive list after a write: an outline that is not listed yet is NOT missing. Re-read once after 2 s. Never draw a second outline by hand; H.cu92Outline({}) is safe to call again, it keeps one outline and removes duplicates."
+if ($script:C95.Rules -and $script:C46Sys -is [string] -and -not $script:C46Sys.Contains('CU 95.0 RULES')) { $script:C46Sys = $script:C46Sys + $rule95; $script:C95.RulesAdded = $true }
+
+function CU95-InTest { try { foreach ($f in (Get-PSCallStack)) { if ($f.FunctionName -match 'SelfTest' -and $f.FunctionName -ne 'CU95-SelfTest') { return $true } } } catch { }; return $false }
+
+# B: the aliases ride in front of every EDA call (the code itself stays last, exactly like the CU92 injection)
+function EDA-Helpers([string]$code) {
+    $base = & $script:C95O['EDA-Helpers'] $code
+    $z = $script:C95
+    try {
+        if (-not $z.On -or -not $z.Shim -or -not $z.ShimJs) { return $base }
+        if (CU95-InTest) { return $base }
+        if ((Get-Command CU76-InOtherTest -CommandType Function -ErrorAction SilentlyContinue) -and (CU76-InOtherTest)) { return $base }
+        if (CU92-InTest) { return $base }
+        if (-not $base.EndsWith($code, [StringComparison]::Ordinal)) { return $base }
+        $head = $base.Substring(0, $base.Length - $code.Length)
+        if ($head.Contains('al(eda.pcb_Document,')) { return $base }
+        $z.Injected++
+        return ($head + "`n" + $z.ShimJs + "`n" + $code)
+    } catch { return $base }
+}
+
+function CU95-Status {
+    $z = $script:C95
+    CU-Say ('  CU 95.0 outline fix: ' + $(if ($z.On) { 'on' } else { 'off' }) + ' | outline page code ' + $(if ($z.Appended) { 'appended to the CU92 code (' + [string]$z.Js.Length + ' chars)' } elseif (-not $z.Outline) { 'off (CU95_OUTLINE=off)' } else { 'NOT loaded (' + $z.Why + ')' })) 'Cyan'
+    CU-Say ('    API aliases: ' + $(if ($z.Shim -and $z.ShimJs) { 'on (injected ' + $z.Injected + ' times)' } else { 'off' }) + ' | prompt rules: ' + $(if ($z.RulesAdded) { 'on' } elseif ($z.Rules) { 'already present' } else { 'off' })) 'Cyan'
+    CU-Say '  commands: /cu95   /test95     off: CU95=off (= 94.0)   CU95_OUTLINE=off   CU95_SHIM=off   CU95_RULES=off' 'DarkGray'
+}
+
+function CU95-SelfTest {
+    $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { CU-Say $m $c } catch { Write-Host $m } }
+    $t = { param($name, $ok, $info) if ($ok) { $tally.Ok++; & $sayR ('  PASS  ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $name + $(if ($info) { '  [' + $info + ']' } else { '' })) 'Red' } }
+    & $sayR 'CU 95.0 self-test (outline race fix: page code, aliases, prompt rules, wrapper order; no editor, no browser, no internet)' 'Cyan'
+    $z = $script:C95
+    $saveO = $script:C95O['EDA-Helpers']; $saveShim = $z.Shim; $saveOn = $z.On
+    try {
+        & $t 'page code decoded: new outline, race-proof, no dollar sign / back-tick' ($z.Js.Length -gt 3000 -and $z.Js -match 'H\.cu92Outline=async' -and $z.Js -match 'readWait' -and $z.Js -notmatch '[$`]')
+        & $t 'page code is appended behind the CU92 code (or CU95_OUTLINE=off)' ((-not $z.Outline) -or ($script:C92.Js.Contains('H.__cu95') -and $script:C92.Js.IndexOf('H.cu92Outline=async') -lt $script:C92.Js.LastIndexOf('H.cu92Outline=async')))
+        & $t 'page code keeps the old attempt order, the 4-line fallback and the 1 s list lag logic' ($z.Js -match "\['polyline',false,10\]" -and $z.Js -match "\['lines',true,10\]" -and $z.Js -match 'S\.gone' -and $z.Js -match 'getRaw')
+        & $t 'aliases: only for methods that really live in dmt_Pcb / sys_Window' ($z.ShimJs -match "al\(eda\.pcb_Document,'getCurrentPcbInfo',eda\.dmt_Pcb" -and $z.ShimJs -match "al\(eda\.sys_FileSystem,'openUrl',eda\.sys_Window,'open'\)" -and $z.ShimJs -match "typeof t\[n\]!=='function'")
+        & $t 'prompt rules present exactly once' ((-not $z.Rules) -or (([regex]::Matches([string]$script:C46Sys, 'CU 95\.0 RULES')).Count -eq 1))
+        $script:C95O['EDA-Helpers'] = { param([string]$c) return ('HEAD;' + "`n" + $c) }
+        $z.Shim = $true; $z.On = $true
+        $a = EDA-Helpers 'return await H.p52Check({});'
+        & $t 'wrapper: aliases in front, the code stays LAST and unchanged' ($a.EndsWith('return await H.p52Check({});') -and $a.StartsWith('HEAD;') -and $a.Contains('al(eda.pcb_Document,'))
+        $script:C95O['EDA-Helpers'] = { param([string]$c) return ('HEAD;' + "`n" + $script:C95.ShimJs + "`n" + $c) }
+        $b = EDA-Helpers 'x();'
+        & $t 'wrapper: never injected twice' (([regex]::Matches($b, 'al\(eda\.pcb_Document,')).Count -eq ([regex]::Matches($z.ShimJs, 'al\(eda\.pcb_Document,')).Count)
+        $script:C95O['EDA-Helpers'] = { param([string]$c) return 'no code at the end' }
+        $c = EDA-Helpers 'abc'
+        & $t 'wrapper: a base text that does not end with the code is returned as it is' ($c -ceq 'no code at the end')
+        $script:C95O['EDA-Helpers'] = { param([string]$c) return ('HEAD;' + "`n" + $c) }
+        $z.Shim = $false; $d = EDA-Helpers 'q();'
+        & $t 'switch: CU95_SHIM=off returns the 94.0 text' ($d -ceq ('HEAD;' + "`n" + 'q();'))
+        $z.Shim = $true; $z.On = $false; $e = EDA-Helpers 'q();'
+        & $t 'switch: layer off returns the 94.0 text' ($e -ceq ('HEAD;' + "`n" + 'q();'))
+    } finally { $script:C95O['EDA-Helpers'] = $saveO; $z.Shim = $saveShim; $z.On = $saveOn }
+    & $sayR ('CU 95.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(cu94|test94) cu94|test94   (this loop adds /(cu95|test95)  cu95|test95)
+    while ($true) {
+        $line = & $script:C95O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu95|test95)(\s|$)') {
+            try { if ($line -match '^/test95') { [void](CU95-SelfTest) } else { CU95-Status } } catch { CU-Say ('  cu95: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 95.0 outline fix: ' + $(if ($script:C95.On) { 'on - the board outline is no longer read back in the same millisecond it is written (the log lost the whole first routing stage to that); the PCB gets its copper in the first stage' } else { 'off' }) + '  (/cu95, /test95, CU95=off = 94.0)') -ForegroundColor Cyan
+'@
+if ($env:CU95 -ne 'off' -and (Get-Command EDA-Helpers -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CUV-ReadTask -CommandType Function -ErrorAction SilentlyContinue) -and $script:C92 -and $script:C92.Js) {
+    try { . ([scriptblock]::Create($xyL95.Replace("`r`n", "`n"))) }
+    catch { if ($script:C95) { $script:C95.On = $false }; Write-Host ('  CU 95.0 层没有启用，已退回 94.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+if ($env:CU95_TEST -eq '1') {
+    if ($script:C95 -and $script:C95.On -and (Get-Command CU95-SelfTest -ErrorAction SilentlyContinue)) { $xyOk95 = @(CU95-SelfTest)[-1]; exit $(if ($xyOk95) { 0 } else { 1 }) }
+    Write-Host '  CU 95.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# ==== CU 95.0 END ====
 
 # 启动器自己的“这是一台正在运行的主机”检查：只看角色与调度器，不看当前有没有从机（91.0 之后 CU58-Active 随从机数量实时变化）
 function XY91-MasterRole {
