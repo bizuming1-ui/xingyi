@@ -7578,7 +7578,7 @@ function EDA-PcbStage76($plan) {
 }
 # the self-tests of the other layers (and the engine's own) check THEIR stage; while one of them runs this layer is a pass-through (same rule the engine's 52 layer uses)
 function CU76-InOtherTest {
-    try { foreach ($f in @(Get-PSCallStack)) { $n = [string]$f.FunctionName; if ($n -ne 'CU76-SelfTest' -and $n -match 'SelfTest|TestAgent|TestHooks') { return $true } } } catch { }
+    try { foreach ($f in @(Get-PSCallStack)) { $n = [string]$f.FunctionName; if ($n -ne 'CU76-SelfTest' -and $n -notmatch '^CU9[25]-SelfTest$' -and $n -match 'SelfTest|TestAgent|TestHooks') { return $true } } } catch { }
     return $false
 }
 function EDA-PcbStage($plan) {
