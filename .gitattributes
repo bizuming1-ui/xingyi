@@ -1,0 +1,9 @@
+# 星驿 Xingyi · 换行保护
+# 这几个文件的“字节”本身就是协议：引擎安装器要对内容做 SHA-256 校验，引导器要对 git blob SHA-1 做逐字节对照。
+# 在 Windows 上用 git clone（core.autocrlf=true）时，Git 会把它们改成 CRLF，字节就变了。
+# -text = 任何时候都不做换行转换，工作区里的字节 = 仓库里的字节。
+# （只影响以后的检出；GitHub 上已有文件的内容一个字节不变。）
+*.ps1 -text
+computer\ use -text
+web/index.html -text
+cu45/dist/computer\ use -text
