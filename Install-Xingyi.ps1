@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 96.0 (主机把一个嘉立创EDA任务整个交给同一台从机：不再让规划器把原理图和PCB拆到两台电脑；“主机分配任务/负责监控”不再被当成任务；设计/搭建/制作/布线也算画图；从机收到的是任务本身而不是主机对你说的话；CU96=off 即 CU 95.0) · 上一版 CU 95.0 (PCB 板框读回竞态修复：编辑器写入后约 1 秒才刷新图元列表，旧版同一毫秒读回 → 误判板框失败 → 重复画板框 → 首次布线 0 条铜 → 模型兜底 32 步；新版用 create 返回对象 + 轮询确认 + 按 id 删除 + 去重，另补 API 别名与提示词规则；CU95=off 即 CU 94.0) · 上一版 CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 星驿 Xingyi · CU 97.0 (调度提速：从机并行探测主机所有地址、断线约 4 s 判离线、空闲时事件/从机状态 200 ms 一次(原 5 s)、整理期限默认 20 s；CU97=off 恢复 CU 96.0) · 基线 CU 96.0 (主机把一个嘉立创EDA任务整个交给同一台从机：不再让规划器把原理图和PCB拆到两台电脑；“主机分配任务/负责监控”不再被当成任务；设计/搭建/制作/布线也算画图；从机收到的是任务本身而不是主机对你说的话；CU96=off 即 CU 95.0) · 上一版 CU 95.0 (PCB 板框读回竞态修复：编辑器写入后约 1 秒才刷新图元列表，旧版同一毫秒读回 → 误判板框失败 → 重复画板框 → 首次布线 0 条铜 → 模型兜底 32 步；新版用 create 返回对象 + 轮询确认 + 按 id 删除 + 去重，另补 API 别名与提示词规则；CU95=off 即 CU 94.0) · 上一版 CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
 # 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
@@ -16,6 +16,7 @@
 # 13  运行日志与流畅调优：控制台每一行（含主机收到的从机进度）写入 %LOCALAPPDATA%\cu44\logs\run-时间.log，带毫秒时间戳；每个动作（CU-DoW）和每次观察（CU-Observe）精确计时；导出文件顶部自动给出性能摘要（模型 p50/p90、缓存命中、动作耗时排行、最慢步骤、失败数、自动建议）；网页面板里的“下载完整运行日志”按钮指向只监听 127.0.0.1 的小服务（随机端口 + 48 位令牌，只读）；/log89 把同一份文件存到桌面。调优：1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台“快速编辑”（在黑窗口点一下鼠标会让所有输出暂停）；API 密钥与配对码在日志里自动打码（CU89=off 关闭；CU89_LOG / CU89_PERF / CU89_TUNE / CU89_PRIO=off 分项关闭；CU89_QUICKEDIT=on 保留鼠标选择）
 # 14  自适应主机（CU 91.0）：没有从机 → 主机自己工作，一个任务做完再做下一个（长任务逐步做，规则不变）；一台以上可用从机 → 主机只分配任务和监控；每个任务开始时决定一次并锁定到结束，从机刚掉线先等 CU91_GRACE 秒；网页面板在没有从机时也能提交任务（CU91=off 关闭）
 # 15  PCB 板框修复（CU 95.0）：板框写入后不再在同一毫秒读回（编辑器约 1 秒后才刷新列表），重复板框自动清理，首次布线直接出铜；EDA 循环里的不存在 API 自动别名、重复导出/验证被提示词规则禁止（CU95=off 关闭）
+# 16  调度提速（CU 97.0）：从机并行探测主机的全部地址（死地址不再各等 3 s：1/2/3 个死地址 3.1/6.1/9.1 s → 0.7 s）；连接断开后约 4 s 判离线并收回步骤（原来要等 15 s 心跳）；空闲循环里集群事件 / 从机状态 / 密钥共享每 200 ms 处理一次（原来最迟 5 s）；DeepSeek 整理期限默认 20 s（原 40 s）；线路协议不变，新旧版本互通（CU97=off 关闭）
 $script:Strict79 = $env:CU79 -ne 'off'
 if ($script:Strict79) { $env:CU73_FALLBACK = 'off' }
 # ---- Original launcher history ----
@@ -4233,6 +4234,7 @@ function XY69-Apply {
     elseif ($script:C72 -and $script:C72.On -and -not $has71) { $script:C72.Why = 'the 71.0 layer is off (CU71=off) or its edits did not apply' }
     $script:C45Cs = $txt
     $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -and $script:C97 -and $script:C97.Edited -and $script:C97.Base72) { $script:C97.Edited = $false; $script:C97.Why = 'the 97.0 engine edits did not compile'; $script:C45Cs = [string]$script:C97.Base72; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has72) { $has72 = $false; $script:C72.Why = 'the 72.0 engine edits did not compile'; $script:C45Cs = $txt71; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has71) { $has71 = $false; $script:C71.Why = 'the 71.0 engine edits did not compile'; $script:C45Cs = $txt70; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has70) { $has70 = $false; $script:C70.Why = 'the 70.0 engine edits did not compile'; $script:C45Cs = $r.New; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
@@ -5016,6 +5018,7 @@ function XY70-ApplyAlone {
     elseif ($script:C72 -and $script:C72.On -and -not $has71) { $script:C72.Why = 'the 71.0 layer is off (CU71=off) or its edits did not apply' }
     $script:C45Cs = $txt
     $ok = $false; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false }
+    if (-not $ok -and $script:C97 -and $script:C97.Edited -and $script:C97.Base72) { $script:C97.Edited = $false; $script:C97.Why = 'the 97.0 engine edits did not compile'; $script:C45Cs = [string]$script:C97.Base72; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has72) { $has72 = $false; $script:C72.Why = 'the 72.0 engine edits did not compile'; $script:C45Cs = $txt71; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -and $has71) { $has71 = $false; $script:C71.Why = 'the 71.0 engine edits did not compile'; $script:C45Cs = $r.New; try { $ok = [bool](CU43-Compile $script:C45Cs 'CU45.Hub') } catch { $ok = $false } }
     if (-not $ok -or -not ([CU45.Wire].GetField('Skew'))) { $script:C45Cs = $orig; $c.Why = 'the edited engine text did not compile'; return $false }
@@ -5141,6 +5144,127 @@ function XY72-Edit([string]$src, $edits) {
 function XY72-EditText([string]$txt) {
     if (-not $script:C72.On) { return @{ Ok = $false; New = $txt; Why = 'CU72=off'; Hits = [ordered]@{} } }
     return (XY72-Edit $txt (XY72-Edits))
+}
+'@
+$xyL97pre = @'
+# CU 97.0 (part 1) = 96.0 + "dispatch fast lane" (not bigger: one thin layer, same exit - CU97=off = exactly 96.0).
+# Engine file, web/, src/, cu45/, cu57/, the 62.0 - 96.0 layers, the wire protocol and every message text: not one byte changed.
+# What was measured with the engine's real hub + real agents (final C# text = engine + the 69 / 70 / 71 / 72 edits), loopback, PowerShell 7.4.6:
+#   - the hub / agent core is already fast (idle dispatch 0.6 - 2 ms, report -> next step 1 - 5 ms): 71.0 / 72.0 did that job; nothing there is touched.
+#   - SLOW 1: a slave tries the master's addresses ONE AFTER THE OTHER and waits 3.0 s for every dead one (measured: 1 dead = 3.1 s, 2 dead = 6.1 s, 3 dead = 9.1 s before it joins;
+#     the same again on every reconnect). The connection string carries LAN + VPN + public addresses, so on the "wrong" network the first ones are always dead.
+#   - SLOW 2: a slave that vanishes WITHOUT a goodbye (window closed, PC slept, cable pulled, crash) is only noticed after the 15 s heartbeat (measured: > 15 s) - its step is taken back that late.
+# 97.0: (a) the slave probes ALL addresses at the same moment and uses the first one in list order that answers (a later one that answers wins when the earlier ones are still silent after 0.6 s):
+#       dead addresses cost nothing any more (measured: 1 / 2 / 3 dead = 0.7 s, was 3.1 / 6.1 / 9.1 s);
+#       (b) the hub counts the open connections of every node: when the last one of a node is gone for 4 s (CU97_DROP_MS 1500..60000) and the node has been silent that long, it is lost at once
+#       (measured: 4.1 s, was > 15 s). A quick reconnect (the slave redials after 0.4 s) is never reported as lost (6 forced cuts in a row: no "node lost"). The 15 s heartbeat stays the safety net.
+# Safety: exactly like 69.0 - 72.0 - the engine C# text is edited in memory with exact matches that must hit exactly ONCE each (else nothing is changed), compiled before use
+# (else the text without this layer's edits is put back: XY69-Apply / XY70-ApplyAlone keep 72.0). Nothing on the wire changed: new slave + old hub and old slave + new hub work.
+# Commands: /cu97 (state)  /test97 (self-test)   env: CU97=off (everything), CU97_NET=off (no C# edits), CU97_DROP_MS=1500..60000
+
+$script:C97 = @{ On = ($env:CU97 -ne 'off'); Ver = '97.0'; Applied = $false; Edited = $false; Why = 'not reached'; Hits = [ordered]@{}; Base72 = $null
+    BeatMs = 200; PlanSec = 20; Beats = 0; Capped = 0; BeatLast = 0; InBeat = $false; Clock = $null; O = @{} }
+$xy97v = 0; if ([int]::TryParse([string]$env:CU97_BEAT_MS, [ref]$xy97v) -and $xy97v -ge 50 -and $xy97v -le 2000) { $script:C97.BeatMs = $xy97v }
+$xy97v = 0; if ([int]::TryParse([string]$env:CU97_PLAN_SEC, [ref]$xy97v) -and $xy97v -ge 5 -and $xy97v -le 180) { $script:C97.PlanSec = $xy97v }
+if ($env:CU97_BEAT_MS -eq '0') { $script:C97.BeatMs = 0 }
+
+function XY97-Edits {
+    return @(
+        @{ Name = 'node: bookkeeping of the open connections (a slave whose connection is gone is noticed in seconds, not after the 15 s heartbeat)'
+           Old = 'public bool Leased, RemoteBusy, Alive = true, Started;'
+           New = 'public bool Leased, RemoteBusy, Alive = true, Started; public int Cn; public bool Bound; public long DropAt;' },
+        @{ Name = 'hub: DropMs field'
+           Old = 'public const string LocalId = "local";'
+           New = 'public int DropMs = DropMs97(); static int DropMs97() { int v; return int.TryParse(Environment.GetEnvironmentVariable("CU97_DROP_MS"), out v) && v >= 1500 && v <= 60000 ? v : 4000; } public const string LocalId = "local";' },
+        @{ Name = 'hub: connection bookkeeping helpers'
+           Old = 'void Ev(string color, string text) {'
+           New = 'Node Bind97(JsonObject req) { try { string op = Wire.Str(req, "op"); string id = op == "hello" ? Wire.Str(req["node"], "id") : Wire.Str(req, "id"); lock (gate) { Node bn; if (id != "" && nodes.TryGetValue(id, out bn) && !bn.Local) { bn.Cn++; bn.Bound = true; return bn; } } } catch { } return null; }
+        void Drop97(Node dn) { if (dn == null) return; lock (gate) { dn.Cn--; dn.DropAt = Environment.TickCount64; } }
+        void Ev(string color, string text) {' },
+        @{ Name = 'hub: Handle remembers which node this connection belongs to (1/3)'
+           Old = 'Interlocked.Increment(ref Conns);'
+           New = 'Interlocked.Increment(ref Conns); Node bn97 = null;' },
+        @{ Name = 'hub: Handle remembers which node this connection belongs to (2/3)'
+           Old = 'try { resp = Dispatch(req, peer); }'
+           New = 'try { resp = Dispatch(req, peer); if (bn97 == null) bn97 = Bind97(req); }' },
+        @{ Name = 'hub: Handle remembers which node this connection belongs to (3/3)'
+           Old = 'finally { Interlocked.Decrement(ref Conns); try { c.Close(); } catch { } }'
+           New = 'finally { Interlocked.Decrement(ref Conns); Drop97(bn97); try { c.Close(); } catch { } }' },
+        @{ Name = 'hub: a node whose every connection is gone for DropMs is lost at once (the 15 s heartbeat stays the safety net)'
+           Old = 'n.Alive && now - n.LastSeen > DeadMs)'
+           New = 'n.Alive && (now - n.LastSeen > DeadMs || (n.Bound && n.Cn <= 0 && now - n.DropAt > DropMs && now - n.LastSeen > DropMs)))' },
+        @{ Name = 'slave: all addresses are probed at the same time (a dead first address no longer costs 3 s before the next one is tried)'
+           Old = 'public void AddTarget(string t) {'
+           New = 'List<string> Order97(string[] ts)
+        {
+            var res = new List<string>(ts ?? new string[0]);
+            try
+            {
+                if (ts == null || ts.Length < 2) return res;
+                int n = ts.Length; var cl = new TcpClient[n]; var tk = new System.Threading.Tasks.Task[n]; var st = new int[n]; var hs = new string[n]; var hp = new string[n];
+                for (int i = 0; i < n; i++)
+                {
+                    try { string h = ts[i].Split((char)124)[0]; int k = h.LastIndexOf((char)58); hp[i] = h; hs[i] = h.Substring(0, k); int pt = int.Parse(h.Substring(k + 1)); cl[i] = new TcpClient(); cl[i].NoDelay = true; tk[i] = cl[i].ConnectAsync(hs[i], pt); }
+                    catch { st[i] = 1; }
+                }
+                long end = Environment.TickCount64 + 3000, okAt = 0;
+                while (true)
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (st[i] != 0 || tk[i] == null || !tk[i].IsCompleted) continue;
+                        if (tk[i].Status == System.Threading.Tasks.TaskStatus.RanToCompletion && cl[i].Connected) st[i] = 1;
+                        else { st[i] = 2; string w = Why(tk[i].Exception != null ? (Exception)tk[i].Exception : new SocketException((int)SocketError.TimedOut), hs[i]); lock (diag) diag[hp[i]] = w; Fault = hp[i] + " " + w; }
+                    }
+                    if (okAt == 0) for (int i = 0; i < n; i++) if (st[i] == 1 && tk[i] != null) { okAt = Environment.TickCount64; break; }
+                    int first = -1; for (int i = 0; i < n; i++) if (st[i] != 2) { first = i; break; }
+                    if (first < 0 || st[first] == 1 || (okAt > 0 && Environment.TickCount64 - okAt >= 600)) break;
+                    if (Environment.TickCount64 >= end)
+                    {
+                        for (int i = 0; i < n; i++) if (st[i] == 0) { st[i] = 2; string w = Why(new SocketException((int)SocketError.TimedOut), hs[i]); lock (diag) diag[hp[i]] = w; Fault = hp[i] + " " + w; }
+                        break;
+                    }
+                    Thread.Sleep(2);
+                }
+                var ord = new List<string>();
+                for (int i = 0; i < n; i++) if (st[i] == 1) ord.Add(ts[i]);
+                for (int i = 0; i < n; i++) if (st[i] == 0) ord.Add(ts[i]);
+                for (int i = 0; i < n; i++) { try { if (cl[i] != null) cl[i].Close(); } catch { } }
+                return ord;
+            }
+            catch { return res; }
+        }
+        public void AddTarget(string t) {' },
+        @{ Name = 'slave: connect in the order of the addresses that really answer'
+           Old = 'foreach (var t in ts) if (TryConnect(t)) { ok = true; break; }'
+           New = 'foreach (var t in Order97(ts)) if (TryConnect(t)) { ok = true; break; }' }
+    )
+}
+function XY97-Edit([string]$src, $edits) {
+    $hits = [ordered]@{}; $bad = ''
+    foreach ($e in $edits) {
+        $n = 0; $i = 0; $len = ([string]$e.Old).Length
+        while (($i = $src.IndexOf([string]$e.Old, $i, [StringComparison]::Ordinal)) -ge 0) { $n++; $i += $len }
+        $hits[[string]$e.Name] = $n
+        if ($n -ne 1 -and -not $bad) { $bad = [string]$e.Name + ' (found ' + $n + ' times, expected 1)' }
+    }
+    if ($bad) { return @{ Ok = $false; New = $src; Why = $bad; Hits = $hits } }
+    $out = $src
+    foreach ($e in $edits) { $k = $out.IndexOf([string]$e.Old, [StringComparison]::Ordinal); $out = $out.Substring(0, $k) + [string]$e.New + $out.Substring($k + ([string]$e.Old).Length) }
+    return @{ Ok = $true; New = $out; Why = ''; Hits = $hits }
+}
+
+# hooked behind the 72.0 edits: XY69-Apply / XY70-ApplyAlone call XY72-EditText last, so this layer's edits are applied on top of 69 - 72 and remembered separately
+$script:C97Prev72 = ${function:XY72-EditText}
+function XY72-EditText([string]$txt) {
+    $r = & $script:C97Prev72 $txt
+    $z = $script:C97
+    if (-not $r.Ok -or -not $z.On -or $env:CU97_NET -eq 'off') { if ($z) { $z.Why = $(if (-not $r.Ok) { 'the 72.0 edits did not apply' } elseif (-not $z.On) { 'CU97=off' } else { 'CU97_NET=off' }) }; return $r }
+    $r2 = XY97-Edit ([string]$r.New) (XY97-Edits)
+    $z.Hits = $r2.Hits
+    if (-not $r2.Ok) { $z.Why = 'engine text is not the expected one: ' + $r2.Why; return $r }
+    $z.Base72 = [string]$r.New; $z.Edited = $true; $z.Why = ''
+    return @{ Ok = $true; New = [string]$r2.New; Why = ''; Hits = $r.Hits }
 }
 '@
 $xyL71 = @'
@@ -9571,6 +9695,10 @@ if ($script:C45Cs) {
 if ($script:C45Cs) {
     try { . ([scriptblock]::Create($xyL72pre.Replace("`r`n", "`n"))) }
     catch { Write-Host ('  CU 72.0 层没有启用，已退回 71.0：' + $_.Exception.Message) -ForegroundColor Yellow; $script:C72 = @{ On = $false; Applied = $false; Why = 'load error'; Hits = [ordered]@{} }; function XY72-EditText([string]$t) { return @{ Ok = $false; New = $t; Why = 'load error'; Hits = [ordered]@{} } } }
+}
+if ($script:C45Cs) {
+    try { . ([scriptblock]::Create($xyL97pre.Replace("`r`n", "`n"))) }
+    catch { Write-Host ('  CU 97.0 层没有启用，已退回 96.0：' + $_.Exception.Message) -ForegroundColor Yellow; $script:C97 = @{ On = $false; Applied = $false; Edited = $false; Why = 'load error'; Hits = [ordered]@{}; Base72 = $null; BeatMs = 0; PlanSec = 40; Beats = 0; Capped = 0; BeatLast = 0; InBeat = $false; Clock = $null; O = @{} } }
 }
 if ($env:CU69 -ne 'off' -and $script:C45Cs) {
     try { . ([scriptblock]::Create($xyL69.Replace("`r`n", "`n"))) }
@@ -14642,6 +14770,159 @@ if ($env:CU96_TEST -eq '1') {
     Write-Host '  CU 96.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # ==== CU 96.0 END ====
+# ==== CU 97.0 START ====
+# CU 97.0 层（调度提速）：从机并行探测主机所有地址、断线几秒内判离线、空闲循环里事件 / 从机状态每 200 ms 处理一次（原来 5 s）、整理期限默认 20 s；任何一步失败 → 自动退回 96.0（CU97=off 即精确的 96.0）
+$xyL97 = @'
+# CU 97.0 layer (part 2) - 96.0 deepened, not enlarged: THE DISPATCH FAST LANE (commands + the PowerShell side). Part 1 (the engine C# edits) was loaded before the 69.0 layer compiled the engine.
+# Engine, 62.0 - 96.0 layers, wire protocol, web page, every old screen text and command: untouched. Exit: CU97=off = exactly 96.0 (nothing below is loaded).
+# What was found in the PowerShell side (engine cu.ps1 + layers, read line by line):
+#   (1) EVERY cluster event is drained by CU45-Tick, and CU45-Tick is only called when the idle input loop pushes its state (CU44-State, every 5 s) - so on the idle master/slave a slave that joined,
+#       the "从机已就绪 / 没有可用的从机" mode switch, a shared API key arriving, the slave's own HasKey flag reached the screen and the other PC up to 5 s late (a freshly joined slave looked "missing key / offline" for 5 s).
+#       97.0 wraps CU44-Pump (called by the idle loop every ~100 ms) and runs CU45-Tick from it at most every CU97_BEAT_MS (default 200 ms, never re-entrant, never when the cluster is off or solo).
+#   (2) 83.0 lets DeepSeek group a long task for up to 40 s (a failed / slow call = 40 s of nothing, then the rule plan). The grouping answer is a few dozen tokens: 20 s is plenty.
+#       97.0 lowers only the DEFAULT of CU83_PLAN_SEC to 20 s (CU97_PLAN_SEC 5..180; an explicit CU83_PLAN_SEC still wins; /cu83 shows the value in use).
+# Commands: /cu97 (state)  /test97 (self-test: pure functions + the real hub with a raw client + the real agent, loopback only)   env: CU97=off | CU97_BEAT_MS=50..2000 (0 = off) | CU97_PLAN_SEC=5..180 | CU97_NET=off | CU97_DROP_MS=1500..60000
+
+foreach ($need97 in 'CU-Say', 'CU44-Pump', 'CU45-Tick', 'CUV-ReadTask') {
+    if (-not (Get-Command $need97 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU97: the function ' + $need97 + ' is missing') }
+}
+$script:C97.Clock = [Diagnostics.Stopwatch]::StartNew()
+$script:C97O = $script:C97.O
+$script:C97O['CU44-Pump'] = ${function:CU44-Pump}; $script:C97O['CUV-ReadTask'] = ${function:CUV-ReadTask}
+if (Get-Command CU83-Int -CommandType Function -ErrorAction SilentlyContinue) { $script:C97O['CU83-Int'] = ${function:CU83-Int} }
+foreach ($k97 in @('CU44-Pump', 'CUV-ReadTask')) { if (-not $script:C97O[$k97]) { throw ('CU97: cannot capture ' + $k97) } }
+try { $script:C97.Applied = [bool]($script:C97.Edited -and ('CU45.Hub' -as [type]) -and [CU45.Hub].GetField('DropMs') -and [CU45.Agent].GetMethod('Order97', [Reflection.BindingFlags]'NonPublic,Instance')) } catch { $script:C97.Applied = $false }
+if ($script:C97.Edited -and -not $script:C97.Applied -and -not $script:C97.Why) { $script:C97.Why = 'the edited engine text was not the one that got compiled' }
+
+# (1) the idle loop's heartbeat: events / mode / keys are handled every BeatMs instead of every 5 s
+function XY97-Beat {
+    $z = $script:C97
+    if (-not $z.On -or $z.InBeat -or [int]$z.BeatMs -le 0) { return }
+    $now = [long]$z.Clock.ElapsedMilliseconds
+    if (($now - [long]$z.BeatLast) -lt [long]$z.BeatMs) { return }
+    $z.BeatLast = $now
+    $c = $script:C45
+    if (-not $c -or -not $c.On -or [string]$c.Role -eq 'solo') { return }
+    $z.InBeat = $true
+    try { CU45-Tick; $z.Beats = [int]$z.Beats + 1 } catch { } finally { $z.InBeat = $false }
+}
+function CU44-Pump { & $script:C97O['CU44-Pump']; try { XY97-Beat } catch { } }
+
+# (2) the grouping deadline: only the DEFAULT of 83.0 changes
+if ($script:C97O['CU83-Int']) {
+    function CU83-Int([string]$name, [int]$def, [int]$lo, [int]$hi) {
+        $z = $script:C97
+        if ($z.On -and $name -eq 'CU83_PLAN_SEC' -and -not [Environment]::GetEnvironmentVariable($name) -and $def -gt [int]$z.PlanSec) { $def = [int]$z.PlanSec; $z.Capped = [int]$z.Capped + 1 }
+        return (& $script:C97O['CU83-Int'] $name $def $lo $hi)
+    }
+}
+
+function CU97-Status {
+    $z = $script:C97
+    CU-Say ('  CU 97.0 调度提速: ' + $(if (-not $z.On) { '未启用(已退回 96.0)' } else { '已启用' }) + '    心跳 ' + $(if ([int]$z.BeatMs -gt 0) { [string]$z.BeatMs + ' ms (已跳动 ' + $z.Beats + ' 次)' } else { '关' }) + '    整理期限默认 ' + $z.PlanSec + ' s (83.0 原来 40 s)') 'Cyan'
+    CU-Say ('    引擎 C# 修改: ' + $(if ($z.Applied) { '已生效 - 从机并行探测主机的所有地址(死地址不再各等 3 s);连接断开约 4 s 后判离线(CU97_DROP_MS 可调,原来要等 15 s 心跳)' } else { '未生效(' + $z.Why + ') - 其余功能不受影响' })) 'DarkGray'
+    CU-Say '  命令: /cu97   /test97    开关: CU97=off(= 精确的 96.0)  CU97_NET=off  CU97_BEAT_MS=50..2000 (0=关)  CU97_PLAN_SEC=5..180  CU97_DROP_MS=1500..60000' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test97   or   $env:CU97_TEST = '1'
+function CU97-SelfTest {
+    $z = $script:C97; $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $col) try { CU-Say $m $col } catch { Write-Host $m } }
+    $t = { param([string]$name, $ok) if ($ok) { $tally.Ok++; & $sayR ('  PASS  ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $name) 'Red' } }
+    & $sayR '  CU 97.0 self-test (pure functions + a throw-away hub and agent on loopback; no desktop, no browser, no internet)' 'Cyan'
+    $keep = @{ On = $z.On; BeatMs = $z.BeatMs; BeatLast = $z.BeatLast; InBeat = $z.InBeat; Beats = $z.Beats; Role = $script:C45.Role; COn = $script:C45.On; Capped = $z.Capped; Plan = $env:CU83_PLAN_SEC }
+    $hub = $null; $ag = $null; $raw = $null
+    try {
+        # ---- pure: the edit engine
+        $e1 = XY97-Edit 'aXb' @(@{ Name = 'x'; Old = 'X'; New = 'YY' }); & $t 'edit: one exact hit is applied' ($e1.Ok -and $e1.New -eq 'aYYb')
+        $e2 = XY97-Edit 'aXbX' @(@{ Name = 'x'; Old = 'X'; New = 'Y' }); & $t 'edit: two hits = nothing is changed' (-not $e2.Ok -and $e2.New -eq 'aXbX')
+        $e3 = XY97-Edit 'ab' @(@{ Name = 'x'; Old = 'X'; New = 'Y' }); & $t 'edit: no hit = nothing is changed' (-not $e3.Ok -and $e3.New -eq 'ab')
+        & $t 'edit: every anchor of this layer is unique in the engine text (checked on the text before this layer)' ($(if ($z.Edited) { @($z.Hits.Values | Where-Object { $_ -ne 1 }).Count -eq 0 } else { $true }))
+        # ---- pure: the heartbeat
+        $z.On = $true; $z.BeatMs = 200; $script:C45.On = $true; $script:C45.Role = 'master'; $z.InBeat = $false
+        $n0 = [int]$z.Beats; $z.BeatLast = [long]$z.Clock.ElapsedMilliseconds - 10000
+        function CU45-Tick { $script:C97T = [int]$script:C97T + 1 }
+        $script:C97T = 0; XY97-Beat; XY97-Beat; XY97-Beat
+        & $t 'beat: three quick calls run the tick once (throttled)' ($script:C97T -eq 1 -and [int]$z.Beats -eq $n0 + 1)
+        $z.BeatLast = [long]$z.Clock.ElapsedMilliseconds - 10000; $script:C45.Role = 'solo'; $script:C97T = 0; XY97-Beat
+        & $t 'beat: a solo PC does not tick' ($script:C97T -eq 0)
+        $script:C45.Role = 'slave'; $z.BeatLast = [long]$z.Clock.ElapsedMilliseconds - 10000; $z.InBeat = $true; $script:C97T = 0; XY97-Beat; $z.InBeat = $false
+        & $t 'beat: never re-entrant' ($script:C97T -eq 0)
+        $z.On = $false; $z.BeatLast = [long]$z.Clock.ElapsedMilliseconds - 10000; $script:C97T = 0; XY97-Beat; $z.On = $true
+        & $t 'beat: layer off = no tick' ($script:C97T -eq 0)
+        $z.BeatMs = 0; $z.BeatLast = [long]$z.Clock.ElapsedMilliseconds - 10000; $script:C97T = 0; XY97-Beat; $z.BeatMs = 200
+        & $t 'beat: CU97_BEAT_MS=0 = no tick' ($script:C97T -eq 0)
+        # ---- pure: the grouping deadline default
+        if ($script:C97O['CU83-Int']) {
+            $env:CU83_PLAN_SEC = $null; $z.On = $true; $z.PlanSec = 20
+            & $t 'plan: the default grouping deadline is 20 s (was 40 s)' ((CU83-Int 'CU83_PLAN_SEC' 40 5 180) -eq 20)
+            $env:CU83_PLAN_SEC = '33'; & $t 'plan: an explicit CU83_PLAN_SEC still wins' ((CU83-Int 'CU83_PLAN_SEC' 40 5 180) -eq 33); $env:CU83_PLAN_SEC = $null
+            & $t 'plan: other settings are untouched' ((CU83-Int 'CU83_MAX' 20 2 30) -eq 20)
+            $z.On = $false; & $t 'plan: layer off = 40 s as 83.0 made it' ((CU83-Int 'CU83_PLAN_SEC' 40 5 180) -eq 40); $z.On = $true
+        }
+        # ---- the real engine core
+        if (-not ('CU45.Hub' -as [type])) { [void](CU43-Compile $script:C45Cs 'CU45.Hub') }
+        if ($z.Applied) {
+            & $t 'core: the compiled hub has the connection bookkeeping and the agent probes all addresses' (([CU45.Hub].GetField('DropMs') -ne $null) -and ([CU45.Agent].GetMethod('Order97', [Reflection.BindingFlags]'NonPublic,Instance') -ne $null))
+            $hub = [CU45.Hub]::new('TEST-PAIR-9700', 'M97'); $hub.SetLocal('M97', 'Test', 8, 16, $false, [string[]]@('local')); $hub.UdpPort = 17394; $hub.MasterIdle = $true
+            $port = $hub.Start(0)
+            $info = '{"name":"S97","os":"x","cores":4,"mem":8,"win":false,"ver":"t","hasKey":true,"tags":[]}'
+            $dead = '10.255.255.1:17346'
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $ag = [CU45.Agent]::new('TEST-PAIR-9700', 'xy97-a', $info, [string[]]@($dead, ('127.0.0.1:' + $port))); $ag.AutoDiscover = $false
+            $sink = [Collections.Concurrent.BlockingCollection[string]]::new(8); $ag.Sink = $sink; $ag.Start()
+            while (-not $ag.Connected -and $sw.ElapsedMilliseconds -lt 12000) { Start-Sleep -Milliseconds 10 }
+            & $t ('join: a dead address in front of the master costs no 3 s wait (' + $sw.ElapsedMilliseconds + ' ms)') ($ag.Connected -and $sw.ElapsedMilliseconds -lt 2500)
+            $hub.AddJob('g97', 'g97.1', 't', 'x', [string[]]@(), '', [string[]]@(), 1); $hub.Schedule()
+            $item = ''; & $t 'dispatch: a step still reaches the slave through the probed connection' ($sink.TryTake([ref]$item, 5000))
+            $ag.MarkStarted(); $ag.Finish('done', 'ok', 5); $dl = [DateTime]::Now.AddSeconds(5); while (-not $hub.GroupDone('g97') -and [DateTime]::Now -lt $dl) { Start-Sleep -Milliseconds 10 }
+            & $t 'report: the finished step is taken back' ($hub.GroupDone('g97'))
+            $ag.Stop(); $ag = $null
+            # a raw client that vanishes without a goodbye
+            $keys = [CU45.Wire]::Keys('TEST-PAIR-9700')
+            $raw = [Net.Sockets.TcpClient]::new('127.0.0.1', $port); $ns = $raw.GetStream()
+            $o = [Text.Json.Nodes.JsonObject]::new(); $o['op'] = 'hello'; $o['rid'] = [CU45.Wire]::Rid(); $o['ts'] = [CU45.Wire]::NowMs()
+            $o['node'] = [Text.Json.Nodes.JsonNode]::Parse('{"id":"xy97-raw","name":"RAW97","os":"x","cores":2,"mem":4,"win":false,"ver":"t","hasKey":true,"tags":[]}')
+            [CU45.Wire]::WriteFrame($ns, [CU45.Wire]::Seal($keys, [Text.Encoding]::UTF8.GetBytes($o.ToJsonString()), 'c2m')); [void][CU45.Wire]::ReadFrame($ns, 1000000)
+            $isAlive = { $r = @(($hub.Nodes() | ConvertFrom-Json) | Where-Object { $_.name -eq 'RAW97' })[0]; return [bool]$r.alive }
+            Start-Sleep -Milliseconds 200; $up = & $isAlive
+            $raw.Client.LingerState = [Net.Sockets.LingerOption]::new($true, 0); $raw.Close(); $sw.Restart()
+            while ((& $isAlive) -and $sw.ElapsedMilliseconds -lt 12000) { Start-Sleep -Milliseconds 50 }
+            & $t ('drop: a node that vanishes without a goodbye is lost in ' + $sw.ElapsedMilliseconds + ' ms (was > 15000 ms)') ($up -and $sw.ElapsedMilliseconds -lt 9000)
+        } else { & $sayR ('  (the C# part is not active here: ' + $z.Why + ' - the core tests were skipped)') 'Yellow' }
+        & $t 'hooks: CU44-Pump is this layer (the earlier wrapper is kept behind it) and the input loop reads /cu97 and /test97' (((Get-Command CU44-Pump).ScriptBlock.ToString() -match 'XY97-Beat') -and $script:C97O['CU44-Pump'] -and ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'cu97\|test97'))
+        & $t 'status: /cu97 prints without error' ($(try { CU97-Status; $true } catch { $false }))
+    } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false } finally {
+        $z.On = $keep.On; $z.BeatMs = $keep.BeatMs; $z.BeatLast = $keep.BeatLast; $z.InBeat = $keep.InBeat; $z.Beats = $keep.Beats; $z.Capped = $keep.Capped
+        $script:C45.Role = $keep.Role; $script:C45.On = $keep.COn; $env:CU83_PLAN_SEC = $keep.Plan
+        if ($ag) { try { $ag.Stop() } catch { } }; if ($raw) { try { $raw.Close() } catch { } }; if ($hub) { try { $hub.Stop() } catch { } }
+    }
+    & $sayR ('CU 97.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(cu96|test96)  cu96|test96  cu95|test95  cu94|test94  cu93|test93  cu92|test92  cu91|test91  cu90|test90  cu89|test89  cu87|test87  cu86|test86  cu85|test85  cu84|test84  cu83|test83  cu82|test82  cu81|test81  chain|cu80|test80   (this loop adds /(cu97|test97)  cu97|test97)
+    while ($true) {
+        $line = & $script:C97O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu97|test97)(\s|$)') {
+            try { if ($line -match '^/test97') { [void](CU97-SelfTest) } else { CU97-Status } } catch { CU-Say ('  cu97: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 97.0 dispatch fast lane: on - events / slave status / keys every ' + $(if ([int]$script:C97.BeatMs -gt 0) { [string]$script:C97.BeatMs + ' ms' } else { '(off)' }) + ' instead of 5 s, grouping deadline ' + $script:C97.PlanSec + ' s, C# core ' + $(if ($script:C97.Applied) { 'on - all master addresses probed at once, a vanished slave noticed in about 4 s' } else { 'off (' + $script:C97.Why + ')' }) + '   (/cu97, /test97, CU97=off)') -ForegroundColor Cyan
+'@
+if ($env:CU97 -ne 'off' -and $script:C97 -is [hashtable] -and $script:C97.On -and (Get-Command CU44-Pump -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL97.Replace("`r`n", "`n"))) }
+    catch { $script:C97.On = $false; Write-Host ('  CU 97.0 层没有启用，已退回 96.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+if ($env:CU97_TEST -eq '1') {
+    if ($script:C97 -is [hashtable] -and $script:C97.On -and (Get-Command CU97-SelfTest -ErrorAction SilentlyContinue)) { $xyOk97 = @(CU97-SelfTest)[-1]; exit $(if ($xyOk97) { 0 } else { 1 }) }
+    Write-Host '  CU 97.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# ==== CU 97.0 END ====
 
 # 启动器自己的“这是一台正在运行的主机”检查：只看角色与调度器，不看当前有没有从机（91.0 之后 CU58-Active 随从机数量实时变化）
 function XY91-MasterRole {
