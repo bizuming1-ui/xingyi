@@ -139,21 +139,50 @@ function Invoke-XingyiBootstrap {
     # ------------------------------------------------------------------ B) main 现在是哪个提交
     function ResolveSha {
         if ($ref -match '^[0-9a-fA-F]{40}$') { return $ref.ToLowerInvariant() }
-        # 1) GitHub API（有限流：未登录每小时 60 次/IP）
-        $t = GetText "https://api.github.com/repos/$owner/$repo/commits/$ref" @{ Accept = 'application/vnd.github.sha' } 10
-        if ($t -and $t.Trim() -match '^[0-9a-f]{40}$') { return $t.Trim() }
-        # 2) git 智能 HTTP（github.com 主站，不占 API 限额）
-        $t = GetText "https://github.com/$owner/$repo.git/info/refs?service=git-upload-pack" @{} 12
-        if ($t) {
-            $q = [regex]::Escape($ref)
-            foreach ($pat in @("([0-9a-f]{40}) refs/heads/$q\b", "([0-9a-f]{40}) refs/tags/$q\^\{\}", "([0-9a-f]{40}) refs/tags/$q\b")) {
-                $m = [regex]::Match($t, $pat)
-                if ($m.Success) { return $m.Groups[1].Value }
+        # 并行竞速（以前是 API 10 s → git 12 s → atom 12 s 依次等，最坏 34 s 才开始下载）：三条线路同时发出，谁先给出有效提交号就用谁；三条给的是同一个提交
+        $q = [regex]::Escape($ref)
+        $cands = @(
+            @{ Kind = 'api';  Url = "https://api.github.com/repos/$owner/$repo/commits/$ref"; Accept = 'application/vnd.github.sha' },
+            @{ Kind = 'git';  Url = "https://github.com/$owner/$repo.git/info/refs?service=git-upload-pack"; Accept = '' },
+            @{ Kind = 'atom'; Url = "https://github.com/$owner/$repo/commits/$ref.atom"; Accept = '' }
+        )
+        $hc = $null; $jobs = @()
+        try {
+            $hc = New-Object System.Net.Http.HttpClient
+            $hc.Timeout = [TimeSpan]::FromSeconds(12)
+            [void]$hc.DefaultRequestHeaders.TryAddWithoutValidation('User-Agent', 'xingyi-bootstrap')
+            foreach ($c in $cands) {
+                if (Skipped $c.Url) { continue }
+                $req = New-Object System.Net.Http.HttpRequestMessage ([System.Net.Http.HttpMethod]::Get), $c.Url
+                if ($c.Accept) { [void]$req.Headers.TryAddWithoutValidation('Accept', $c.Accept) }
+                $jobs += @{ Kind = $c.Kind; Task = $hc.SendAsync($req) }
             }
-        }
-        # 3) atom 订阅
-        $t = GetText "https://github.com/$owner/$repo/commits/$ref.atom" @{} 12
-        if ($t) { $m = [regex]::Match($t, 'Grit::Commit/([0-9a-f]{40})'); if ($m.Success) { return $m.Groups[1].Value } }
+            $pending = New-Object System.Collections.ArrayList
+            foreach ($j in $jobs) { [void]$pending.Add($j) }
+            $deadline = [DateTime]::UtcNow.AddSeconds(14)
+            while ($pending.Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) {
+                $arr = [System.Threading.Tasks.Task[]]@($pending | ForEach-Object { [System.Threading.Tasks.Task]$_.Task })
+                $k = [System.Threading.Tasks.Task]::WaitAny($arr, 500)
+                if ($k -lt 0) { continue }
+                $j = $pending[$k]; $pending.RemoveAt($k)
+                $text = $null
+                try {
+                    $resp = $j.Task.GetAwaiter().GetResult()
+                    if ([int]$resp.StatusCode -eq 200) { $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
+                    $resp.Dispose()
+                } catch { $text = $null }
+                if (-not $text) { continue }
+                if ($j.Kind -eq 'api') { if ($text.Trim() -match '^[0-9a-f]{40}$') { return $text.Trim() } }
+                elseif ($j.Kind -eq 'git') {
+                    foreach ($pat in @("([0-9a-f]{40}) refs/heads/$q\b", "([0-9a-f]{40}) refs/tags/$q\^\{\}", "([0-9a-f]{40}) refs/tags/$q\b")) {
+                        $m = [regex]::Match($text, $pat)
+                        if ($m.Success) { return $m.Groups[1].Value }
+                    }
+                }
+                else { $m = [regex]::Match($text, 'Grit::Commit/([0-9a-f]{40})'); if ($m.Success) { return $m.Groups[1].Value } }
+            }
+        } catch { }
+        finally { if ($hc) { try { $hc.Dispose() } catch { } } }
         return $null
     }
 
@@ -320,7 +349,15 @@ function Invoke-XingyiBootstrap {
 
     # 顺手清掉 jsDelivr 上旧的 @main 缓存，让别的电脑上的旧一行命令也立刻拿到新文件
     if ($fresh -and $ref -eq 'main' -and $env:XY_NOPURGE -ne '1' -and -not $isTest) {
-        foreach ($f in 'Install-Xingyi.ps1', 'Start-Xingyi.ps1', 'Get-Xingyi.ps1', 'web/index.html') { [void](GetText ('https://purge.jsdelivr.net/gh/' + $owner + '/' + $repo + '@main/' + $f) @{} 4) }
+        # 清缓存只是顺手的事：并行、不等结果（以前 4 个请求依次等，jsDelivr 慢时启动前白等最多 16 s）
+        try {
+            $hcp = New-Object System.Net.Http.HttpClient
+            $hcp.Timeout = [TimeSpan]::FromSeconds(6)
+            foreach ($f in 'Install-Xingyi.ps1', 'Start-Xingyi.ps1', 'Get-Xingyi.ps1', 'web/index.html') {
+                $pu = 'https://purge.jsdelivr.net/gh/' + $owner + '/' + $repo + '@main/' + $f
+                if (-not (Skipped $pu)) { [void]$hcp.GetAsync($pu) }
+            }
+        } catch { }
     }
 
     $launcher = LocalPath $dir 'Install-Xingyi.ps1'
