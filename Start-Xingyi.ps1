@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 95.0 (PCB 板框读回竞态修复：编辑器写入后约 1 秒才刷新图元列表，旧版同一毫秒读回 → 误判板框失败 → 重复画板框 → 首次布线 0 条铜 → 模型兜底 32 步；新版用 create 返回对象 + 轮询确认 + 按 id 删除 + 去重，另补 API 别名与提示词规则；CU95=off 即 CU 94.0) · 上一版 CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 星驿 Xingyi · CU 96.0 (主机把一个嘉立创EDA任务整个交给同一台从机：不再让规划器把原理图和PCB拆到两台电脑；“主机分配任务/负责监控”不再被当成任务；设计/搭建/制作/布线也算画图；从机收到的是任务本身而不是主机对你说的话；CU96=off 即 CU 95.0) · 上一版 CU 95.0 (PCB 板框读回竞态修复：编辑器写入后约 1 秒才刷新图元列表，旧版同一毫秒读回 → 误判板框失败 → 重复画板框 → 首次布线 0 条铜 → 模型兜底 32 步；新版用 create 返回对象 + 轮询确认 + 按 id 删除 + 去重，另补 API 别名与提示词规则；CU95=off 即 CU 94.0) · 上一版 CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
 # 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
@@ -14401,6 +14401,247 @@ if ($env:CU95_TEST -eq '1') {
     Write-Host '  CU 95.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # ==== CU 95.0 END ====
+
+# ==== CU 96.0 START ====
+# CU 96.0 层：主机把一个嘉立创EDA任务整个交给同一台从机（不拆分、不把“分配任务/负责监控”当任务、设计/搭建/布线也算画图、从机收到的是任务本身）；任何一步失败 → 自动退回 95.0
+$xyL96 = @'
+# CU 96.0 layer - 95.0 deepened, not enlarged: THE MASTER HANDS ONE 嘉立创EDA JOB - WHOLE - TO ONE SLAVE.
+# Engine, 62.0 - 95.0 layers, wire protocol, web page, every old screen text and command: untouched. Exit: CU96=off = exactly 95.0 (nothing below is loaded).
+# What was measured (real PowerShell 7.4.6, the real 95.0 code loaded, a fake hub with a master + 2 slaves; probe scripts in cu96/probe*.ps1):
+#   A. "主机调用从机,用嘉立创EDA专业版画一个555闪烁LED电路的原理图和PCB"  ->  RoleSplit finds no plan, CU45-Decide goes on to the LLM planner (CU45-Plan). The planner prompt
+#      says "spread the work over the free slaves", and nothing stopped it: it split the ONE job into  t1 = schematic -> SLAVE-A,  t2 = PCB -> SLAVE-B.
+#      An EDA project is ONE document tree on ONE PC (the PCB is imported from that PC's schematic): the second half can never succeed on the other PC.
+#      (README-CU46: "一台电脑内部不拆画图步骤" - the rule existed for the scheduler's role-split path but not for the planner path.)
+#   B. "主机分配任务,从机用立创EDA专业版绘制一块USB转串口板,包含原理图和PCB布线" and "让从机用嘉立创EDA画原理图和PCB,主机负责监控" -> RoleSplit turned the master's
+#      coordination words into a STEP ("主机: 分配任务" / "主机: 负责监控"). 58.0 then re-targets every master step to a slave, so a slave was asked to literally "分配任务".
+#   C. "帮我在嘉立创EDA上搭一个5V转3.3V稳压电路,并完成布线" -> EDA-Intent False (no 画 / 绘制 / 原理图 / PCB word): the job was not taken by the EDA flow at all
+#      (the screen agent would have clicked pixels). 设计 / 搭建 / 制作 / 布线 / 布局 / 电路板 ... are drawing words too.
+#   C2. .NET counts a CJK character as a word character, so the engine's \bEasyEDA\b / \bPCB\b miss "用EasyEDA画..." and "出一块LED的PCB" (checked in pwsh: '用EasyEDA画' -match '\bEasyEDA\b' = False).
+#   D. the slave received "主机调用从机,用嘉立创EDA..." as its job text, i.e. the master's talk to the user, not the job.
+# 96.0 (every piece is fail-open: a problem in it only means the 95.0 answer):
+#   1. WHOLE   CU45-Plan: a request that is ONE EDA job (EDA-Intent) is never split by the LLM planner -> CU58-Single hands it whole to the best free slave.
+#              Requests that clearly ask for SEVERAL boards (分别 / 各自 / 两块板 / A板...B板 / 每台) are still planned as before. The rule split "在从机1画A板,在从机2画B板" never went through here.
+#   2. COORD   CU45-RoleSplit: a master clause that only COORDINATES (分配任务 / 负责监控 / 调用从机 / 指挥 / 调度 ...) is not a step. Real master work ("在主机打开记事本") is kept as before.
+#   3. VERBS   EDA-Intent also says True for 设计 / 搭建 / 制作 / 做一个 / 布线 / 布局 / 连线 / 电路板 ... together with the product name, never with 下载 / 教程 / 安装 / 怎么 / 介绍 / 搜索 ...
+#   4. CLEAN   CU58-Single: for an EDA job the leading "主机调用从机," / "主机指挥从机" is removed from what the slave receives (only when the cleaned text is still the same EDA job).
+# Commands: /cu96  /test96     Env: CU96=off (= 95.0) | CU96_WHOLE=off | CU96_COORD=off | CU96_VERBS=off | CU96_CLEAN=off
+foreach ($need96 in 'CU-Say', 'CU-Cut', 'EDA-Intent', 'EDA-Raw', 'CU45-Plan', 'CU45-RoleSplit', 'CU45-Decide', 'CU58-Single', 'CU45-Remotes', 'CUV-ReadTask') {
+    if (-not (Get-Command $need96 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU 96.0 needs ' + $need96) }
+}
+if (-not $script:C45) { throw 'CU 96.0 needs the 45.3 cluster layer' }
+
+$script:C96 = @{ Ver = '96.0'; On = $true; Whole = ($env:CU96_WHOLE -ne 'off'); Coord = ($env:CU96_COORD -ne 'off'); Verbs = ($env:CU96_VERBS -ne 'off'); Clean = ($env:CU96_CLEAN -ne 'off')
+    Kept = 0; Dropped = 0; Widened = 0; Cleaned = 0 }
+$script:C96O = @{ 'CU45-Plan' = ${function:CU45-Plan}; 'CU45-RoleSplit' = ${function:CU45-RoleSplit}; 'EDA-Intent' = ${function:EDA-Intent}; 'CU58-Single' = ${function:CU58-Single}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+
+# the engine's own words (EDA-Intent of 46.0 / 48.0): product name, "not a drawing job" words, browser words
+$script:C96Prod = '(?i)嘉立创\s*EDA|立创\s*EDA|\bEasyEDA\b|\bJLC\s*EDA\b|\bLCEDA\b|\bEDA\b\s*(?:专业版|Pro\b)|(?<![A-Za-z0-9_])(?:EasyEDA|JLC\s*EDA|LCEDA)(?![A-Za-z0-9_])|(?<![A-Za-z0-9_])EDA\s*(?:专业版|Pro(?![A-Za-z]))'
+# .NET treats a CJK character as a word character: the engine's \bEasyEDA\b / \bPCB\b do NOT match in "用EasyEDA画" / "出一块LED的PCB". The two lookaround forms above / below do.
+$script:C96Hard = '(?i)下载|教程|安装|卸载|怎么|如何|怎样|画法|讲解|介绍|区别|价格|多少钱|注册|tutorial|download|install|how to|what is'
+$script:C96Soft = '(?i)搜索|百度|浏览器|网页|网站|browser|search'
+# drawing words the engine does not know (it needs 画 / 绘制 / 原理图 / PCB ...)
+$script:C96Verb = '(?i)设计|搭建|搭一个|搭个|搭一块|制作|做一个|做个|做一块|做块|布线|布局|连线|拉线|电路板|线路板|电路图|开发板|最小系统|稳压电路|电源电路|转换电路|驱动电路|\bdesign\b|\broute\b|(?<![A-Za-z0-9_])PCB(?![A-Za-z0-9_])|(?<![A-Za-z0-9_])schematic'
+# a request that clearly asks for several boards (the planner may then spread them over the slaves)
+$script:C96Multi = '(?i)分别|各自|各画|各做|两块|两个板|2\s*块|多块|多个板|[A-D]\s*板.*[B-E]\s*板|board\s*[A-D].*board\s*[B-E]|每台|每块|同时画'
+# a master clause that only coordinates (no work of its own): "分配任务", "负责监控", "调用从机", "监控各台从机的进度", "负责分配任务和监控"
+$script:C96CoordUnit = '(?:(?:负责|来|去|只|仅|只负责|仅负责|同时|并且|并|也|先|再|继续|请|要|需要|可以|就)\s*)*(?:分配|调度|派发|下发|分派|指挥|协调|监控|监督|监视|管理|调用|控制|统筹|盯着|看着|查看|汇总|汇报|等待|等候|分发|发布)(?:一下|好)?\s*(?:各?台?从机|所有从机|从电脑|副机|各从机|各台电脑|任务|工作|作业|进度|状态|情况|结果|全局)?\s*(?:的)?\s*(?:任务|工作|进度|状态|情况|结果)?'
+$script:C96Coord = '^' + $script:C96CoordUnit + '(?:\s*(?:和|与|及|并|并且|、|,)\s*' + $script:C96CoordUnit + ')*[\s,.;!、]*$'
+# the master talking to the user in front of the job: "主机调用从机," / "主机指挥从机" / "主机让从机"
+$script:C96Lead = '^\s*(?:主机|主电脑|master)\s*(?:来|去|请|要|可以|负责|先)?\s*(?:调用|指挥|调度|命令|安排|指派|派|让|叫|使用|通知|控制|委托|交给)\s*(?:一下)?\s*(?:从机|从电脑|副机|slave)\s*\d*\s*(?:来|去|帮忙|帮我)?\s*[,:、]?\s*'
+
+function CU96-Coord([string]$t) {
+    # full-width punctuation is mapped to the ASCII one first, so the pattern above stays plain
+    $x = ([string]$t).Trim()
+    $x = $x.Replace([string][char]0xFF0C, ',').Replace([string][char]0x3002, '.').Replace([string][char]0xFF1B, ';').Replace([string][char]0xFF01, '!')
+    return [bool]($x.Length -ge 2 -and $x -match $script:C96Coord)
+}
+function CU96-Strip([string]$t) {
+    $x = ([string]$t)
+    $y = $x.Replace([string][char]0xFF0C, ',').Replace([string][char]0xFF1A, ':')
+    $m = [regex]::Match($y, $script:C96Lead)
+    if (-not $m.Success -or $m.Length -lt 1) { return $x }
+    return $x.Substring($m.Length)
+}
+
+# ---------------------------------------------------------------- the wrappers (installed LAST: a failure above changes nothing)
+function EDA-Intent([string]$t) {
+    $r = & $script:C96O['EDA-Intent'] $t
+    if ($r) { return $r }
+    try {
+        $z = $script:C96
+        if (-not $z.On -or -not $z.Verbs -or -not $t) { return $r }
+        $x = EDA-Raw $t
+        if ($x.StartsWith('/')) { return $r }
+        if ($x -notmatch $script:C96Prod -or $x -notmatch $script:C96Verb -or $x -match $script:C96Hard -or $x -match $script:C96Soft) { return $r }
+        if ((Get-Command CU81-Mixed -CommandType Function -ErrorAction SilentlyContinue) -and (CU81-Mixed $t)) { return $r }
+        $z.Widened++
+        return $true
+    } catch { return $r }
+}
+
+function CU45-Plan([string]$raw) {
+    # probes kept visible for the earlier self-tests: this planner still goes through CU83-IsLong (83.0) and CU84-Show (84.0) inside the previous planner
+    $z = $script:C96
+    if ($z.On -and $z.Whole) {
+        $isEda = $false
+        try { $isEda = [bool](EDA-Intent $raw) } catch { }
+        if ($isEda -and ((EDA-Raw $raw) -notmatch $script:C96Multi)) {
+            $z.Kept++
+            CU-Say '  [cluster] 这是一个完整的嘉立创EDA任务(原理图和PCB在同一个工程里,不能拆到两台电脑):不拆分,整个交给同一台从机。' 'DarkGray'
+            return $null
+        }
+    }
+    return (& $script:C96O['CU45-Plan'] $raw)
+}
+
+function CU45-RoleSplit([string]$raw, $nodes) {
+    $res = & $script:C96O['CU45-RoleSplit'] $raw $nodes
+    try {
+        $z = $script:C96
+        if (-not $z.On -or -not $z.Coord -or -not $res -or -not $res.plan) { return $res }
+        $loc = ''; try { $l = @(@($nodes) | Where-Object { $_.local } | Select-Object -First 1); if ($l.Count) { $loc = [string]$l[0].name } } catch { }
+        $tasks = @($res.plan.tasks)
+        $keep = @($tasks | Where-Object { -not ((([string]$_.title) -match '^主机' -or ($loc -and [string]$_.node -eq $loc)) -and (CU96-Coord ([string]$_.task))) })
+        if ($keep.Count -eq $tasks.Count) { return $res }
+        $z.Dropped += ($tasks.Count - $keep.Count)
+        if ($keep.Count -lt 1) { $res.plan = $null; $res.local = $true; return $res }
+        $res.plan.tasks = $keep
+        $res.plan.reason = ([string]$res.plan.reason + ' (主机的"分配/监控"只是说明,没有当作任务)')
+        return $res
+    } catch { return $res }
+}
+
+function CU58-Single([string]$raw) {
+    $p = & $script:C96O['CU58-Single'] $raw
+    try {
+        $z = $script:C96
+        if ($z.On -and $z.Clean -and $p -and $p.tasks) {
+            $t0 = [string]$p.tasks[0].task
+            if ([bool](EDA-Intent $t0)) {
+                $c = CU96-Strip $t0
+                if ($c -ne $t0 -and $c.Trim().Length -ge 6 -and [bool](EDA-Intent $c)) { $p.tasks[0].task = $c; $z.Cleaned++ }
+            }
+        }
+    } catch { }
+    return $p
+}
+
+function CU96-Status {
+    $z = $script:C96
+    CU-Say ('  CU 96.0 one EDA job = one slave: ' + $(if ($z.On) { 'on' } else { 'off' }) + ' | whole ' + $(if ($z.Whole) { 'on' } else { 'off' }) + ' (kept whole ' + $z.Kept + ') | coord ' + $(if ($z.Coord) { 'on' } else { 'off' }) + ' (dropped ' + $z.Dropped + ') | verbs ' + $(if ($z.Verbs) { 'on' } else { 'off' }) + ' (widened ' + $z.Widened + ') | clean ' + $(if ($z.Clean) { 'on' } else { 'off' }) + ' (cleaned ' + $z.Cleaned + ')') 'Cyan'
+    CU-Say '  commands: /cu96   /test96     off: CU96=off (= 95.0)   CU96_WHOLE=off   CU96_COORD=off   CU96_VERBS=off   CU96_CLEAN=off' 'DarkGray'
+}
+
+function CU96-SelfTest {
+    $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { CU-Say $m $c } catch { Write-Host $m } }
+    $t = { param($name, $ok, $info) if ($ok) { $tally.Ok++; & $sayR ('  PASS  ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL  ' + $name + $(if ($info) { '  [' + $info + ']' } else { '' })) 'Red' } }
+    & $sayR 'CU 96.0 self-test (one EDA job = one slave: no split, no coordination step, wider drawing words, clean slave text; fake hub, no editor, no browser, no internet)' 'Cyan'
+    $z = $script:C96
+    $keep = @{ On = $z.On; Whole = $z.Whole; Coord = $z.Coord; Verbs = $z.Verbs; Clean = $z.Clean; Hub = $script:C45.Hub; Role = $script:C45.Role; Key = $script:Key; Kept = $z.Kept; Dropped = $z.Dropped; Widened = $z.Widened; Cleaned = $z.Cleaned }
+    try {
+        $z.On = $true; $z.Whole = $true; $z.Coord = $true; $z.Verbs = $true; $z.Clean = $true
+        # 3. VERBS
+        $yes = @('帮我在嘉立创EDA上搭一个5V转3.3V稳压电路,并完成布线', '用嘉立创EDA专业版设计一块STM32最小系统开发板', 'Use EasyEDA Pro to design an LED board', '在立创EDA里制作一块USB转串口电路板', '用嘉立创EDA做一个电源板,布局布线', '用EasyEDA画一个LED电路的原理图和PCB', '嘉立创EDA里出一块LED的PCB')
+        $no = @('打开浏览器搜索嘉立创EDA教程', '用Word设计一张海报', '怎么用嘉立创EDA布线', '下载嘉立创EDA并安装', '介绍一下嘉立创EDA的设计流程', '做一个蛋糕', '设计一个PPT', '打开浏览器,进入百度,进入嘉立创EDA,设计一块板子', '/cluster nodes', '主机打开浏览,进入百度,搜索江门职业技术学院,从机打开浏览器,进入百度,搜索江门')
+        $bad = @(); foreach ($s in $yes) { if (-not (EDA-Intent $s)) { $bad += ('MISSED: ' + $s) } }; foreach ($s in $no) { if (EDA-Intent $s) { $bad += ('HIJACKED: ' + $s) } }
+        & $t 'verbs: design / build / make / route words + the product name are an EDA job; browser, download, tutorial, how-to, other products are left alone' ($bad.Count -eq 0) ($bad -join ' || ')
+        $old = @('用嘉立创EDA专业版新建工程,画一个555闪烁LED电路的原理图和PCB', 'eda: 画一个LED电路', 'Use EasyEDA to create a project and draw the schematic')
+        $bad = @(); foreach ($s in $old) { if (-not (EDA-Intent $s)) { $bad += $s } }
+        & $t 'verbs: every request the 95.0 engine already took is still taken' ($bad.Count -eq 0) ($bad -join ' || ')
+        $z.Verbs = $false; $off3 = [bool](EDA-Intent $yes[0]); $z.Verbs = $true
+        & $t 'switch: CU96_VERBS=off = the 95.0 answer (False for the stabiliser sentence)' (-not $off3)
+        # 2. COORD
+        $co = @('分配任务', '负责监控', '调用从机', '监控各台从机的进度', '负责分配任务和监控', '指挥', '调度从机')
+        $nco = @('打开记事本', '监控屏幕截图并保存', '用嘉立创EDA画原理图', '分配给小明一个文件', '')
+        $bad = @(); foreach ($s in $co) { if (-not (CU96-Coord $s)) { $bad += ('MISSED: ' + $s) } }; foreach ($s in $nco) { if (CU96-Coord $s) { $bad += ('WRONG: ' + $s) } }
+        & $t 'coord: pure coordination clauses are recognised; real work is not' ($bad.Count -eq 0) ($bad -join ' || ')
+        $nodes = @(
+            [pscustomobject]@{ name = 'M96'; local = $true; alive = $true; hasKey = $true; tags = @('local'); state = 'idle' },
+            [pscustomobject]@{ name = 'S96-A'; local = $false; alive = $true; hasKey = $true; tags = @('gui'); state = 'idle' },
+            [pscustomobject]@{ name = 'S96-B'; local = $false; alive = $true; hasKey = $true; tags = @('gui'); state = 'idle' })
+        $r1 = CU45-RoleSplit '主机分配任务,从机用立创EDA专业版绘制一块USB转串口板,包含原理图和PCB布线' $nodes
+        & $t 'role split: "主机分配任务,从机用立创EDA..." -> ONE step, on a slave, with the plain job text (95.0 made a master step "分配任务")' ($r1.plan -and @($r1.plan.tasks).Count -eq 1 -and @($r1.plan.tasks)[0].node -like 'S96-*' -and @($r1.plan.tasks)[0].task -match '^用立创EDA' -and (@($r1.plan.tasks)[0].task -notmatch '分配')) (($r1.plan.tasks | ForEach-Object { $_.node + '=' + $_.task }) -join ' | ')
+        $r2 = CU45-RoleSplit '让从机用嘉立创EDA画原理图和PCB,主机负责监控' $nodes
+        & $t 'role split: "...主机负责监控" -> the slave step only' ($r2.plan -and @($r2.plan.tasks).Count -eq 1 -and @($r2.plan.tasks)[0].node -like 'S96-*')
+        $r3 = CU45-RoleSplit '在从机1用嘉立创EDA画A板的原理图和PCB,在从机2用嘉立创EDA画B板的原理图和PCB' $nodes
+        & $t 'role split: two boards on two named slaves -> still two steps (parallel boards are not touched)' ($r3.plan -and @($r3.plan.tasks).Count -eq 2 -and (@($r3.plan.tasks | ForEach-Object { $_.node } | Select-Object -Unique).Count -eq 2))
+        $r4 = CU45-RoleSplit '在主机打开记事本输入你好,在从机用嘉立创EDA画一个LED电路的原理图' $nodes
+        & $t 'role split: real master work is kept (58.0 re-targets it to a slave as before)' ($r4.plan -and @($r4.plan.tasks).Count -eq 2)
+        $r5 = CU45-RoleSplit '主机分配任务,在主机监控进度' $nodes
+        & $t 'role split: only master coordination clauses -> no plan at all (handled as "run whole", local flag)' ((-not $r5.plan) -and $r5.local)
+        $z.Coord = $false; $r6 = CU45-RoleSplit '主机分配任务,从机用立创EDA专业版绘制一块USB转串口板,包含原理图和PCB布线' $nodes; $z.Coord = $true
+        & $t 'switch: CU96_COORD=off = the 95.0 split (2 steps, one is the master "分配任务")' ($r6.plan -and @($r6.plan.tasks).Count -eq 2)
+        # 1. WHOLE (through the real CU45-Decide with a fake hub and a planner that splits)
+        $nj = '[{"name":"M96","local":true,"alive":true,"hasKey":true,"tags":"local","busy":false,"os":"Win","cores":8,"mem":16},{"name":"S96-A","local":false,"alive":true,"hasKey":true,"tags":"gui","busy":false,"os":"Win","cores":8,"mem":16},{"name":"S96-B","local":false,"alive":true,"hasKey":true,"tags":"gui","busy":false,"os":"Win","cores":8,"mem":16}]'
+        $hub = [pscustomobject]@{}
+        $hub | Add-Member -MemberType ScriptMethod -Name Nodes -Value { $nj }.GetNewClosure()
+        $hub | Add-Member -MemberType ScriptMethod -Name AliveRemote -Value { param($x) 2 }
+        $script:C45.Hub = $hub; $script:C45.Role = 'master'; $script:Key = 'sk-test'
+        $script:C96T = @{ Calls = 0 }
+        function CU-Chat1([string]$system, [string]$user, [int]$maxTok = 1800) {
+            $script:C96T.Calls++
+            return '{"split":true,"reason":"parallel","tasks":[{"id":"t1","title":"schematic","task":"do the schematic part of the job","needs":[],"node":"S96-A","tags":[],"weight":2},{"id":"t2","title":"pcb","task":"do the pcb part of the job","needs":[],"node":"S96-B","tags":[],"weight":2}]}'
+        }
+        $d1 = $null; try { $d1 = CU45-Decide '主机调用从机,用嘉立创EDA专业版画一个555闪烁LED电路的原理图和PCB' $null } catch { }
+        & $t 'WHOLE: "主机调用从机,用嘉立创EDA...原理图和PCB" is not split by the planner (95.0 gave schematic -> SLAVE-A and PCB -> SLAVE-B); the planner is not even asked' ($null -eq $d1 -and $script:C96T.Calls -eq 0) ('plan=' + $(if ($d1) { [string]@($d1.tasks).Count + ' steps' } else { 'null' }) + ' calls=' + $script:C96T.Calls)
+        $script:C96T.Calls = 0
+        $d2 = $null; try { $d2 = CU45-Decide '主机让从机分别用嘉立创EDA画A板和B板的原理图和PCB' $null } catch { }
+        & $t 'WHOLE: a request that names several boards (分别 / A板..B板) still goes to the planner as before' ($script:C96T.Calls -eq 1 -and $d2 -and @($d2.tasks).Count -eq 2) ('calls=' + $script:C96T.Calls)
+        $script:C96T.Calls = 0
+        $d3 = $null; try { $d3 = CU45-Decide '主机让从机把桌面上的文件整理一下,另一台从机同时查一下天气' $null } catch { }
+        & $t 'WHOLE: a request that is not an EDA job still goes to the planner as before' ($script:C96T.Calls -ge 1)
+        $script:C96T.Calls = 0; $z.Whole = $false
+        $d4 = $null; try { $d4 = CU45-Decide '主机调用从机,用嘉立创EDA专业版画一个555闪烁LED电路的原理图和PCB' $null } catch { }
+        $z.Whole = $true
+        & $t 'switch: CU96_WHOLE=off = the 95.0 behaviour (the planner is asked and splits)' ($script:C96T.Calls -eq 1 -and $d4 -and @($d4.tasks).Count -eq 2)
+        # 4. CLEAN
+        $s1 = CU58-Single '主机调用从机,用嘉立创EDA专业版画一个555闪烁LED电路的原理图和PCB'
+        & $t 'clean: the slave receives the job, not the master talking ("主机调用从机," removed)' (@($s1.tasks)[0].task -match '^用嘉立创EDA专业版画' -and @($s1.tasks)[0].task -notmatch '主机|从机') (@($s1.tasks)[0].task)
+        $s2 = CU58-Single '主机指挥从机完成嘉立创EDA专业版的电路原理图和PCB绘制:LED闪烁电路'
+        & $t 'clean: "主机指挥从机完成..." -> "完成嘉立创EDA...", still the same EDA job' (@($s2.tasks)[0].task -match '^完成嘉立创EDA' -and [bool](EDA-Intent @($s2.tasks)[0].task))
+        $s3 = CU58-Single '主机调用从机,打开记事本写一句话'
+        & $t 'clean: a task that is not an EDA job is not touched' (@($s3.tasks)[0].task -match '主机')
+        $z.Clean = $false; $s4 = CU58-Single '主机调用从机,用嘉立创EDA专业版画一个555闪烁LED电路的原理图和PCB'; $z.Clean = $true
+        & $t 'switch: CU96_CLEAN=off = the 95.0 text' (@($s4.tasks)[0].task -match '主机调用从机')
+        # layer off
+        $z.On = $false
+        $o1 = [bool](EDA-Intent $yes[0]); $o2 = CU45-RoleSplit '主机分配任务,从机用立创EDA专业版绘制一块USB转串口板,包含原理图和PCB布线' $nodes
+        $script:C96T.Calls = 0; $o3 = $null; try { $o3 = CU45-Decide '主机调用从机,用嘉立创EDA专业版画一个555闪烁LED电路的原理图和PCB' $null } catch { }
+        $z.On = $true
+        & $t 'switch: layer off = the 95.0 behaviour in all three places' ((-not $o1) -and @($o2.plan.tasks).Count -eq 2 -and $script:C96T.Calls -eq 1)
+        & $t 'hooks: /cu96 and /test96 are read by the input loop' ((Get-Command CUV-ReadTask).ScriptBlock.ToString() -match 'cu96\|test96')
+    } catch { & $t ('self-test crashed: ' + $_.Exception.Message) $false } finally {
+        $z.On = $keep.On; $z.Whole = $keep.Whole; $z.Coord = $keep.Coord; $z.Verbs = $keep.Verbs; $z.Clean = $keep.Clean
+        $z.Kept = $keep.Kept; $z.Dropped = $keep.Dropped; $z.Widened = $keep.Widened; $z.Cleaned = $keep.Cleaned
+        $script:C45.Hub = $keep.Hub; $script:C45.Role = $keep.Role; $script:Key = $keep.Key
+    }
+    & $sayR ('CU 96.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(cu95|test95)  cu95|test95   (this loop adds /(cu96|test96)  cu96|test96)
+    while ($true) {
+        $line = & $script:C96O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu96|test96)(\s|$)') {
+            try { if ($line -match '^/test96') { [void](CU96-SelfTest) } else { CU96-Status } } catch { CU-Say ('  cu96: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host '  CU 96.0 one EDA job = one slave: on - the master never splits a schematic + PCB job over two PCs, a "分配任务 / 负责监控" clause is not a step, design / build / route words count as drawing words, the slave gets the job text   (/cu96, /test96, CU96=off)' -ForegroundColor Cyan
+'@
+if ($env:CU96 -ne 'off' -and (Get-Command EDA-Intent -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU45-Plan -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU45-RoleSplit -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CU58-Single -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CUV-ReadTask -CommandType Function -ErrorAction SilentlyContinue) -and $script:C95 -and $script:C95.On) {
+    try { . ([scriptblock]::Create($xyL96.Replace("`r`n", "`n"))) }
+    catch { if ($script:C96) { $script:C96.On = $false }; Write-Host ('  CU 96.0 层没有启用，已退回 95.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+if ($env:CU96_TEST -eq '1') {
+    if ($script:C96 -and $script:C96.On -and (Get-Command CU96-SelfTest -ErrorAction SilentlyContinue)) { $xyOk96 = @(CU96-SelfTest)[-1]; exit $(if ($xyOk96) { 0 } else { 1 }) }
+    Write-Host '  CU 96.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# ==== CU 96.0 END ====
 
 # 启动器自己的“这是一台正在运行的主机”检查：只看角色与调度器，不看当前有没有从机（91.0 之后 CU58-Active 随从机数量实时变化）
 function XY91-MasterRole {
