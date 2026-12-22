@@ -1,21 +1,33 @@
-# 星驿 Xingyi · Get-Xingyi.ps1  引导器（新增文件，原有文件一个字节都不用改）
+# 星驿 Xingyi · Get-Xingyi.ps1  引导器 v2（只覆盖本文件；引擎 / 启动器 / 网页一个字节都不改）
 #
-# 一行命令（PowerShell 7.4+，普通交互窗口）：
+# 一行命令（PowerShell 7.4+，普通交互窗口；主机和从机都用这一行）：
 #   irm https://cdn.jsdelivr.net/gh/bizuming1-ui/xingyi@main/Get-Xingyi.ps1 | iex
 # 备用（jsDelivr 不通时）：
 #   irm https://raw.githubusercontent.com/bizuming1-ui/xingyi/main/Get-Xingyi.ps1 | iex
 #
-# 它解决的两个问题：
-#   1) jsDelivr 的 @main 是“分支缓存”（s-maxage=43200 = 12 小时，浏览器 7 天），GitHub 已经是新版，CDN 仍然发旧版。
-#      → 本引导器先向 GitHub 问“main 现在是哪一个提交(SHA)”，再按 @<SHA> 下载。@<SHA> 的内容永远不变，不存在“旧缓存”。
-#   2) Install-Xingyi.ps1 需要 $PSScriptRoot 旁边有 “computer use”（原版引擎）和 web\index.html（网页，build 87+）。
-#      “irm | iex” 时 $PSScriptRoot 是空的：启动器第 34 行 Join-Path 直接报错，网页也永远用不上，只能退回引擎内置的旧页面(build 57)。
-#      → 本引导器把三个文件整套下载到 %LOCALAPPDATA%\xingyi\app\<SHA前12位>\ ，再用“真正的文件”方式运行，
-#        于是 $PSScriptRoot 正确，web\index.html 被启动器采用（和仓库里的网页逐字节一致）。
+# 它解决的问题（v1 已有）：
+#   1) jsDelivr 的 @main 是“分支缓存”（最长 12 小时），GitHub 已是新版而 CDN 仍发旧版。
+#      → 先向 GitHub 问“main 现在是哪个提交(SHA)”，再按 @<SHA> 下载（@<SHA> 的内容永远不变）。
+#   2) Install-Xingyi.ps1 需要 $PSScriptRoot 旁边有 “computer use” 和 web\index.html。
+#      → 整套下载到 %LOCALAPPDATA%\xingyi\app\<SHA前12位>\ 后，以“文件”方式运行。
+#   3) 能连上 GitHub API 时，用 git blob SHA-1 逐字节对照文件树，不一致就换镜像重下。
 #
-# 安全：只下载本仓库的三个文件；能连上 GitHub API 时，用 git blob SHA-1 逐字节对照 GitHub 的文件树，不一致就换镜像重下。
-# 开关：XY_REF=<分支/标签/完整SHA> 固定版本(回滚用) | XY_OFFLINE=1 直接用本机最新缓存 | XY_NOPURGE=1 不顺手清 jsDelivr 旧缓存
-#       XY_PROFILE=1 子进程加载你的 PowerShell 配置文件(默认不加载) | XY_BOOT_TEST=1 只下载校验，不启动(自检用)
+# v2 新增（全部是引导层加固，不碰引擎）：
+#   A) 还没有 PowerShell 7.4+（例如在自带的 Windows PowerShell 5.1 里粘贴了命令）：
+#      不再只报错——找到已装的 pwsh 就在新窗口里自动重跑；没有就用 winget 安装（先问你一次）再重跑。
+#   B) 提交号解析多一条后备：GitHub API（每小时 60 次/IP，校园网/公司网共用出口时很容易被限流）
+#      → git 智能 HTTP（github.com 主站，不走 API 限额）→ atom 订阅 → 才退到“浮动缓存”。
+#   C) 下载更快失败、更少重复：每个镜像连接超时 15 秒、数据流停顿超过 30 秒即判失败（v1 的 -TimeoutSec 只管连接，下载中途卡住会无限等）；某镜像连不上后，后面的文件先不再等它；
+#      整轮都失败时再整体重试 1 轮。
+#   D) 自检与排错开关：XY_DIAG=1 只测各镜像连通性与耗时；XY_SKIP_HOSTS=a,b 跳过指定镜像。
+#
+# 开关：XY_REF=<分支/标签/完整SHA> 固定版本(回滚用) | XY_OFFLINE=1 直接用本机最新缓存 | XY_STRICT=1 下载失败不退回旧缓存
+#       XY_NOPURGE=1 不顺手清 jsDelivr 旧缓存 | XY_PROFILE=1 子进程加载你的 PowerShell 配置文件(默认不加载)
+#       XY_BOOT_TEST=1 只下载校验，不启动(自检用) | XY_AUTOINSTALL=1 缺 PowerShell 7 时不再询问直接用 winget 安装
+#       XY_DIAG=1 只做网络连通性诊断 | XY_SKIP_HOSTS=cdn.jsdelivr.net,gcore.jsdelivr.net 跳过这些镜像主机
+#
+# 兼容性：本文件的语法同时能被 Windows PowerShell 5.1 解析（版本检查必须在 5.1 里也能运行），
+#         所以不使用三元运算符 / ?? / && / || 等 PowerShell 7 专有语法。
 
 function Invoke-XingyiBootstrap {
     $ErrorActionPreference = 'Stop'
@@ -23,33 +35,123 @@ function Invoke-XingyiBootstrap {
     $owner = 'bizuming1-ui'; $repo = 'xingyi'
     $ref = 'main'; if ($env:XY_REF) { $ref = $env:XY_REF.Trim() }
     $isTest = ($env:XY_BOOT_TEST -eq '1')
-    $S = @{ Host = '' }
+    $S = @{ Host = ''; Dead = @{} }
     $files = @('Install-Xingyi.ps1', 'computer use', 'web/index.html')
+    $skip = @(); if ($env:XY_SKIP_HOSTS) { $skip = @($env:XY_SKIP_HOSTS.Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ }) }
 
     function Say([string]$m, [string]$c = 'Gray') { Write-Host $m -ForegroundColor $c }
+    function Skipped([string]$url) { try { return ($skip -contains ([Uri]$url).Host.ToLowerInvariant()) } catch { return $false } }
 
-    if ($PSVersionTable.PSVersion -lt [version]'7.4') {
-        throw '需要 PowerShell 7.4 或更新版本。安装：winget install --id Microsoft.PowerShell -e   然后在“PowerShell 7”窗口里重新运行。'
+    # ------------------------------------------------------------------ A) PowerShell 7.4+ 检查（5.1 里也要能跑到这里）
+    $psv = $PSVersionTable.PSVersion
+    if ($isTest -and $env:XY_FAKE_PSVER) { $psv = [version]$env:XY_FAKE_PSVER }
+    if ($psv -lt [version]'7.4') {
+        $u1 = 'https://cdn.jsdelivr.net/gh/' + $owner + '/' + $repo + '@main/Get-Xingyi.ps1'
+        $u2 = 'https://raw.githubusercontent.com/' + $owner + '/' + $repo + '/main/Get-Xingyi.ps1'
+        $child = ('$ProgressPreference=''SilentlyContinue''; try {{ irm {0} | iex }} catch {{ irm {1} | iex }}' -f ("'" + $u1 + "'"), ("'" + $u2 + "'"))
+
+        function FindPwsh7 {
+            $cand = @()
+            if ($env:ProgramFiles) { $cand += (Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe') }
+            if ($env:LOCALAPPDATA) { $cand += (Join-Path $env:LOCALAPPDATA 'Microsoft\powershell\pwsh.exe'); $cand += (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\pwsh.exe') }
+            $g = Get-Command pwsh -ErrorAction SilentlyContinue
+            if ($g) { $cand += $g.Source }
+            foreach ($p in $cand) {
+                if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) {
+                    try {
+                        $v = (& $p -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>$null | Select-Object -First 1)
+                        if ($v -and ([version]($v -replace '[^0-9.].*$', '')) -ge [version]'7.4') { return $p }
+                    } catch { }
+                }
+            }
+            return $null
+        }
+        function Relaunch([string]$pwshPath) {
+            Say ('  正在新窗口里用 PowerShell 7 重新运行引导器：' + $pwshPath) 'Green'
+            if ($isTest) { Say '  XY_BOOT_TEST=1：只演示，不真的打开新窗口。' 'Yellow'; return }
+            Start-Process -FilePath $pwshPath -ArgumentList @('-NoLogo', '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', ('"' + $child + '"'))
+        }
+
+        Say ''
+        Say ('  当前是 PowerShell ' + $psv + '，星驿需要 PowerShell 7.4 或更新版本。') 'Yellow'
+        $p7 = FindPwsh7
+        if ($p7) { Say '  本机已经装有 PowerShell 7.4+。' 'Green'; Relaunch $p7; return }
+
+        $wg = Get-Command winget -ErrorAction SilentlyContinue
+        if (-not $wg) {
+            throw ('没有找到 winget，无法自动安装。请手动安装 PowerShell 7（https://aka.ms/PSWindows 或微软商店搜索 “PowerShell”），然后在“PowerShell 7”窗口里重新运行同一行命令。')
+        }
+        $go = $true
+        if ($env:XY_AUTOINSTALL -ne '1' -and -not $isTest) {
+            $a = Read-Host '  现在用 winget 安装 PowerShell 7？(Y/n，约 100 MB，需要几分钟)'
+            if ($a -match '^\s*[nN]') { $go = $false }
+        }
+        if (-not $go) { throw '已取消。请自行安装 PowerShell 7：winget install --id Microsoft.PowerShell -e   然后在“PowerShell 7”窗口里重新运行。' }
+        if ($isTest) { Say '  XY_BOOT_TEST=1：会执行 winget install --id Microsoft.PowerShell -e（此处跳过）。' 'Yellow'; return }
+        Say '  正在安装 PowerShell 7（winget）…' 'Cyan'
+        & winget install --id Microsoft.PowerShell -e --accept-package-agreements --accept-source-agreements
+        $p7 = FindPwsh7
+        if (-not $p7) { throw '安装命令已结束，但仍找不到 PowerShell 7.4+。请关闭本窗口，从开始菜单打开“PowerShell 7”，再运行同一行命令。' }
+        Relaunch $p7
+        return
     }
-    if (-not $isTest) {
+    if (-not $isTest -and $env:XY_DIAG -ne '1') {
         if (-not $IsWindows) { throw '请使用 Windows 上的 PowerShell 7.4 或更新版本。' }
         if ([Console]::IsInputRedirected) { throw '请从交互式 PowerShell 7 窗口运行（不能是管道 / 重定向输入）。' }
     }
 
+    # ------------------------------------------------------------------ 网络小工具
     function GetText([string]$url, [hashtable]$headers, [int]$sec) {
+        if (Skipped $url) { return $null }
         try {
-            $r = Invoke-WebRequest -Uri $url -Headers $headers -TimeoutSec $sec -UserAgent 'xingyi-bootstrap' -UseBasicParsing -ErrorAction Stop
+            $r = Invoke-WebRequest -Uri $url -Headers $headers -ConnectionTimeoutSeconds $sec -OperationTimeoutSeconds $sec -UserAgent 'xingyi-bootstrap' -UseBasicParsing -ErrorAction Stop
             $c = $r.Content
             if ($c -is [byte[]]) { $c = [Text.Encoding]::UTF8.GetString($c) }
             return [string]$c
         } catch { return $null }
     }
 
-    # main 现在是哪个提交：GitHub API → GitHub atom（两者都直接问 GitHub，不经过任何 CDN 缓存）
+    # ------------------------------------------------------------------ D) 只做网络诊断
+    if ($env:XY_DIAG -eq '1') {
+        Say ''
+        Say '  星驿 Xingyi 网络诊断（只测连通性与耗时，不下载、不启动）' 'Cyan'
+        $probe = @(
+            @('GitHub API        ', "https://api.github.com/repos/$owner/$repo/commits/$ref"),
+            @('GitHub git 协议   ', "https://github.com/$owner/$repo.git/info/refs?service=git-upload-pack"),
+            @('GitHub atom       ', "https://github.com/$owner/$repo/commits/$ref.atom"),
+            @('cdn.jsdelivr.net  ', "https://cdn.jsdelivr.net/gh/$owner/$repo@$ref/README.md"),
+            @('fastly.jsdelivr   ', "https://fastly.jsdelivr.net/gh/$owner/$repo@$ref/README.md"),
+            @('gcore.jsdelivr    ', "https://gcore.jsdelivr.net/gh/$owner/$repo@$ref/README.md"),
+            @('testingcf.jsdelivr', "https://testingcf.jsdelivr.net/gh/$owner/$repo@$ref/README.md"),
+            @('raw.githubusercont', "https://raw.githubusercontent.com/$owner/$repo/$ref/README.md"),
+            @('github.com/raw    ', "https://github.com/$owner/$repo/raw/$ref/README.md")
+        )
+        foreach ($p in $probe) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $t = GetText $p[1] @{} 15
+            $ms = $sw.ElapsedMilliseconds
+            if ($t) { Say ('  OK    ' + $p[0] + '  ' + $ms + ' ms') 'Green' } else { Say ('  FAIL  ' + $p[0] + '  ' + $ms + ' ms') 'Red' }
+        }
+        Say '  至少要有：一个 GitHub 项（API / git 协议 / atom）+ 一个下载项（jsDelivr 或 raw）。' 'DarkGray'
+        return
+    }
+
+    # ------------------------------------------------------------------ B) main 现在是哪个提交
     function ResolveSha {
         if ($ref -match '^[0-9a-fA-F]{40}$') { return $ref.ToLowerInvariant() }
+        # 1) GitHub API（有限流：未登录每小时 60 次/IP）
         $t = GetText "https://api.github.com/repos/$owner/$repo/commits/$ref" @{ Accept = 'application/vnd.github.sha' } 10
         if ($t -and $t.Trim() -match '^[0-9a-f]{40}$') { return $t.Trim() }
+        # 2) git 智能 HTTP（github.com 主站，不占 API 限额）
+        $t = GetText "https://github.com/$owner/$repo.git/info/refs?service=git-upload-pack" @{} 12
+        if ($t) {
+            $q = [regex]::Escape($ref)
+            foreach ($pat in @("([0-9a-f]{40}) refs/heads/$q\b", "([0-9a-f]{40}) refs/tags/$q\^\{\}", "([0-9a-f]{40}) refs/tags/$q\b")) {
+                $m = [regex]::Match($t, $pat)
+                if ($m.Success) { return $m.Groups[1].Value }
+            }
+        }
+        # 3) atom 订阅
         $t = GetText "https://github.com/$owner/$repo/commits/$ref.atom" @{} 12
         if ($t) { $m = [regex]::Match($t, 'Grit::Commit/([0-9a-f]{40})'); if ($m.Success) { return $m.Groups[1].Value } }
         return $null
@@ -73,6 +175,7 @@ function Invoke-XingyiBootstrap {
         return [Convert]::ToHexString([Security.Cryptography.SHA1]::HashData($all)).ToLowerInvariant()
     }
 
+    # 下载地址顺序：上次成功的主机 → 其余 → 本次已连不上的主机放最后；XY_SKIP_HOSTS 里的完全不用
     function UrlsFor([string]$rev, [string]$path, [bool]$floating) {
         $e = (($path -split '/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
         $cb = ''; if ($floating) { $cb = '?xy=' + [DateTime]::UtcNow.Ticks }
@@ -84,8 +187,11 @@ function Invoke-XingyiBootstrap {
             "https://github.com/$owner/$repo/raw/$rev/$e$cb",
             "https://testingcf.jsdelivr.net/gh/$owner/$repo@$rev/$e"
         )
-        if ($S.Host) { $l = @($l | Where-Object { ([Uri]$_).Host -eq $S.Host }) + @($l | Where-Object { ([Uri]$_).Host -ne $S.Host }) }
-        return $l
+        $l = @($l | Where-Object { -not (Skipped $_) })
+        $good = @($l | Where-Object { -not $S.Dead.ContainsKey(([Uri]$_).Host) })
+        $dead = @($l | Where-Object { $S.Dead.ContainsKey(([Uri]$_).Host) })
+        if ($S.Host) { $good = @($good | Where-Object { ([Uri]$_).Host -eq $S.Host }) + @($good | Where-Object { ([Uri]$_).Host -ne $S.Host }) }
+        return @($good) + @($dead)
     }
 
     function Looks([string]$path, [byte[]]$b) {
@@ -96,30 +202,39 @@ function Invoke-XingyiBootstrap {
         return $true
     }
 
+    # C) 每个镜像连接超时 15 秒、读数据停顿 30 秒；连不上的主机记入 Dead，后面的文件先不再等它；整轮失败再重试 1 轮
     function Fetch([string]$rev, [string]$path, [string]$dest, $entry, [bool]$floating) {
         $tmp = $dest + '.part'
         $why = ''
-        foreach ($u in (UrlsFor $rev $path $floating)) {
-            try {
-                if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
-                Invoke-WebRequest -Uri $u -OutFile $tmp -TimeoutSec 60 -UserAgent 'xingyi-bootstrap' -UseBasicParsing -ErrorAction Stop
-                $b = [IO.File]::ReadAllBytes($tmp)
-                if ($b.Length -lt 1000) { throw '文件太小(被拦截或空页面)' }
-                if ($entry) {
-                    if ([long]$entry.size -ne [long]$b.Length) { throw ('大小不一致：GitHub ' + $entry.size + ' / 收到 ' + $b.Length) }
-                    if ((BlobSha $b) -ne [string]$entry.sha) { throw '与 GitHub 文件树的 SHA 不一致(镜像内容不对)' }
+        foreach ($pass in 1..2) {
+            foreach ($u in (UrlsFor $rev $path $floating)) {
+                $h = ([Uri]$u).Host
+                $inFlight = $true
+                try {
+                    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
+                    Invoke-WebRequest -Uri $u -OutFile $tmp -ConnectionTimeoutSeconds 15 -OperationTimeoutSeconds 30 -UserAgent 'xingyi-bootstrap' -UseBasicParsing -ErrorAction Stop
+                    $inFlight = $false
+                    $b = [IO.File]::ReadAllBytes($tmp)
+                    if ($b.Length -lt 1000) { throw '文件太小(被拦截或空页面)' }
+                    if ($entry) {
+                        if ([long]$entry.size -ne [long]$b.Length) { throw ('大小不一致：GitHub ' + $entry.size + ' / 收到 ' + $b.Length) }
+                        if ((BlobSha $b) -ne [string]$entry.sha) { throw '与 GitHub 文件树的 SHA 不一致(镜像内容不对)' }
+                    }
+                    if (-not (Looks $path $b)) { throw '内容不是预期的文件' }
+                    Move-Item -LiteralPath $tmp -Destination $dest -Force
+                    $S.Host = $h
+                    return $b.Length
+                } catch {
+                    $why = $_.Exception.Message
+                    $S.Dead[$h] = $true
+                    $tag = ''; if ($inFlight) { $tag = '（连接/传输失败）' }
+                    Say ('    ! ' + $h + ' 失败' + $tag + '：' + $why + '，换下一个镜像') 'DarkYellow'
                 }
-                if (-not (Looks $path $b)) { throw '内容不是预期的文件' }
-                Move-Item -LiteralPath $tmp -Destination $dest -Force
-                $S.Host = ([Uri]$u).Host
-                return $b.Length
-            } catch {
-                $why = $_.Exception.Message
-                Say ('    ! ' + ([Uri]$u).Host + ' 失败：' + $why + '，换下一个镜像') 'DarkYellow'
             }
+            if ($pass -eq 1) { Say '    ! 所有镜像本轮都失败，2 秒后整体重试一轮…' 'DarkYellow'; Start-Sleep -Seconds 2 }
         }
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
-        throw ('所有镜像都下载失败：' + $path + '（' + $why + '）')
+        throw ('所有镜像都下载失败：' + $path + '（' + $why + '）。可运行 $env:XY_DIAG=''1'' 后再粘贴一行命令，查看是哪些线路不通。')
     }
 
     function LocalPath([string]$dir, [string]$path) { return (Join-Path $dir ($path.Replace('/', [string][IO.Path]::DirectorySeparatorChar))) }
@@ -149,7 +264,7 @@ function Invoke-XingyiBootstrap {
     [void][IO.Directory]::CreateDirectory($base)
 
     Say ''
-    Say '  星驿 Xingyi 引导器：确认 GitHub 上的最新版本，整套下载后再运行（不再依赖 CDN 的分支缓存）' 'Cyan'
+    Say '  星驿 Xingyi 引导器 v2：确认 GitHub 上的最新版本，整套下载后再运行（不再依赖 CDN 的分支缓存）' 'Cyan'
 
     $dir = $null; $sha = $null; $fresh = $false
     if ($env:XY_OFFLINE -eq '1') {
@@ -164,7 +279,7 @@ function Invoke-XingyiBootstrap {
             $dir = Join-Path $base $sha.Substring(0, 12)
             $rev = $sha
         } else {
-            Say '  ! 连不上 GitHub API，无法确认最新提交号：先清 jsDelivr 的分支缓存，再按分支名下载（会在下方如实标注）。' 'Yellow'
+            Say '  ! 连不上 GitHub（API / git 协议 / atom 都失败），无法确认最新提交号：先清 jsDelivr 的分支缓存，再按分支名下载（会在下方如实标注）。' 'Yellow'
             foreach ($f in $files) { [void](GetText ('https://purge.jsdelivr.net/gh/' + $owner + '/' + $repo + '@' + $ref + '/' + (($f -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/')) @{} 6) }
             Start-Sleep -Seconds 3
             $dir = Join-Path $base ('floating-' + [DateTime]::Now.ToString('yyyyMMddHHmmss'))
@@ -175,7 +290,7 @@ function Invoke-XingyiBootstrap {
         } else {
             try {
                 $tree = $null; if ($sha) { $tree = GetTree $sha }
-                if ($sha) { Say ('  GitHub 文件树校验：' + $(if ($tree) { '可用（逐字节对照 git blob SHA-1）' } else { '连不上（只靠 @提交号 的不可变地址保证内容）' })) 'DarkGray' }
+                if ($sha) { Say ('  GitHub 文件树校验：' + $(if ($tree) { '可用（逐字节对照 git blob SHA-1）' } else { '连不上或被限流（只靠 @提交号 的不可变地址 + 大小/内容特征保证）' })) 'DarkGray' }
                 [void][IO.Directory]::CreateDirectory($dir)
                 $sizes = [ordered]@{}
                 foreach ($f in $files) {
