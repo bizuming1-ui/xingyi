@@ -13124,7 +13124,7 @@ try {
 
 function CU92-Say([string]$m, [string]$c = 'Gray') { try { CU-Say $m $c } catch { Write-Host $m } }
 function CU92-Json($r) { try { if ($r -and $r.ok) { return (EDA-Json ([string]$r.result)) } } catch { }; return $null }
-function CU92-InTest { try { foreach ($f in (Get-PSCallStack)) { if ($f.FunctionName -match 'SelfTest' -and $f.FunctionName -ne 'CU92-SelfTest') { return $true } } } catch { }; return $false }
+function CU92-InTest { try { foreach ($f in (Get-PSCallStack)) { if ($f.FunctionName -match 'SelfTest' -and $f.FunctionName -ne 'CU92-SelfTest' -and $f.FunctionName -ne 'CU95-SelfTest') { return $true } } } catch { }; return $false }
 function CU92-Exec([string]$code, [int]$timeoutSec = 120) {
     if ($script:C92.TestExec) { return (& $script:C92.TestExec $code) }
     return (CU74-Exec $code $timeoutSec 30 1)
