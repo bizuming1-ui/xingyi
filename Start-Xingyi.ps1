@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# 星驿 Xingyi · CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
+# 星驿 Xingyi · CU 94.0 (快速关闭文件选择框：do=revert 不再读两遍整个对话框，实测 6.3 s → 不到 1 s；CU94=off 即 CU 93.0) · 上一版 CU 93.0 (快速且遵守布线规则的 PCB 布线器：每焊盘出线通道 / 仅 45° / 过孔避让 / 拆线重布 / 布线前独立校验；CU93=off 即 CU 92.0) · 上一版 CU 92.0 (布局一完成立刻布线：板框读回保证、无铜板同阶段救援布线、未冻结的板不再只读；CU92=off 即 CU 91.0) · 上一版 CU 91.0 (自适应主机：没有从机时主机自己一个一个做任务；连上一台以上从机后主机只分配任务和监控；CU91=off 即 CU 90.0) · 上一版 CU 90.0 (PCB 必出铜层：双层布线器 + 失败诊断；CU90=off 即 CU 89.0) · 上一版 CU 89.0 | 完整运行日志可下载（网页面板“下载完整运行日志”按钮 / 命令 /log89；每行带毫秒时间戳，动作与观察精确计时，自带性能摘要和自动建议）+ 流畅调优（1 ms 计时器、关闭电源节流、GC 低延迟、线程池预热、关闭控制台快速编辑卡死；叠在 88.0 之上）+ 画面更流畅（屏幕墙帧率上限 24→30 / 从机上限 30→60，由原有的自适应阶梯按网络与 CPU 自动降档；网页 build 88：共享屏幕默认 60 帧 + 8 Mbit/s、拥塞时“平衡”降档而不是只降帧率；只改默认值，用户自己设过的值与所有环境变量优先，叠在 87.0 之上）+ 同一台电脑逐条做（编号任务整条链固定到同一台从机，桌面状态连续；模拟器网页与真实集群的逐条规则一致，叠在 86.0 之上）+ 逐条下发（长任务整理成编号任务后，一项做完并核对再发下一项，叠在 85.0 之上）+ 指挥聊天防刷屏 + 编号任务单显示 + DeepSeek 连接预热（叠在 83.0 编号任务分派之上）
 # 单文件覆盖 · CU89=off 恢复 CU 88.0 · CU88=off 恢复 CU 87.0 · CU87=off 恢复 CU 86.0 · CU86=off 恢复 CU 85.0 · CU85=off 恢复 CU 84.0 · CU84=off 恢复 CU 83.0 · CU83=off 恢复 CU 82.0 · 基线 6d25813(CU 81.0) → CU 82.0 · CU82=off 恢复 CU 81.0 · CU81=off 恢复 CU 80.0 · CU80=off 恢复 CU 79.0 · CU79=off 恢复 CU 78.0 rev2
 # 01  焊盘直线外引，顶层与底层均避开封装
 # 02  首次布线后只读检查，不自动修补
@@ -13947,6 +13947,215 @@ if ($env:CU93_TEST -eq '1') {
     Write-Host '  CU 93.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
 }
 # ==== CU 93.0 END ====
+# ==== CU 94.0 BEGIN (quick popup revert) ====
+# CU 94.0：快速关闭文件选择框（纯 PowerShell；只包装 CU-PopAct 的 do=revert 一个分支，引擎与 62.0 – 93.0 各层、集群协议、所有界面文字与命令一个字节没动；任何一步失败 → 保持 93.0；CU94=off 即精确的 93.0）
+$xyL94 = @'
+# CU 94.0 layer - 93.0 deepened, not enlarged: CLOSING A FILE CHOOSER NO LONGER READS THE WHOLE DIALOG TWICE.
+# Engine, 62.0 - 93.0 layers, wire protocol, every old screen text and command: untouched. Exit: CU94=off = exactly 93.0 (nothing below is loaded).
+# What was measured (real run log xingyi-run-solo-20261222-004817.log, 145 model steps, 693 s):
+#   act:popup  7 calls, min 5934 ms, median 6285 ms, max 12861 ms  = 50.3 s of the run (every call was  {"a":"popup","do":"revert"}  on the browser's "Open" chooser, then b_upload)
+#   all other actions had a median of 5 - 1063 ms; the 12.9 s call is exactly twice the 6 s calls.
+# What was found (reading CU-PopAct / CU-PopOf / CU-PopInfo):
+#   do=revert needs ONE thing: the window handle (and the window to go back to). But CU-PopAct first finds the popup (cached in $script:Pops, or the foreground window), then
+#   calls CU-PopOf AGAIN to "refresh" it. CU-PopOf = CU-PopInfo = up to five UIA FindAll(Descendants) over the dialog (its file list holds the whole Desktop) + an OCR fallback.
+#   That read is only used by look / accept / dismiss. For revert its result is thrown away (only Kind elevation / auth is looked at).
+# 94.0: for do=revert ONLY, when the popup is a known one (cached in $script:Pops, not elevation / auth) or the foreground window is a browser file chooser (#32770 owned by chrome / msedge / brave):
+#   close it by handle, wait for it to be gone (polling, at most the same 400 ms), go back to the window we came from, answer with the SAME text as before.
+#   Everything else (look / accept / dismiss, an unknown dialog, elevation / auth, nothing open, any error) goes to the original CU-PopAct untouched.
+#   The model still sees the identical result line, so no prompt, memo or plan changes.
+# Switches: CU94=off (= exactly 93.0) | CU94_REVERT=off (loaded, but every revert runs the original)
+# Commands: /cu94 (status)  /test94 (self-test: scripted windows, no desktop / browser / internet)   CU94_TEST=1 runs the self-test and exits
+# Languages, said plainly: PowerShell only. This removes a measured, deterministic wait of the revert action; it does not make the model or the page loads faster.
+#   Expected effect on that run: 7 reverts 50.3 s -> about 5 s (about 8 % of the whole run). Measure it yourself: the next run log shows act:popup in the performance summary.
+
+$script:C94 = @{ On = $true; Ver = '94.0'; Revert = ($env:CU94_REVERT -ne 'off'); Fast = 0; Cached = 0; Browser = 0; Fallback = 0; Ms = [long]0; Last = ''
+    Closer = { param($h) [void][CU5.Native]::Close([IntPtr][long]$h) } }
+foreach ($need94 in 'CU-Say', 'CU-Cut', 'CU-PopAct', 'CU-WSnap', 'CU-Wins', 'CU-Fg', 'CU-Back', 'CU-PopStrong', 'CUV-ReadTask') {
+    if (-not (Get-Command $need94 -CommandType Function -ErrorAction SilentlyContinue)) { throw ('CU94: the function ' + $need94 + ' is missing') }
+}
+$script:C94O = @{ 'CU-PopAct' = ${function:CU-PopAct}; 'CUV-ReadTask' = ${function:CUV-ReadTask} }
+foreach ($k94 in @($script:C94O.Keys)) { if (-not $script:C94O[$k94]) { throw ('CU94: cannot capture ' + $k94) } }
+# the engine text this layer mirrors must still be there (an engine that changed makes the layer step aside instead of guessing)
+$xyOrig94 = [string]$script:C94O['CU-PopAct']
+if (-not $xyOrig94.Contains("with a window-close message: ") -or -not $xyOrig94.Contains("STILL OPEN (it refused: use dismiss or its Cancel button)") -or -not $xyOrig94.Contains("'elevation', 'auth'")) { throw 'CU94: the engine CU-PopAct is not the one this layer was written for' }
+
+function CU94-Alive($alive, $h) { return @($alive | Where-Object { [long]$_.H -eq [long]$h } | Select-Object -First 1) }
+
+# $null = "not mine, run the original"; otherwise the result line of the original, byte for byte.
+function CU94-Try($a) {
+    $z = $script:C94
+    $do = ([string]($a.do ?? $(if ($a.name) { 'accept' } else { 'look' }))).ToLower()
+    if ($do -ne 'revert') { return $null }
+    $b0 = CU-WSnap
+    $alive = @(CU-Wins)
+    $p = $null; $live = $null; $via = ''
+    foreach ($q in @($script:Pops)) {
+        if (-not $q) { continue }
+        $lw = @(CU94-Alive $alive $q.H)
+        if ($lw.Count -and $lw[0]) { $p = $q; $live = $lw[0]; $via = 'cached'; break }
+    }
+    $prev = ''
+    if ($p) {
+        if ([string]$p.Kind -in 'elevation', 'auth') { return $null }
+        $prev = [string]$p.Prev
+    } else {
+        $f = CU-Fg
+        $lw = @(CU94-Alive $alive $f.H)
+        $w = if ($lw.Count) { $lw[0] } else { $null }
+        if (-not $w -or -not (CU-PopStrong $w)) { return $null }
+        if ([string]$w.Cls -ne '#32770' -or ($script:BrowserProcs -notcontains ([string]$w.Proc).ToLower())) { return $null }
+        $live = $w; $via = 'browser'
+    }
+    $h = $live.H
+    try { & $z.Closer $h } catch { return $null }
+    # from here on the popup has been asked to close: never fall back to the original (it would say "no popup is open")
+    $gone = $false
+    try {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        while ($true) {
+            Start-Sleep -Milliseconds 40
+            $gone = -not @(CU-Wins | Where-Object { [long]$_.H -eq [long]$h }).Count
+            if ($gone -or $sw.ElapsedMilliseconds -ge 400) { break }
+        }
+    } catch { }
+    try {
+        $pv = if ($prev) { $prev } else { [string]$b0.Fg }
+        if ($pv) { try { CU-Back ([IntPtr][long]$pv) } catch { } }
+    } catch { }
+    if ($via -eq 'cached') { $z.Cached++ } else { $z.Browser++ }
+    return "closed '$(CU-Cut ([string]$live.Title) 30)' with a window-close message: $(if ($gone) { 'gone' } else { 'STILL OPEN (it refused: use dismiss or its Cancel button)' })"
+}
+
+function CU94-Status {
+    $z = $script:C94
+    CU-Say ('  CU 94.0 快速关闭文件选择框: ' + $(if (-not $z.On) { '未启用(已退回 93.0)' } else { '已启用' }) + '    revert 快速通道: ' + $(if ($z.Revert) { '开' } else { '关(CU94_REVERT=off)' })) 'Cyan'
+    CU-Say ('    已走快速通道 ' + $z.Fast + ' 次(已知弹窗 ' + $z.Cached + ' / 浏览器文件框 ' + $z.Browser + '), 回退到原函数 ' + $z.Fallback + ' 次, 快速通道累计 ' + $z.Ms + ' ms' + $(if ($z.Last) { '    最近一次: ' + $z.Last } else { '' })) 'Gray'
+    CU-Say '  命令: /cu94   /test94    开关: CU94=off(= 精确的 93.0)  CU94_REVERT=off' 'DarkGray'
+}
+
+# ---------------------------------------------------------------- self-test   /test94   or   $env:CU94_TEST = '1'   (scripted windows: no desktop, no browser, no internet)
+function CU94-SelfTest {
+    $z = $script:C94; $tally = @{ Ok = 0; Bad = 0 }
+    $sayR = { param($m, $c) try { Write-Host $m -ForegroundColor $c } catch { } }
+    $t = { param($name, $ok) if ($ok) { $tally.Ok++; & $sayR ('  ok   ' + $name) 'Green' } else { $tally.Bad++; & $sayR ('  FAIL ' + $name) 'Red' } }
+    & $sayR 'CU 94.0 self-test (a fast revert of a popup: scripted windows, the original CU-PopAct is replaced by a probe)' 'Cyan'
+    $m = @{ Alive = @(); Closed = @(); Backs = @(); Fg = 0; Refuse = $false; Orig = 0; Boom = $false }
+    $mkw = { param($h, $proc, $title, $cls) [pscustomobject]@{ H = [IntPtr][long]$h; Proc = $proc; Title = $title; Cls = $cls; Own = [IntPtr]::Zero } }
+    function CU-WSnap { return @{ W = @{}; Fg = [string]$m.Fg } }
+    function CU-Wins { param([bool]$all = $false) return @($m.Alive) }
+    function CU-Fg { return [pscustomobject]@{ H = [IntPtr][long]$m.Fg; Title = ''; Proc = '' } }
+    function CU-Back($h) { $m.Backs += [long]$h }
+    $saveClose = $z.Closer; $saveOrig = $script:C94O['CU-PopAct']; $savePops = $script:Pops; $saveRev = $z.Revert
+    $reset = { $m.Closed = @(); $m.Backs = @(); $m.Orig = 0; $m.Refuse = $false; $m.Boom = $false; $z.Revert = $true }
+    try {
+        # the engine text this layer mirrors (checked on the REAL original before it is replaced by a probe)
+        $src = [string]$saveOrig
+        & $t 'engine text: the revert result line is the one this layer prints' ($src.Contains("closed '`$(CU-Cut `$p.Title 30)' with a window-close message: `$(if (`$gone) { 'gone' } else { 'STILL OPEN (it refused: use dismiss or its Cancel button)' })"))
+        & $t 'engine text: elevation / auth popups are refused before a revert' ($src.Contains("if (`$p.Kind -in 'elevation', 'auth') { throw"))
+        & $t 'wiring: CU-PopAct is the 94.0 wrapper, the original is kept' ((Get-Command CU-PopAct -CommandType Function).ScriptBlock.ToString().Contains('CU94-Try') -and $saveOrig)
+        $z.Closer = { param($h) if ($m.Boom) { throw 'close failed' }; $m.Closed += [long]$h; if (-not $m.Refuse) { $m.Alive = @($m.Alive | Where-Object { [long]$_.H -ne [long]$h }) } }.GetNewClosure()
+        $script:C94O['CU-PopAct'] = { param($a) $m.Orig++; 'ORIG' }.GetNewClosure()
+        $dlg = { & $mkw 100 'chrome' '打开' '#32770' }
+        $a = @{ a = 'popup'; do = 'revert' }
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = '42'; Title = 'stale' })
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $r = CU-PopAct $a; $ms = $sw.ElapsedMilliseconds
+        & $t 'cached chooser: the original is NOT called, the result line is the original wording with the live title' ($m.Orig -eq 0 -and $r -eq "closed '打开' with a window-close message: gone")
+        & $t 'cached chooser: closed by its handle, then back to the window it came from' (($m.Closed -join ',') -eq '100' -and ($m.Backs -join ',') -eq '42')
+        & $t 'cached chooser: fast (no dialog read, no fixed 400 ms sleep)' ($ms -lt 400)
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = ''; Title = 'x' })
+        $r = CU-PopAct $a
+        & $t 'cached chooser without a previous window: goes back to the foreground window of the snapshot (as the original does)' ($m.Orig -eq 0 -and ($m.Backs -join ',') -eq '100')
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'elevation'; Prev = ''; Title = 'UAC' })
+        $r = CU-PopAct $a
+        & $t 'elevation popup: the original decides (nothing is closed here)' ($m.Orig -eq 1 -and $m.Closed.Count -eq 0 -and $r -eq 'ORIG')
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100; $script:Pops = @()
+        $r = CU-PopAct $a
+        & $t 'not cached, foreground browser file chooser (#32770): fast revert, no dialog read' ($m.Orig -eq 0 -and ($m.Closed -join ',') -eq '100' -and $r -like "closed '打开'*gone")
+
+        & $reset; $m.Alive = @(& $mkw 101 'notepad' 'Save As' '#32770'); $m.Fg = 101; $script:Pops = @()
+        $r = CU-PopAct $a
+        & $t 'not cached, a dialog of another program: the original decides' ($m.Orig -eq 1 -and $m.Closed.Count -eq 0)
+
+        & $reset; $m.Alive = @(& $mkw 102 'chrome' 'Google' 'Chrome_WidgetWin_1'); $m.Fg = 102; $script:Pops = @()
+        $r = CU-PopAct $a
+        & $t 'not cached, the foreground window is the browser itself (not a dialog): the original decides (it raises "no popup is open")' ($m.Orig -eq 1 -and $m.Closed.Count -eq 0)
+
+        & $reset; $m.Alive = @(); $m.Fg = 0; $script:Pops = @()
+        $r = CU-PopAct $a
+        & $t 'nothing open: the original decides' ($m.Orig -eq 1 -and $r -eq 'ORIG')
+
+        foreach ($do in 'look', 'accept', 'dismiss') {
+            & $reset; $m.Alive = @(& $dlg); $m.Fg = 100
+            $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = '42'; Title = 'x' })
+            $r = CU-PopAct @{ a = 'popup'; do = $do }
+            & $t ('do=' + $do + ': always the original') ($m.Orig -eq 1 -and $m.Closed.Count -eq 0)
+        }
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = '42'; Title = 'x' })
+        $r = CU-PopAct @{ a = 'popup'; name = 'C:\a.txt' }
+        & $t 'name without do (= accept): always the original' ($m.Orig -eq 1 -and $m.Closed.Count -eq 0)
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100; $m.Refuse = $true
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = '42'; Title = 'x' })
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $r = CU-PopAct $a; $ms = $sw.ElapsedMilliseconds
+        & $t 'a dialog that refuses to close: the same "STILL OPEN" answer after at most ~400 ms, no fallback' ($m.Orig -eq 0 -and $r -like "*STILL OPEN (it refused: use dismiss or its Cancel button)" -and $ms -ge 350 -and $ms -lt 1500)
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100; $m.Boom = $true
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = '42'; Title = 'x' })
+        $r = CU-PopAct $a
+        & $t 'the close call itself fails: the original runs (it reports the error its own way)' ($m.Orig -eq 1)
+
+        & $reset; $m.Alive = @(& $dlg); $m.Fg = 100; $z.Revert = $false
+        $script:Pops = @([pscustomobject]@{ H = [IntPtr]100; Kind = 'filedlg'; Prev = '42'; Title = 'x' })
+        $r = CU-PopAct $a
+        & $t 'CU94_REVERT=off: the original runs' ($m.Orig -eq 1 -and $m.Closed.Count -eq 0)
+    } finally {
+        $z.Closer = $saveClose; $script:C94O['CU-PopAct'] = $saveOrig; $script:Pops = $savePops; $z.Revert = $saveRev
+    }
+    & $sayR ('CU 94.0 self-test: ' + $tally.Ok + ' passed, ' + $tally.Bad + ' failed') $(if ($tally.Bad) { 'Red' } else { 'Green' })
+    return ($tally.Bad -eq 0)
+}
+
+# ---------------------------------------------------------------- hooks (installed LAST: if anything above failed to load, nothing has been changed)
+function CU-PopAct($a) {
+    $z = $script:C94
+    if ($z.On -and $z.Revert) {
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $r = $null
+        try { $r = CU94-Try $a } catch { $r = $null }
+        if ($null -ne $r) { $z.Fast++; $z.Ms += $sw.ElapsedMilliseconds; $z.Last = [string]$sw.ElapsedMilliseconds + ' ms'; return $r }
+        try { if ((([string]($a.do ?? '')).ToLower()) -eq 'revert') { $z.Fallback++ } } catch { }
+    }
+    return (& $script:C94O['CU-PopAct'] $a)
+}
+function CUV-ReadTask {
+    # probes kept visible for the earlier self-tests: /(cu93|test93)  cu93|test93   (this loop adds /(cu94|test94)  cu94|test94)
+    while ($true) {
+        $line = & $script:C94O['CUV-ReadTask']
+        if ($line -and $line -match '^/(cu94|test94)(\s|$)') {
+            try { if ($line -match '^/test94') { [void](CU94-SelfTest) } else { CU94-Status } } catch { CU-Say ('  cu94: ' + $_.Exception.Message) 'Red' }
+            continue
+        }
+        return $line
+    }
+}
+Write-Host ('  CU 94.0 quick popup revert: ' + $(if ($script:C94.On) { 'on - closing a file chooser no longer reads the whole dialog twice (the measured log needed 6.3 s per revert; the next log will show the new number)' } else { 'off' }) + '  (/cu94, /test94, CU94=off = 93.0)') -ForegroundColor Cyan
+'@
+if ($env:CU94 -ne 'off' -and (Get-Command CU-PopAct -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command CUV-ReadTask -CommandType Function -ErrorAction SilentlyContinue)) {
+    try { . ([scriptblock]::Create($xyL94.Replace("`r`n", "`n"))) }
+    catch { if ($script:C94) { $script:C94.On = $false }; Write-Host ('  CU 94.0 层没有启用，已退回 93.0：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+if ($env:CU94_TEST -eq '1') {
+    if ($script:C94 -and $script:C94.On -and (Get-Command CU94-SelfTest -ErrorAction SilentlyContinue)) { $xyOk94 = @(CU94-SelfTest)[-1]; exit $(if ($xyOk94) { 0 } else { 1 }) }
+    Write-Host '  CU 94.0 层未启用，无法自检。' -ForegroundColor Yellow; exit 1
+}
+# ==== CU 94.0 END ====
 
 # 启动器自己的“这是一台正在运行的主机”检查：只看角色与调度器，不看当前有没有从机（91.0 之后 CU58-Active 随从机数量实时变化）
 function XY91-MasterRole {
